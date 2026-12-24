@@ -264,6 +264,19 @@ export function curve(f, from, to, color, width = 3.5, dash) {
   curves.push(points)
   path(points, color, width, { dash })
 }
+// A curve that can have several parts. A closed one has no ends.
+export function shape(chains, color, width = 3.5) {
+  ctx.beginPath()
+  for (const { points, closed } of chains) {
+    curves.push(points)
+    points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+    if (closed) ctx.closePath()
+  }
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.stroke()
+}
 // All points with a·x + b·y = d. The result is the part of the line on the paper.
 export function straight([a, b, d], color, width = 3.5, style) {
   const [u, v] = [a / view.scale[0], b / view.scale[1]],

@@ -55,6 +55,12 @@ export function shell({ panel, picture, insight, tip = '', tools = '', actions =
   document.querySelectorAll('#panel [type=range]').forEach(fillTrack)
   openPaper($('#graph'))
 }
+// Other words for the same lesson, when the visitor makes something new
+export function explain({ tip, picture, insight }) {
+  put('#insight', insight)
+  if ($('#tip').textContent !== tip) $('#tip').textContent = tip
+  $('#graph').setAttribute('aria-label', picture)
+}
 // The challenge strip turns green as soon as the drawing answers its question.
 export function ask(question, answer) {
   $('#content .mission').classList.toggle('solved', !!answer)

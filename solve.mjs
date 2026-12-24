@@ -1,11 +1,15 @@
-// Solve one to three equations. Two and three variables take the steps in equations.mjs. With
-// one variable, the sides can also be curves with x² and x³, and their steps are found here.
-import { Fraction, whole, powers, read, part, write, toRow, solveOne, solveRows } from './equations.mjs'
+// Solve one to three equations. Straight lines and planes take the steps in equations.mjs, and
+// two curves those in pairs.mjs. With one variable, the sides can also be curves with x² and
+// x³, and their steps are found here.
+import { Fraction, whole, powers, gap, read, part, write, toRow, solveOne, solveRows } from './equations.mjs'
+import { solvePair } from './pairs.mjs'
 
 export function solve(texts) {
   const letters = ['x', 'y', 'z'].slice(0, texts.length),
     sums = texts.map((text) => read(text, letters))
   if (letters.length < 2) return { letters, sums, ...solveSides(sums[0]) }
+  if (sums.some((sum) => Object.keys(gap(sum)).some((name) => name.length > 1)))
+    return { letters, sums, ...solvePair(sums) }
   const rows = sums.map((sum) => toRow(sum, letters))
   return { letters, sums, rows, ...solveRows(rows, letters) }
 }

@@ -1,6 +1,8 @@
 // The graph for two variables. Each equation is a line. Solving moves the lines, but not the
-// crossing.
+// crossing. When one of them is a curve, crossings.js takes over.
 import { whole, writeRow, through } from './equations.mjs'
+import { lineSpots } from './shapes.mjs'
+import { openCrossings, followCrossings, drawCrossings, hideCrossings } from './crossings.js'
 import {
   ink,
   marks,
@@ -24,7 +26,7 @@ import {
   handle,
   piece,
 } from './paper.js'
-import { $, ask } from './lesson.js'
+import { $, ask, explain } from './lesson.js'
 import { openSolver, current, rewrite, playing, solution, lie, strength, shine } from './solver.js'
 
 // A line is a list [a, b, d] and holds all points with a·x + b·y = d.
@@ -33,6 +35,14 @@ const meet = ([a, b, d], [p, q, e]) => {
   return Math.abs(turn) < 1e-9 ? null : [(d * q - e * b) / turn, (a * e - p * d) / turn]
 }
 const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p)
+
+const about = {
+  tip: 'Drag a line or its handles',
+  picture:
+    'A graph with an x-axis and a y-axis. Each equation is a line. The point where they cross makes both equations true.',
+  insight:
+    '<h2>Why you may add two equations</h2><p>Every point of a line makes its equation true. The crossing lies on both lines, so it makes <b>both</b> true. Add the two equations, and the sum is true there as well. The new line turns, but it has to go through the same crossing.</p><p>So choose the sum that makes a letter disappear. An equation with x alone is an upright line, and one with y alone lies flat. When the lines stand like the axes, you read the answer right there.</p>',
+}
 
 // Where hands can hold each line, and the text that these places belong to
 let holds, known, grips, strips, tags, touched
@@ -44,17 +54,7 @@ export function openLines(s) {
   tags = []
   grips = null
   touched = null
-  openSolver(
-    set,
-    {
-      tip: 'Drag a line or its handles',
-      picture:
-        'A graph with an x-axis and a y-axis. Each equation is a line. The point where they cross makes both equations true.',
-      insight:
-        '<h2>Why you may add two equations</h2><p>Every point of a line makes its equation true. The crossing lies on both lines, so it makes <b>both</b> true. Add the two equations, and the sum is true there as well. The new line turns, but it has to go through the same crossing.</p><p>So choose the sum that makes a letter disappear. An equation with x alone is an upright line, and one with y alone lies flat. When the lines stand like the axes, you read the answer right there.</p>',
-    },
-    follow,
-  )
+  openSolver(set, about, follow)
   strips = [0, 1].map((i) => {
     const strip = wholeLine(set, i)
     strip.button.onpointerenter = () => ((touched = i), repaint())
@@ -62,6 +62,7 @@ export function openLines(s) {
     return strip
   })
   grips = [0, 1].map((i) => ends(set, i))
+  openCrossings(set)
   repaint()
 }
 
@@ -121,43 +122,21 @@ function look(film) {
   return [[-high * ratio, high * ratio], [-high, high], { equal: true }]
 }
 
-// Places for the handles of a line that was typed, on whole numbers if there are any.
+// The equations have changed: find places for the handles, and say what there is to see.
 function follow(set) {
   const film = solution()
+  if (film.shapes) return followCrossings(set)
+  explain(about)
   if (W) look(film)
-  const cross = meet(...film.first),
-    near = ([x, y], list) => list.some((p) => p && Math.hypot(x - p[0], y - p[1]) < reach.high * 0.24),
-    choose = (list, cost) => list.reduce((best, item) => (cost(item) < cost(best) ? item : best))
+  const cross = meet(...film.first)
   film.rows.forEach((row, i) => {
     if (known[i] === set.texts[i]) return
     known[i] = set.texts[i]
     tags = []
     // x = x has no letters left, so there is no line to hold.
     if (row.x.zero && row.y.zero) return (holds[i] = null)
-    const flat = Math.abs(row.y) >= Math.abs(row.x),
-      [along, across] = flat ? ['x', 'y'] : ['y', 'x'],
-      [far, most] = flat ? [reach.wide, reach.high] : [reach.high, reach.wide],
-      places = []
-    for (let u = -Math.floor(far - 0.4); u <= far - 0.4; u++) {
-      const v = row[''].minus(row[along].times(whole(u))).over(row[across])
-      places.push([u, v, flat ? [whole(u), v] : [v, whole(u)]])
-    }
-    const seen = places.filter(([, v]) => Math.abs(v) < most * 0.9),
-      [low, top] = [seen[0]?.[0] ?? 0, seen.at(-1)?.[0] ?? 0],
-      taken = [cross, ...holds.flatMap((pair, k) => (k !== i && pair ? pair : []))]
-    holds[i] = []
-    for (const share of [0.2, 0.8]) {
-      const [, , place] = choose(places, ([u, v, p]) =>
-        holds[i].includes(p)
-          ? Infinity
-          : Math.abs(u - low - (top - low) * share) +
-            (Math.abs(v) < most * 0.9 ? 0 : 30 + Math.abs(v)) +
-            (near(p, taken) ? 9 : 0) +
-            (v.bottom === 1n ? 0 : 4),
-      )
-      holds[i].push(place)
-      taken.push(place)
-    }
+    const taken = [cross, ...holds.flatMap((pair, k) => (k !== i && pair ? pair : []))]
+    holds[i] = lineSpots({ ...row, '': row[''].times(whole(-1)) }, reach, taken)
   })
 
   const { result, values } = film,
@@ -183,12 +162,18 @@ function follow(set) {
 
 // ── The drawing ─────────────────────────────────────────────────────────────
 export function drawLines(s) {
+  if (solution().shapes) {
+    grips?.flat().forEach((grip) => grip(null))
+    strips?.forEach((strip) => strip(null))
+    return drawCrossings(s)
+  }
   const set = current(s),
     { at } = set,
     film = solution(),
     { first, found, end } = film,
     [xs, ys, how] = look(film)
   sheet(xs, ys, { ...how, names: ['x', 'y'] })
+  hideCrossings()
   const lines = lie(at),
     cross = film.result === 'one' && meet(...lines),
     edge = { left: 26, right: W - 26, top: margins.top + 4, bottom: H - margins.bottom - 4 }

@@ -11,6 +11,7 @@ import {
   solveOne,
   solveRows,
   powers,
+  curves,
   whole,
   Fraction,
   Mistake,
@@ -61,9 +62,8 @@ test('a mistake gets an explanation', () => {
     ['', 'Type an equation'],
     ['2x + 1', 'equals sign'],
     ['x = 1 = 2', 'One equals sign'],
-    ['x^2 = 4', 'curve'],
-    ['x·y = 4', 'curve'],
     ['1/x = 4', 'divide by a letter'],
+    ['y = 6/x', 'type xy = 6'],
     ['z = 4', 'Choose more variables'],
     ['a = 4', 'does not fit'],
     ['3 = 3', 'no x or y'],
@@ -72,7 +72,14 @@ test('a mistake gets an explanation', () => {
     ['x) = 4', 'too early'],
     ['x = 4)', 'too early'],
     ['x/0 = 4', 'divided by 0'],
-    ['x2 = 4', 'before its letter'],
+    ['x2 = 4', 'type x^2'],
+    ['y3 = 4', 'type y^3'],
+    ['x^4 = 1', 'up to x³'],
+    ['x²y² = 1', 'too much'],
+    ['(x + y)³ = 0', 'too much'],
+    ['1234567x = 1', 'too long'],
+    ['y = √x', 'Roots'],
+    ['y = sin(x)', 'Roots'],
     ['x ? 2 = 4', 'What does'],
     ['x^y = 4', 'whole numbers'],
   ])
@@ -81,6 +88,25 @@ test('a mistake gets an explanation', () => {
       (e) => e instanceof Mistake && e.message.includes(words),
       typed,
     )
+})
+test('two variables can make a curve', () => {
+  for (const [typed, tidy, neat] of [
+    ['y = x^2 - 4', 'y = x² − 4', true],
+    ['x² + y² = 25', 'x² + y² = 25', true],
+    ['(x − 6)² + y^2 = 25', 'x² + y² − 12x + 36 = 25', false],
+    ['xy = 6', 'xy = 6', true],
+    ['2yx = 6', '2xy = 6', false],
+    ['x³ + y³ = 6xy', 'x³ + y³ = 6xy', true],
+    ['(x + y)² = 0', 'x² + 2xy + y² = 0', false],
+    ['x(x − y) = x² + 1', 'x² − xy = x² + 1', false],
+  ]) {
+    const { left, right, neat: inOrder } = read(typed, letters[2])
+    assert.equal(write(left, curves) + ' = ' + write(right, curves), tidy)
+    assert.equal(inOrder, neat, typed)
+  }
+  // Three planes stay flat.
+  assert.throws(() => read('x^2 = 4', letters[3]), /curved surface/)
+  assert.throws(() => read('xy = 4', letters[3]), /curved surface/)
 })
 test('one variable has its own mistakes', () => {
   for (const [typed, words] of [

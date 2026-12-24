@@ -24,7 +24,7 @@ import {
   handle,
   piece,
 } from './paper.js'
-import { $, put, ask } from './lesson.js'
+import { $, ask, explain } from './lesson.js'
 import { openSolver, current, rewrite, playing, solution, lie } from './solver.js'
 
 // A curve is a list: how many ones, how many x, how many x² and how many x³.
@@ -274,9 +274,7 @@ function follow(set) {
       ),
     )
   })
-  put('#insight', words.insight)
-  if ($('#tip').textContent !== words.tip) $('#tip').textContent = words.tip
-  $('#graph').setAttribute('aria-label', words.picture)
+  explain(words)
   $('#state').textContent =
     result === 'many'
       ? degree > 1
