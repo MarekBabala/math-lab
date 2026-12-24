@@ -1,6 +1,22 @@
 # Math-Lab
 
-[Open The Magic of Triangles](https://marekbabala.github.io/math-lab/#triangles)
+[Open Math-Lab](https://marekbabala.github.io/math-lab/)
+
+Move a drawing, watch what changes and what stays the same, and find out why. Every lesson also shows its math as Python that you can run and edit. There is nothing to install.
+
+| Lesson | What you can do there |
+| --- | --- |
+| [Point](https://marekbabala.github.io/math-lab/#point) | Put a dot on ½, ⅓, √2 or π, then go ten times closer, again and again, up to a hundred times. Or [hit the point exactly](https://marekbabala.github.io/math-lab/#point/exact) with a ruler, a compass or a wheel. |
+| [Algebra](https://marekbabala.github.io/math-lab/#algebra) | Change a parabola and watch its roots and its vertex. |
+| [Geometry](https://marekbabala.github.io/math-lab/#monge) | Move three circles of different sizes. The outer tangents of each pair meet in a point, and the three points lie on one line. |
+| [Triangles](https://marekbabala.github.io/math-lab/#triangles) | Draw any triangle and explore its angles, its area and its balance point. |
+| [Pythagorean theorem](https://marekbabala.github.io/math-lab/#pythagoras) | Rearrange four triangles, or [solve a puzzle](https://marekbabala.github.io/math-lab/#pythagoras/puzzle): five pieces of the two small squares fill the big one. |
+| [Trigonometry](https://marekbabala.github.io/math-lab/#trig) | Turn a point around a circle and watch it draw a wave. |
+| [Calculus](https://marekbabala.github.io/math-lab/#calculus) | Slide a tangent along a curve and fill the area below it with rectangles. |
+| [3D mathematics](https://marekbabala.github.io/math-lab/#spatial) | Look at three balls between two planes from every side, and see why the Geometry lesson is true. |
+| [Python workspace](https://marekbabala.github.io/math-lab/#python) | Try examples with SymPy, NumPy and Matplotlib, or write your own. |
+
+## The Magic of Triangles
 
 Draw one triangle, then use it to explore three ideas. Try guessing what will stay the same before you drag a corner.
 
@@ -14,7 +30,7 @@ Choose **Python proof** and **Run Python**. The first part asks SymPy to simplif
 
 Try changing the points to A = (0, 0), B = (8, 0) and C = (3, 5). Predict the area. Change only C to (6, 5). What happened? Now change C to (6, 10). Which change doubled the area?
 
-Each run happens in a browser worker using Pyodide 0.27.7. The first run needs an internet connection to download Python and packages from jsDelivr. The interactive diagrams work independently of Python. The workshop also includes algebra, Monge’s theorem, the Pythagorean theorem, trigonometry, calculus and 3D geometry. The Python workspace includes NumPy and Matplotlib examples.
+Each run happens in a browser worker using Pyodide 0.27.7. The first run needs an internet connection to download Python and packages from jsDelivr. The interactive diagrams work independently of Python.
 
 ## Develop with Node 26 and Astro
 
@@ -29,13 +45,18 @@ The first command installs the exact packages in the lockfile. The second starts
 
 | File | What to change |
 | --- | --- |
-| `Workshop.astro` | Layout and subjects |
-| `Triangles.astro` | Buttons, diagram and challenge |
+| `Workshop.astro` | The page, the menu and the layout that every lesson shares |
+| `app.js` | The list of lessons, most of the lessons, and the Python workspace |
+| `point.js`, `digits.mjs` | The Point lesson, and its numbers with 120 digits |
+| `puzzle.js`, `pieces.mjs` | The puzzle about the Pythagorean theorem, and the shapes of its five pieces |
+| `lesson.js` | The parts that lessons are built from: sliders, steps of a proof, facts and the challenge |
+| `paper.js` | The paper under the drawings: dots, axes, pens, labels, handles and pieces to move |
+| `Triangles.astro` | Buttons, diagram and challenge of Triangles |
+| `Instruments.astro` | The ruler and pencil next to every challenge |
 | `geometry.mjs` | Angle, altitude, centroid and rotation math |
 | `triangles.js` | Drawing and proof animation |
 | `triangles.py` | Editable SymPy example used by the workshop |
 | `triangle-python.js` | Transfer the current drawing to Python |
-| `app.js` | Existing experiments and workspace |
 | `crates/geom-kernel/src/scene.rs` | The 3D view, painted pixel by pixel in Rust |
 | `kernel.js` | Load the Rust painter and show its picture |
 | `lab.css` | Layout, type and colors |
@@ -48,7 +69,7 @@ npm run build
 npm run preview
 ```
 
-The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
+The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
 
 For optional local Python checks, use a Python environment with pip.
 

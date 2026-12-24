@@ -2,6 +2,7 @@
 import Icon from './Icon.astro'
 import Instruments from './Instruments.astro'
 import Triangles from './Triangles.astro'
+import { pageFingerprint } from './sources.mjs'
 import './lab.css'
 // Keep the summation sign centered independently of font baselines.
 // Both the sign and its rounded tile have the same center (20, 20).
@@ -11,13 +12,14 @@ const sigmaIcon = 'data:image/svg+xml,' + encodeURIComponent(
   '<path fill="#ffffff" d="M11 7H29V11H17L24 20L17 29H29V33H11V29.5L18.5 20L11 10.5Z"/>' +
   '</svg>'
 )
-const labs = [['algebra','Algebra'],['monge','Geometry'],['triangles','Triangles'],['pythagoras','Pythagorean theorem'],['trig','Trigonometry'],['calculus','Calculus'],['spatial','3D mathematics']]
-const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','Getting started · Python basics'],['algebra','Algebra · SymPy'],['monge','Geometry · NumPy'],['pythagoras','Pythagorean theorem · SymPy'],['trig','Trigonometry · NumPy'],['calculus','Calculus · SymPy'],['plot','Plotting · Matplotlib']]
+const labs = [['point','Point'],['algebra','Algebra'],['monge','Geometry'],['triangles','Triangles'],['pythagoras','Pythagorean theorem'],['trig','Trigonometry'],['calculus','Calculus'],['spatial','3D mathematics']]
+const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','Getting started · Python basics'],['point','Point · SymPy'],['algebra','Algebra · SymPy'],['monge','Geometry · NumPy'],['pythagoras','Pythagorean theorem · SymPy'],['trig','Trigonometry · NumPy'],['calculus','Calculus · SymPy'],['plot','Plotting · Matplotlib']]
 ---
 <!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="sources" content={pageFingerprint()}/>
 <title>Math-Lab · The Magic of Triangles</title>
 <meta name="description" content="Draw a triangle, see why its angles add up to 180°, cut it into a rectangle and find its balance point. Explore math with live graphs and real Python."/>
 <link rel="icon" type="image/svg+xml" href={sigmaIcon}/>
@@ -41,35 +43,45 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
     </div>
   </aside>
   <main>
-    <header>
-      <button id="menu" class="tool sq" aria-label="Open menu"><Icon name="menu"/></button>
-      <div class="intro">
-        <h1 id="heading">The Magic of Triangles</h1>
-        <p id="description">Drag a corner or draw your own triangle to discover what stays the same.</p>
-      </div>
-      <button class="tool view-python" id="open-python"><Icon name="code" size={19}/><span>Python proof</span></button>
-    </header>
-    <Triangles />
-    <div id="content" hidden></div>
+    <div class="screen">
+      <header>
+        <button id="menu" class="tool sq" aria-label="Open menu"><Icon name="menu"/></button>
+        <div class="intro">
+          <h1 id="heading">The Magic of Triangles</h1>
+          <p id="description">Drag a corner or draw your own triangle to discover what stays the same.</p>
+        </div>
+        <button class="tool view-python" id="open-python"><Icon name="code" size={19}/><span>Python proof</span></button>
+      </header>
+      <Triangles />
+      <div id="content" hidden></div>
+    </div>
+    <div class="reading" id="reading" hidden>
+      <section id="insight"></section>
+      <section class="code-card" id="code">
+        <div class="code-head"><h2>Behind the math</h2><button class="tool" data-python><Icon name="code" size={17}/>Edit and run</button></div>
+        <pre id="snippet"></pre>
+      </section>
+    </div>
   </main>
 </div>
 <dialog id="guide"><form method="dialog"><button aria-label="Close instructions" class="tool sq"><Icon name="close" size={17}/></button></form>
 <h2>Explore MathLab</h2>
 <p>Choose a subject on the left. Move the points or change a slider, then predict what will happen next.</p>
 <h3>Draw and play</h3><p>Drag any point that has a colored halo, or select it and use the arrow keys. Hold Shift for larger steps. In Triangles, choose Draw triangle and place three corners on the board.</p>
-<h3>Follow the proof</h3><p>In Triangles, play, pause or scrub through the animation. In Geometry and the Pythagorean theorem, go through the numbered steps. The circular arrow takes any lesson back to its start.</p>
+<h3>Solve the puzzle</h3><p>Pythagorean theorem has a second tab with five pieces of paper. Drag them into the big square. With the keyboard, select a piece and press Enter.</p>
+<h3>Follow the proof</h3><p>In Point and Triangles, play, pause or scrub through the animation. In Geometry and Pythagorean theorem, go through the numbered steps. The circular arrow takes any lesson back to its start.</p>
 <h3>Try Python</h3><p>Every lesson opens in Python with the numbers of your current drawing. Run it, change a number, then run it again. The first run downloads Python and its math packages.</p>
 </dialog>
 
 <template id="lesson">
-  <div class="tri-layout">
+  <div class="stage">
     <section class="drawing" aria-label="Drawing">
       <canvas id="graph" role="img"></canvas><div class="handles"></div>
       <div class="draw-tools">
-        <div class="layers" id="layers"></div>
+        <div class="tools" id="tools"></div>
         <button class="tool sq" id="grid" title="Toggle grid" aria-label="Show grid"><Icon name="grid" size={17}/></button>
         <button class="tool sq" data-fullscreen title="Full screen" aria-label="Full screen" aria-pressed="false"><Icon name="fullscreen" size={17}/></button>
-        <button class="tool sq" id="reset" title="Reset lesson" aria-label="Reset lesson"><Icon name="reset" size={18}/></button>
+        <button class="tool sq" id="reset" data-reset title="Reset lesson" aria-label="Reset lesson"><Icon name="reset" size={18}/></button>
       </div>
       <div class="draw-bottom"><span class="kind" id="state"></span><span class="tip" id="tip"></span></div>
     </section>
@@ -79,13 +91,6 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
     <Instruments />
     <div><div class="mission-label" id="ask-label">Try it yourself</div><div class="task" id="ask" role="status"></div></div>
     <div class="challenge-actions" id="ask-actions"></div>
-  </div>
-  <div class="reading">
-    <section id="insight"></section>
-    <section class="code-card">
-      <div class="code-head"><h2>Behind the math</h2><button class="tool" data-python><Icon name="code" size={17}/>Open in Python</button></div>
-      <pre id="snippet"></pre>
-    </section>
   </div>
 </template>
 
@@ -110,12 +115,11 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
       <h2>Output</h2>
       <div class="output" id="output" role="status"></div>
       <img id="plot-image" alt="Matplotlib chart output" hidden/>
-      <p class="note">The first run downloads Python and requested packages. Depending on your connection, it may take a little while. A worker runs your code locally in this browser.</p>
+      <p class="note" id="first-run">The first run downloads Python and requested packages. Depending on your connection, it may take a little while. A worker runs your code locally in this browser.</p>
     </section>
   </div>
-  <div class="reading"><section id="insight"></section></div>
 </template>
 
-<template id="icons">{['play','pause','next','reset','spatial','monge'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
+<template id="icons">{['play','pause','next','reset','spatial','monge','zoom','target','pythagoras','puzzle'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
 <script>import './app.js'</script>
 </body></html>

@@ -1,0 +1,56 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+Students and curious adults who want to see why a piece of math is true. They sit at a laptop or desktop with a mouse or trackpad and explore on their own, one idea at a time.
+
+## Product Purpose
+
+Math-Lab lets people move a drawing and watch what changes and what stays the same. Each lesson then explains why, and shows the same math as Python they can run and edit. It succeeds when a visitor can say in their own words why the result has to be true.
+
+## Positioning
+
+A live drawing, the proof behind it and working Python sit side by side in one page. There is nothing to install, no account and no server.
+
+## Operating Context
+
+- Laptop or desktop first. Phones must keep working.
+- Published by GitHub Pages from the root of the main branch as one built file, `index.html`.
+- The drawings work offline once the page has loaded. Python needs a connection the first time it runs.
+
+## Capabilities and Constraints
+
+- Eight lessons: Point, Algebra, Geometry (Monge's theorem), Triangles, Pythagorean theorem, Trigonometry, Calculus and 3D mathematics. A ninth page is the Python workspace.
+- A lesson with several ideas has tabs: two in Point, three in Triangles and two in Pythagorean theorem. Every tab has its own address, such as `#pythagoras/puzzle`, except those in Triangles.
+- JavaScript draws the lessons, Rust paints the 3D view, and Python runs through Pyodide.
+- The repository is public. Pupils' or school data must never be added to it.
+- Undecided: whether the school's angle measurements become a lesson. No data file exists yet.
+
+## Brand Commitments
+
+- The name is Math-Lab. The logo writes it as "MathLab" next to a white Sigma on a purple tile.
+- The Sigma logo and the purple stay.
+- The Triangles page is the model for every other lesson: its paper, handles, panel, colors and challenge strip.
+- It has to look professionally made.
+
+## Evidence on Hand
+
+The lessons themselves, and proofs that the tests check. There are no testimonials, visitor numbers or study results, so never write any.
+
+## Product Principles
+
+1. Move first, explain second.
+2. The drawing is the largest thing on the screen.
+3. Every result can be checked, by a proof and by running Python.
+4. Lessons work alike. The same control sits in the same place and does the same thing.
+5. Nothing stands between a visitor and the lesson: no account, no install, no wait.
+
+## Accessibility & Inclusion
+
+No formal standard has been chosen. Until one is, aim for WCAG 2.2 AA: readable contrast, visible focus, and a way to do everything with the keyboard.

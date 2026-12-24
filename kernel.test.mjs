@@ -26,6 +26,13 @@ test('the page was built with this WebAssembly', () => {
   const page = readFileSync(new URL('./index.html', import.meta.url), 'utf8')
   assert.ok(page.includes(fingerprint()), 'Run npm run build')
 })
+test('Rust and JavaScript paint the balls in the same colors', () => {
+  const file = (name) => readFileSync(new URL(name, import.meta.url), 'utf8')
+  const [, marks] = file('./paper.js').match(/marks = \[(.*?)\]/),
+    [, spheres] = file('./crates/geom-kernel/src/scene.rs').match(/SPHERES: \[Color; 3\] = \[([^;]*)\];/)
+  const colors = marks.match(/[0-9a-f]{6}/g).flatMap((hex) => hex.match(/../g).map((x) => parseInt(x, 16)))
+  assert.deepEqual(spheres.match(/\d+\.\d/g).map(Number), colors)
+})
 test('the tangent plane lies over every part of the largest ball', () => {
   const bare = paint([]),
     glass = paint(radius)

@@ -7,12 +7,33 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Part of the site | Runs on | Files |
 | :--- | :--- | :--- |
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
+| Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`digits.mjs`](../digits.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry, Calculus | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
+| The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
+| What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
 | 3D mathematics | **Rust**, drawn on a canvas | [`crates/geom-kernel`](../crates/geom-kernel), [`kernel.js`](../kernel.js), `drawSpatial` in [`app.js`](../app.js) |
 | Python workspace and proofs | Python, through [Pyodide](https://pyodide.org) | [`python-worker.js`](../python-worker.js), [`triangles.py`](../triangles.py) |
-| Layout and style | Astro and CSS | [`Workshop.astro`](../Workshop.astro), [`lab.css`](../lab.css), [`styles.css`](../styles.css) |
+| Layout and style | Astro and CSS | [`Workshop.astro`](../Workshop.astro), [`lab.css`](../lab.css) |
 
-**SVG** keeps every line and corner as its own object, which makes corners easy to grab and move. A **canvas** is a grid of pixels, which suits pictures that change completely from one moment to the next. Every canvas uses the full resolution of the screen, up to two pixels for each point of the layout.
+**SVG** keeps every line and corner as its own object, which makes corners easy to grab and move. A **canvas** is a grid of pixels, which suits pictures that change completely from one moment to the next.
+
+## Sharp on every screen
+
+A drawing looks blurry when its pixels do not line up with the pixels of the screen. In Math-Lab every canvas has exactly one pixel for each pixel of the screen, on ordinary and on high-resolution screens. [`paper.js`](../paper.js) asks the browser for the exact number and adjusts it when the window changes. Beyond three screen pixels per point of the layout nobody can see the difference, so it stops there.
+
+The drawing also grows with the window. On a large screen the letters, lines and handles grow along with it.
+
+`paper.js` is the shared paper under every canvas lesson. It fits the numbers of a lesson between the buttons and the captions, places the dots on round numbers, and has the pens, labels and handles that all lessons use. Every handle is a real button, so it also works with a finger and with the arrow keys.
+
+## A hundred steps closer
+
+An ordinary number in JavaScript is full after about 16 digits. In **Point**, visitors can go ten times closer a hundred times, and every step needs one more digit.
+
+So [`digits.mjs`](../digits.mjs) counts in whole numbers instead. JavaScript calls them `BigInt`, and they can be as long as you like. The place of a point is its distance from 0, counted in steps of 1/10<sup>120</sup>. ⅓ is then 10<sup>120</sup> divided by 3. Newton’s method gives √2, and a formula that John Machin found in 1706 gives π. The tests compare the first hundred digits of √2 and π with published tables.
+
+## Pieces of paper
+
+[`pieces.mjs`](../pieces.mjs) calculates the five pieces of the puzzle for any right triangle. The canvas draws them. On top of each piece lies a button that you cannot see, cut to exactly the same shape. That makes a piece as easy to grab as it looks, and it also works with a finger and with the keyboard.
 
 ## From code to page
 
@@ -22,6 +43,19 @@ Two larger pieces stay outside and load only when someone needs them:
 
 - **Rust** loads when a visitor opens **3D mathematics**. The file is 45 KB.
 - **Python** loads when a visitor presses **Run Python** for the first time.
+
+## Add a lesson
+
+A new lesson gets the look, the full screen button, the challenge strip and the Python card from the shared layout. You write only the math. Start with **Calculus**, the shortest lesson, and read the [design guide](../DESIGN.md).
+
+1. Add an icon to [`Icon.astro`](../Icon.astro), and the lesson to the list `labs` in [`Workshop.astro`](../Workshop.astro).
+2. Write three functions, in a file of their own if they get long:
+   - One opens the lesson. It calls `shell()` from [`lesson.js`](../lesson.js) with the sliders, the texts and the picture for people who cannot see it. `ask()` puts a question into the strip below.
+   - One draws. `sheet()` from [`paper.js`](../paper.js) fits your numbers onto the paper. Then `curve`, `line`, `dot` and `tag` draw on it, `handle` makes a point that visitors can move, and `piece` makes a piece of paper.
+   - One returns the Python program with the numbers of the current drawing.
+3. Add an entry to `modules` at the top of [`app.js`](../app.js): the title, a sentence about the lesson, the start values and the three functions as `open`, `draw` and `code`.
+
+For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point** and **Pythagorean theorem** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
 
 ## Rust in the 3D lesson
 
@@ -37,7 +71,9 @@ You can also see the difference. JavaScript draws the first picture at once and 
 2. Rust works through the picture row by row. For each row it finds which pixels every surface covers.
 3. At each pixel it finds how far away every surface is. On a flat surface that distance grows by the same amount from one pixel to the next. On a ball it comes from the Pythagorean theorem.
 4. It paints the farthest surface first and the closest one last. The floor and the planes are see-through, so the colors mix on the way.
-5. JavaScript puts the finished picture on the canvas and adds the purple line, the points and the letters.
+5. JavaScript puts the finished picture on the canvas and adds the dark line, the points and the letters.
+
+While you turn the view, Rust paints at most 1.5 million pixels per picture, which keeps the movement smooth on very large screens. As soon as the view rests, it paints every pixel of the screen.
 
 ### Why Rust helps here
 
@@ -76,6 +112,6 @@ The first build downloads the exact compiler named in `rust-toolchain.toml` and 
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The compiled Rust matches its source, the page matches the compiled Rust, and the tangent plane covers the largest ball. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
 | `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. |
-| `npm run test:python` | The Python examples give the right answers. |
+| `npm run test:python` | The formulas in the `.py` files give the right answers. |

@@ -3,10 +3,10 @@ import Icon from './Icon.astro'
 import Instruments from './Instruments.astro'
 ---
 <section id="tri-lab" aria-label="The Magic of Triangles">
-  <div class="tri-tabs" role="group" aria-label="Triangle properties">
+  <div class="tabs" role="group" aria-label="Triangle properties">
     {['Angle sum','Area','Balance point'].map((label,i)=><button data-lesson={i} aria-pressed={i===0}><Icon name={['angle','area','balance'][i]} size={21}/>{label}</button>)}
   </div>
-  <div class="tri-layout">
+  <div class="stage">
     <div class="drawing dotted" id="drawing">
       <div class="draw-tools">
         <button id="create-shape" class="tool"><Icon name="draw" size={16}/><span>Draw triangle</span></button>
@@ -32,7 +32,7 @@ import Instruments from './Instruments.astro'
       <h2 id="concept">Interior angles</h2>
       <div id="result" class="result"></div>
       <p id="explanation" class="explanation"></p>
-      <div class="playback">
+      <div>
         <div class="timeline" hidden>
           <button class="rewind" aria-label="Return to drawing" title="Return to drawing"><Icon name="reset" size={16}/></button>
           <input id="time" type="range" min="0" max="1000" value="0" aria-label="Proof progress"/>

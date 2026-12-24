@@ -19,7 +19,7 @@ import {
   swing,
 } from './geometry.mjs'
 import { proofCode } from './triangle-python.js'
-import { ink, purple, marks as colors, words as textColors, fillTrack } from './paper.js'
+import { ink, purple, marks as colors, words as textColors, clamp, ease, fillTrack } from './paper.js'
 
 const $ = (selector) => document.querySelector(selector)
 const board = $('#paper'),
@@ -55,11 +55,6 @@ const presets = [
 const PI = Math.PI
 const name = (i) => 'ABC'[i]
 const f = (x) => Number(x.toFixed(2))
-const clamp = (a, x, b) => Math.max(a, Math.min(b, x))
-const slide = (t, a, b) => {
-  const s = clamp(0, (t - a) / (b - a), 1)
-  return s * s * (3 - 2 * s)
-}
 const hop = (p, a, r) => add(p, polar(a, r))
 const safe = ([x, y], margin = 19) => [clamp(margin, x, 600 - margin), clamp(14, y, 346)]
 const line = (a, b, color = purple, w = 2, dash = '') =>
@@ -173,7 +168,7 @@ const tasks = [
   ],
   [
     'Can you make all three angles equal?',
-    'Start with the isosceles preset. Move the top corner until all three labels read 60°.',
+    'Start with the isosceles preset. Move A and B toward each other until all three labels read 60°.',
     (v, d) => d.every((x) => x === 60),
   ],
   [
@@ -183,7 +178,7 @@ const tasks = [
   ],
   [
     'Can you make an area of 30 square units?',
-    'Start with the right triangle preset. Move B along the bottom edge until the area reaches 30.',
+    'Start with the scalene preset. Move B along the bottom edge until the area reaches 30.',
     (v, d, m) => Math.abs((m.b * m.h) / (2 * U * U) - 30) < 0.05,
   ],
   [
@@ -194,7 +189,7 @@ const tasks = [
 ]
 function challenge(m, d) {
   const ok = tasks[task][2](vertices, d, m) && !draft
-  $('.mission').classList.toggle('solved', ok)
+  $('#tri-lab .mission').classList.toggle('solved', ok)
   $('#mission-label').textContent = ok ? 'You got it!' : 'Try it yourself'
   $('#task').textContent = ok
     ? [
@@ -207,7 +202,7 @@ function challenge(m, d) {
     : tasks[task][0]
   $('#hint').textContent = tasks[task][1]
 }
-function type(m, c) {
+function type(c) {
   const largest = Math.max(...c.map((v) => (v.angle * 180) / PI))
   const sides = vertices.map((p, i) => length(sub(p, vertices[(i + 1) % 3])))
   const same = sides.map((a, i) => Math.abs(a - sides[(i + 1) % 3]) < 0.005)
@@ -219,8 +214,8 @@ function angleScene(c, d) {
   // parallel through C. The same construction at B completes the straight angle.
   const [a, b, apex] = vertices,
     axis = direction(sub(b, a))
-  const zoom = slide(t, 0.01, 0.23),
-    motion = slide(t, 0.23, 0.83)
+  const zoom = ease(t, 0.01, 0.23),
+    motion = ease(t, 0.23, 0.83)
   const rays = [hop(apex, axis, 139), hop(apex, axis, -139)]
   const extent = [...vertices, ...rays, add(apex, [0, 105]), add(apex, [0, -105])]
   const bounds = [0, 1].map((i) => [
@@ -249,16 +244,16 @@ function angleScene(c, d) {
     }
   })
   const normal = axis + ((Math.sin(c[2].bisector - axis) > 0 ? -1 : 1) * PI) / 2
-  if (t > 0.82) scene += fade(slide(t, 0.82, 0.98), label(safe(hop(C, normal, 35), 36), '180°', ink, 28, 800))
+  if (t > 0.82) scene += fade(ease(t, 0.82, 0.98), label(safe(hop(C, normal, 35), 36), '180°', ink, 28, 800))
   return scene
 }
 // Turn the longest side until it is horizontal, then spin both smaller pieces
 // about the side midpoints. Each rotation is exactly a half-turn.
 function areaScene(m) {
   const { a, z, c, b, h, d, foot, axis, left, right, k } = m
-  const turn = slide(t, 0.04, 0.33),
-    slice = slide(t, 0.31, 0.47),
-    spin = slide(t, 0.51, 0.91)
+  const turn = ease(t, 0.04, 0.33),
+    slice = ease(t, 0.31, 0.47),
+    spin = ease(t, 0.51, 0.91)
   const scale = Math.min(1, 453 / b, 242 / h, 517 / (b + h * 0.54))
   const center = mid(a, z),
     target = [300, 180 + (scale * h) / 2]
@@ -318,7 +313,7 @@ function areaScene(m) {
   output += labelBox(add(mid(A, B), mul(n, -24)), 'b = ' + f(b / U), purple)
   if (spin > 0.7)
     output += fade(
-      slide(spin, 0.7, 1),
+      ease(spin, 0.7, 1),
       labelBox(add(mid(TA, TB), mul(n, 23)), 'Full height = ' + f(h / U), '#756e96') +
         labelBox(
           add(B, mul(H, 0.25)).map((v, i) => (i ? v : v + 38)),
@@ -337,7 +332,7 @@ function balanceScene() {
   let out = polygon(vertices)
   if (task === 4 && t === 0) out += point([300, 180], 8, 'none', '#cc5c00')
   mids.forEach((p, i) => {
-    const q = t === 0 ? 1 : slide(t, i * 0.24, i * 0.24 + 0.21)
+    const q = t === 0 ? 1 : ease(t, i * 0.24, i * 0.24 + 0.21)
     out += fade(
       Math.min(1, q * 5),
       line(vertices[i], lerp(vertices[i], p, q), textColors[i], 2.5, '7 4') + point(p, 5.6, textColors[i]),
@@ -347,7 +342,7 @@ function balanceScene() {
     const a = vertices[0],
       m = mids[0]
     out += fade(
-      slide(t, 0.78, 0.94),
+      ease(t, 0.78, 0.94),
       line(a, g, colors[0], 5) +
         line(g, m, ink, 4) +
         point(mid(a, g), 4, colors[0]) +
@@ -356,8 +351,8 @@ function balanceScene() {
     )
   }
   out += fade(
-    t ? slide(t, 0.59, 0.8) : 1,
-    point(g, 15, '#25234222', 'none') + point(g, 8, ink) + labelBox(add(g, [17, 16]), 'G'),
+    t ? ease(t, 0.59, 0.8) : 1,
+    point(g, 15, '#211f3c22', 'none') + point(g, 8, ink) + labelBox(add(g, [17, 16]), 'G'),
   )
   return out
 }
@@ -432,8 +427,9 @@ function controls() {
       : t > 0
         ? 'Continue'
         : 'Play proof'
-  $('.timeline').hidden = !(playing || t > 0)
+  $('#tri-lab .timeline').hidden = !(playing || t > 0)
   $('#time').value = Math.round(t * 1000)
+  $('#time').setAttribute('aria-valuetext', Math.round(t * 100) + ' percent')
   fillTrack($('#time'))
   $('#animate').disabled = !!draft
   $('#open-python').disabled = !!draft
@@ -459,7 +455,7 @@ function paint() {
       'Choose three corners on the board. Leave some space between them to see the shape clearly.'
     return
   }
-  $('#kind').textContent = type(m, c)
+  $('#kind').textContent = type(c)
   $('#action-tip').textContent =
     lesson === 0 ? 'Angles rounded to 1°' : lesson === 1 ? '1 grid space = ½ unit' : 'G = centroid'
   if ((t > 0 || !$('#show-grid').matches('[aria-pressed=true]')) && lesson === 1)
@@ -593,7 +589,7 @@ $('#time').oninput = (e) => {
   t = Number(e.target.value) / 1000
   paint()
 }
-$('.rewind').onclick = () => {
+$('#tri-lab .rewind').onclick = () => {
   restart()
   paint()
 }

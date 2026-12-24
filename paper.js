@@ -1,28 +1,41 @@
 // The paper under every canvas lesson: dots that line up with the numbers, pens
 // to draw with, and handles like the ones in Triangles.
-export const ink = '#252342',
-  purple = '#6546ed',
+export const ink = '#211f3c',
+  purple = '#6146ed',
   gray = '#68697f'
-// The first, second and third thing in a drawing. Text needs the darker shades.
+// The first, second and third thing in a drawing. Text needs the darker shades, and
+// surfaces the pale ones.
 export const marks = ['#fa873b', '#08b5a1', '#7757fa'],
-  words = ['#bd4b06', '#007d6e', '#6343dc']
+  words = ['#bd4b06', '#007d6e', '#6343dc'],
+  tints = ['#ffe9da', '#d6f3ef', '#e4defff2']
 
-const clamp = (low, x, high) => Math.max(low, Math.min(high, x))
-const calm = matchMedia('(prefers-reduced-motion: reduce)')
+export const clamp = (low, x, high) => Math.max(low, Math.min(high, x))
+// How far along a movement is between two moments, eased at both ends.
+export const ease = (t, from, to) => {
+  const s = clamp(0, (t - from) / (to - from), 1)
+  return s * s * (3 - 2 * s)
+}
+// True for visitors who asked their computer for less movement.
+export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-// The size of the paper, and how much of its edges the buttons and captions cover.
+// The pen, the size of the paper, how to turn numbers into pixels and back, and
+// how much of the edges the buttons and captions cover.
 export let ctx, W, H, view, margins
-let canvas, observer, redraw, paper, zoom, camera, last, next, held
+let canvas, observer, redraw, paper, zoom, camera, last, next, moving, held
 let grid = true
-// Numbers that wait to be written, and the spots that values and handles cover.
+// Numbers that wait to be written, and what they must not touch: the spots that
+// values and handles cover, and the curves.
 let numbers = [],
-  covered = []
+  covered = [],
+  curves = []
 
-export function openPaper(element, draw) {
+// The function that draws the open lesson.
+export const onDraw = (draw) => (redraw = draw)
+export const repaint = () => redraw()
+export function openPaper(element) {
   closePaper()
   canvas = element
   ctx = canvas.getContext('2d')
-  redraw = draw
   const exact = 'devicePixelContentBoxSize' in ResizeObserverEntry.prototype
   observer = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect
@@ -34,9 +47,6 @@ export function openPaper(element, draw) {
     H = height / zoom
     sharpen()
     canvas.parentElement.style.setProperty('--zoom', zoom)
-    const [side, air] = W < 560 ? [22, 18] : [44, 30]
-    const cover = (row) => canvas.parentElement.querySelector(row).offsetHeight / zoom + air
-    margins = { side, top: cover('.draw-tools'), bottom: cover('.draw-bottom') }
     camera = null
     redraw()
   })
@@ -45,7 +55,8 @@ export function openPaper(element, draw) {
 // Every canvas pixel is one pixel of the screen, so lines and letters are sharp.
 // A drawing that has to move fast can ask for fewer pixels.
 export function sharpen(most = Infinity) {
-  if (!canvas) return
+  // Before the first drawing there is no paper yet.
+  if (!W) return
   const { width, height, pixels } = paper
   const scale = Math.min(devicePixelRatio, 3, Math.sqrt(most / (width * height)))
   let size = [Math.round(width * scale), Math.round(height * scale)]
@@ -54,30 +65,54 @@ export function sharpen(most = Infinity) {
   if (canvas.width !== size[0] || canvas.height !== size[1]) [canvas.width, canvas.height] = size
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
 }
+// The buttons and captions get higher when their text wraps or their font arrives.
+export function measure() {
+  const [side, air] = W < 560 ? [22, 18] : [44, 30]
+  const cover = (row) => canvas.parentElement.querySelector(row).offsetHeight / zoom + air
+  margins = { side, top: cover('.draw-tools'), bottom: cover('.draw-bottom') }
+}
 export function closePaper() {
   observer?.disconnect()
   cancelAnimationFrame(next)
+  halt()
   canvas = ctx = camera = held = null
   W = H = 0
 }
 export function showGrid(on) {
   grid = on
-  redraw?.()
+  redraw()
 }
 export const gridShown = () => grid
 
+// Run one movement at a time. `step` gets the milliseconds since the last picture
+// and stops the movement by returning true.
+export const halt = () => cancelAnimationFrame(moving)
+export function move(step) {
+  halt()
+  let before = performance.now()
+  const go = (now) => {
+    const passed = Math.max(0, now - before)
+    before = now
+    moving = requestAnimationFrame(go)
+    if (step(passed)) halt()
+  }
+  moving = requestAnimationFrame(go)
+}
+
+// Take a new sheet. This happens before every drawing.
 export function clear() {
   ctx.clearRect(0, 0, W, H)
   numbers = []
   covered = []
+  curves = []
 }
 export function setView(sx, sy, ix, iy) {
   view = { sx, sy, ix, iy }
 }
 
 // Fit a range of numbers between the tools and the captions, then draw the dots.
-export function sheet([x0, x1], [y0, y1], { equal = false, axes = true, cell } = {}) {
-  const { side, top, bottom } = margins
+export function sheet([x0, x1], [y0, y1], { equal = false, axes = true, cell, room = margins } = {}) {
+  const { side, top, bottom } = room
   const wide = W - 2 * side,
     high = H - top - bottom
   let kx = wide / (x1 - x0),
@@ -93,7 +128,6 @@ export function sheet([x0, x1], [y0, y1], { equal = false, axes = true, cell } =
     (px) => mx + (px - W / 2) / sx,
     (py) => my - (py - cy) / sy,
   )
-  clear()
   const x = cell ? cell(sx) : gap(sx),
     y = equal ? x : gap(sy)
   dots(x, y)
@@ -114,8 +148,11 @@ function glide(goal) {
   return camera.map((v, i) => v + (goal[i] - v) * part)
 }
 const round = (x) => [1, 2, 5, 10, 20, 50].map((k) => k * 10 ** Math.floor(Math.log10(x)))
-// Dots sit on round numbers, about as far apart as in Triangles.
-export const gap = (scale) => round(28 / scale).reduce((a, b) => (b * scale * a * scale < 28 * 28 ? b : a))
+// Dots sit on round numbers, about 28 pixels apart as in Triangles.
+export function gap(scale) {
+  const off = (step) => Math.abs(Math.log((step * scale) / 28))
+  return round(28 / scale).reduce((a, b) => (off(b) < off(a) ? b : a))
+}
 // Numbers need more room than dots, but every number belongs to a dot.
 export function spread(dot, scale) {
   const step = round(dot * 1.001).find(
@@ -131,13 +168,15 @@ export function ticks(step, low, high) {
 }
 export function dots(stepX, stepY) {
   if (!grid) return
-  ctx.fillStyle = '#d3d3e3'
+  ctx.beginPath()
   for (let i = Math.ceil(view.ix(0) / stepX); view.sx(i * stepX) < W; i++)
     for (let j = Math.ceil(view.iy(H) / stepY); view.sy(j * stepY) > 0; j++) {
-      ctx.beginPath()
-      ctx.arc(view.sx(i * stepX), view.sy(j * stepY), 1.15, 0, 7)
-      ctx.fill()
+      const [x, y] = at(i * stepX, j * stepY)
+      ctx.moveTo(x + 1.15, y)
+      ctx.arc(x, y, 1.15, 0, 7)
     }
+  ctx.fillStyle = '#d3d3e3'
+  ctx.fill()
 }
 export const axis = (from, to) => line(from, to, '#aeadc4', 1.5)
 // A small gray number. It is written when the rest of the drawing is finished.
@@ -156,12 +195,21 @@ function drawAxes(xs, ys) {
     if (v && view.sy(v) > top - 8 && view.sy(v) < H - bottom + 8) number(label, column, view.sy(v), 'right')
   if (row === y + 15 && column === x - 9) number('0', column, row, 'right')
 }
-// Numbers come last, on top of the curves. A value or a handle in the same spot
-// replaces the number.
+// Numbers come last. Where a value, a handle or a curve is in the way, the number
+// is left out.
 export function writeNumbers() {
   for (const [label, x, y, align] of numbers) {
     const middle = align === 'right' ? x - 8 : x
-    if (!covered.some(([X, Y, wide, high]) => Math.abs(middle - X) < wide && Math.abs(y - Y) < high))
+    const crossed = curves.some((points) =>
+      points.some(([px, py], i) => {
+        const [, before] = points[i - 1] ?? [px, py]
+        return Math.abs(px - middle) < 13 && Math.min(py, before) < y + 9 && Math.max(py, before) > y - 9
+      }),
+    )
+    if (
+      !crossed &&
+      !covered.some(([X, Y, wide, high]) => Math.abs(middle - X) < wide && Math.abs(y - Y) < high)
+    )
       text(label, x, y, { size: 12.5, weight: 560, color: gray, align })
   }
 }
@@ -191,6 +239,7 @@ export function curve(f, from, to, color, width = 3.5, dash) {
   const points = []
   for (let px = view.sx(from); px < view.sx(to); px += 2) points.push([px, view.sy(f(view.ix(px)))])
   points.push(at(to, f(to)))
+  curves.push(points)
   path(points, color, width, { dash })
 }
 export function disc([x, y], r, fill, stroke, width = 2.5) {
@@ -209,7 +258,7 @@ export function disc([x, y], r, fill, stroke, width = 2.5) {
 // A plain dot marks a result. Only handles have a halo, and only they move.
 export const dot = (point, color) => disc(point, 6, color, '#fff', 2.5)
 export function text(string, x, y, { color = ink, size = 17, weight = 720, align = 'center' } = {}) {
-  ctx.font = weight + ' ' + size + 'px DM, sans-serif'
+  ctx.font = weight + ' ' + size + 'px DM, Greek, sans-serif'
   ctx.textAlign = align
   ctx.textBaseline = 'middle'
   ctx.lineJoin = 'round'
@@ -219,13 +268,22 @@ export function text(string, x, y, { color = ink, size = 17, weight = 720, align
   ctx.fillStyle = color
   ctx.fillText(string, x, y)
 }
-// A value on its own slip of paper, which keeps it readable on top of lines.
-export function tag(string, x, y, color, align = 'center') {
+// A value on its own slip of paper, which keeps it readable on top of lines. A
+// `spare` value is left out when it would cover another one or a handle. The result
+// tells whether it is there.
+export function tag(string, x, y, color, align = 'center', spare = false) {
   const { top, bottom } = margins
-  ctx.font = '700 15px DM, sans-serif'
+  ctx.font = '700 15px DM, Greek, sans-serif'
   const w = ctx.measureText(string).width + 18
   x = clamp(8, x - w * { left: 0, center: 0.5, right: 1 }[align], W - w - 8)
   y = clamp(top - 12, y, H - bottom + 14)
+  if (
+    spare &&
+    covered.some(
+      ([X, Y, wide, high]) => Math.abs(x + w / 2 - X) < wide + w / 2 - 12 && Math.abs(y - Y) < high + 6,
+    )
+  )
+    return false
   covered.push([x + w / 2, y, w / 2 + 14, 22])
   ctx.beginPath()
   ctx.roundRect(x, y - 14, w, 28, 8)
@@ -238,21 +296,22 @@ export function tag(string, x, y, color, align = 'center') {
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillText(string, x + 9, y + 1)
+  return true
 }
 
 // The part of a slider before its thumb is colored in.
 export const fillTrack = (input) =>
   input.style.setProperty('--fill', (input.value - input.min) / (input.max - input.min))
 
-// A handle is a real button, so it works with a mouse, a finger and arrow keys.
-// `move` gets the numbers at its new place. The result puts it on the paper.
-export function handle(label, color, move, step = 0.25) {
-  const button = document.createElement('button')
+// Things to drag are real buttons, so they work with a mouse, a finger and arrow
+// keys. `move` gets the numbers at the new place, and `drop` runs when the visitor
+// lets go. The result tells the button where it is now.
+function drag(button, label, move, step, drop) {
   let place = [0, 0],
     grab = null
   button.type = 'button'
-  button.className = 'grip'
-  button.style.color = color
+  // The first drawing shows it.
+  button.hidden = true
   button.setAttribute('aria-label', label)
   button.onpointerdown = (e) => {
     if (e.button || !e.isPrimary) return
@@ -265,7 +324,8 @@ export function handle(label, color, move, step = 0.25) {
   }
   button.onlostpointercapture = () => {
     grab = held = null
-    redraw?.()
+    drop?.()
+    redraw()
   }
   button.onkeydown = (e) => {
     const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]
@@ -274,11 +334,26 @@ export function handle(label, color, move, step = 0.25) {
     const by = step * (e.shiftKey ? 4 : 1)
     move(view.ix(place[0]) + go[0] * by, view.iy(place[1]) + go[1] * by)
   }
+  button.onkeyup = (e) => {
+    if (!drop || grab || !e.key.startsWith('Arrow')) return
+    drop()
+    redraw()
+  }
   canvas.nextElementSibling.append(button)
-  return (point, size = 48) => {
+  return (point) => {
     button.hidden = !point
-    if (!point) return
-    place = point
+    if (point) place = point
+    return point
+  }
+}
+// A round handle in the color of the point that it moves.
+export function handle(label, color, move, step = 0.25) {
+  const button = document.createElement('button'),
+    put = drag(button, label, move, step)
+  button.className = 'grip'
+  button.style.color = color
+  const show = (point, size = 48) => {
+    if (!put(point)) return
     covered.push([...point, 24, 20])
     size = Math.max(48, size)
     button.style.width = button.style.height = size * zoom + 'px'
@@ -286,4 +361,27 @@ export function handle(label, color, move, step = 0.25) {
     button.style.zIndex = Math.round(4800 / size)
     button.style.translate = `calc(${point[0] * zoom}px - 50%) calc(${point[1] * zoom}px - 50%)`
   }
+  return Object.assign(show, { button })
+}
+// A piece of paper with straight edges. The canvas shows it. The button lies on top,
+// has the same shape and feels the hand.
+export function piece(label, move, step, drop) {
+  const button = document.createElement('button'),
+    put = drag(button, label, move, step, drop)
+  button.className = 'piece'
+  button.onfocus = button.onblur = () => redraw()
+  const show = (point, outline, level) => {
+    if (!put(point)) return
+    const [xs, ys] = [0, 1].map((i) => outline.map((p) => p[i])),
+      [left, top] = [Math.min(...xs), Math.min(...ys)],
+      px = (n) => (n * zoom).toFixed(2) + 'px'
+    Object.assign(button.style, {
+      width: px(Math.max(...xs) - left),
+      height: px(Math.max(...ys) - top),
+      translate: px(left) + ' ' + px(top),
+      clipPath: `polygon(${outline.map(([x, y]) => px(x - left) + ' ' + px(y - top)).join()})`,
+      zIndex: level,
+    })
+  }
+  return Object.assign(show, { button })
 }

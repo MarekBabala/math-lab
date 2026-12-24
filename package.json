@@ -11,7 +11,7 @@
     "build": "astro build",
     "build:rust": "cd crates/geom-kernel && npx --yes wasm-pack@0.15.2 build --target web --no-pack --no-gitignore --no-typescript && node fingerprint.mjs",
     "preview": "astro preview",
-    "test": "node --test triangle.test.mjs kernel.test.mjs",
+    "test": "node --test triangle.test.mjs digits.test.mjs pieces.test.mjs kernel.test.mjs page.test.mjs",
     "test:rust": "cd crates/geom-kernel && cargo test",
     "test:python": "python -m unittest discover -s . -v"
   },

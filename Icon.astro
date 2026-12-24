@@ -1,7 +1,7 @@
 ---
 const {name,size=20} = Astro.props
 const shapes = {
- home:'M3 10 12 3l9 7v10H15v-7H9v7H3Z',
+ point:'M12 2v6m0 8v6M2 12h6m8 0h6M12 12h.01',
  algebra:'M4 18h16M7 21V4M3 6c4 0 5 9 9 9s5-9 9-9',
  triangles:'M3 20h18L11 4 3 20ZM11 4v16M11 17h3v3',
  monge:'M13 10a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM21 14a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z',
@@ -14,13 +14,15 @@ const shapes = {
  help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1.2.8-2 1.3-2 2.8M12 17h.01',
  reset:'M3 4v6h6M3 10a9 9 0 1 1 2 8',
  angle:'M20 20H3L17 4M10 12a10 10 0 0 1 4 8',
+ zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l6 6M10 7v6M7 10h6',
+ target:'M12 2v5m0 10v5M2 12h5m10 0h5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0Z',
+ puzzle:'M4 8h4.5a2.5 2.5 0 1 1 5 0H18v4.5a2.5 2.5 0 1 1 0 5V21H4Z',
  area:'M3 4h18v16H3ZM3 20 21 4M3 12l9-8M12 20l9-8',
  balance:'M12 3v17m-5 1h10M3 7l18-2M5 7l-4 9h8L5 7Zm14-2-4 9h8l-4-9Z',
  draw:'m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1 1-6Zm10-10 5 5M4 15l5 5',
- down:'m6 9 6 6 6-6', right:'m9 6 6 6-6 6', next:'M4 12h16m-7-7 7 7-7 7',
+ down:'m6 9 6 6 6-6', next:'M4 12h16m-7-7 7 7-7 7',
  grid:'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z',
  fullscreen:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
- shuffle:'M3 6h3c6 0 6 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-1 4-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3',
  play:'M6 4v16l14-8Z', pause:'M7 5v14M17 5v14',
  bulb:'M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM10 21h4M10 10l2 2 2-2m-2 2v6',
 }

@@ -1,0 +1,33 @@
+// The page is up to date, and the lists that a new lesson has to be in fit together.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { pageFingerprint } from './sources.mjs'
+
+const file = (name) => readFileSync(name, 'utf8')
+const found = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[1])
+
+test('the page was built from the current files', () => {
+  assert.ok(file('index.html').includes(pageFingerprint()), 'Run npm run build')
+})
+test('every lesson is in the menu, and has an icon and a Python example', () => {
+  const page = file('Workshop.astro'),
+    [, modules] = file('app.js').match(/^const modules = \{\n(.*?)^\}$/ms),
+    [, shapes] = file('Icon.astro').match(/const shapes = \{(.*?)\n\}/s),
+    [, copies] = page.match(/<template id="icons">\{\[(.*?)\]/)
+  const list = (name) => found(page.match(new RegExp(`^const ${name} = (.*)$`, 'm'))[1], /\['(\w+)'/g)
+  const lessons = found(modules, /^ {2}(\w+): \{$/gm).filter((id) => id !== 'python'),
+    icons = found(shapes, /(\w+):'/g)
+  assert.deepEqual(list('labs').toSorted(), lessons.toSorted(), 'labs in Workshop.astro, modules in app.js')
+  for (const id of lessons) assert.ok(icons.includes(id), 'no icon for ' + id)
+  // A lesson can also open the example of another one.
+  const examples = list('examples'),
+    borrowed = [...modules.matchAll(/^ {2}(\w+): \{\n(?:(?! {2}\}).*\n)*? {4}example: '(\w+)'/gm)]
+  for (const id of lessons) {
+    const example = borrowed.find((match) => match[1] === id)?.[2] ?? id
+    assert.ok(examples.includes(example), 'no Python example for ' + id)
+  }
+  // Tabs and buttons that JavaScript makes take their icons from the page.
+  for (const name of found(modules, /icon: '(\w+)'/g)) assert.ok(copies.includes(`'${name}'`), 'icon ' + name)
+  for (const name of found(copies, /'(\w+)'/g)) assert.ok(icons.includes(name), 'no shape for ' + name)
+})

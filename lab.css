@@ -10,30 +10,46 @@
   font-weight: 200 800;
   font-display: swap;
 }
+/* θ and π. The other two fonts have no Greek letters. */
+@font-face {
+  font-family: Greek;
+  src: url('@fontsource-variable/manrope/files/manrope-greek-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
 
 /* Colors and shared values */
 :root {
+  /* Letters, from strong to pale. The last one is only for signs and disabled buttons. */
   --ink: #211f3c;
+  --strong: #3b3955;
   --text: #56566e;
   --muted: #68697f;
+  --pale: #8a8aa0;
+  /* Surfaces and borders */
+  --page: #f7f8fc;
+  --soft: #f5f4fb;
   --line: #e4e4ee;
   --edge: #dcdbe9;
+  /* Purple is for everything that acts or is selected. */
   --accent: #6146ed;
   --accent-text: #5841db;
-  --wash: #f4f1ff;
-  --wash-line: #ddd6ff;
-  /* Height of everything above the drawing, and of the challenge below it. */
-  --above: 115px;
-  --below: 132px;
-  font-family: DM, system-ui, sans-serif;
+  --accent-light: #9582ff;
+  --wash: #f5f3ff;
+  --tint: #efebff;
+  --tint-edge: #d9d1ff;
+  /* Something does not work with these numbers. */
+  --warning: #fff1e4;
+  --warning-text: #85450b;
+  font-family: DM, Greek, system-ui, sans-serif;
   font-synthesis: none;
   color: var(--ink);
-  background: #f7f8fc;
+  background: var(--page);
   accent-color: var(--accent);
   scrollbar-color: #cfcde0 transparent;
 }
 ::selection {
-  background: #d9d1ff;
+  background: var(--tint-edge);
 }
 
 /* Basics */
@@ -79,13 +95,15 @@ select:disabled {
 }
 :is(button, a, input, select, textarea):focus-visible,
 :is(.select-wrap, .layer):focus-within:has(:focus-visible) {
-  outline: 3px solid #9582ff;
+  outline: 3px solid var(--accent-light);
   outline-offset: 2px;
 }
 h1,
 h2,
 h3 {
   font-family: Manrope, DM, sans-serif;
+  /* The letters are set tightly, so the words need a little more room. */
+  word-spacing: 0.1em;
   text-wrap: balance;
 }
 p {
@@ -95,8 +113,11 @@ p {
 /* A formula inside a sentence stays on one line. */
 .math {
   white-space: nowrap;
+  font-family: Manrope, Greek, sans-serif;
+  letter-spacing: -0.01em;
 }
-sub {
+sub,
+sup {
   font-size: 0.72em;
   line-height: 0;
 }
@@ -105,7 +126,7 @@ sub {
 .app {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: 244px minmax(0, 1fr);
 }
 .sidebar {
   position: sticky;
@@ -145,7 +166,7 @@ sub {
 .separated {
   margin-top: 24px;
   padding-top: 24px;
-  border-top: 1px solid #ebebf2;
+  border-top: 1px solid var(--line);
 }
 nav {
   display: grid;
@@ -160,7 +181,7 @@ nav {
   border: 0;
   border-radius: 10px;
   background: none;
-  color: #57596f;
+  color: var(--text);
   text-align: left;
   text-decoration: none;
   font-size: 14.5px;
@@ -173,12 +194,12 @@ nav {
 }
 .nav-button.active {
   color: var(--accent-text);
-  background: #efeaff;
+  background: var(--tint);
   font-weight: 700;
 }
 .nav-button:hover:not(.active) {
-  background: #f5f5fa;
-  color: #383355;
+  background: var(--soft);
+  color: var(--strong);
 }
 .sidebar-bottom {
   margin-top: auto;
@@ -191,7 +212,23 @@ main {
   width: 100%;
   max-width: 2200px;
   margin: 0 auto;
-  padding: 0 clamp(20px, 2vw, 44px) 20px;
+  padding: 0 clamp(20px, 2vw, 44px);
+}
+/* The first screen holds the whole lesson. The drawing gets the height that the
+   heading and the challenge leave. */
+.screen,
+#tri-lab,
+#content {
+  display: flex;
+  flex-direction: column;
+}
+.screen {
+  min-height: 100vh;
+  padding-bottom: 20px;
+}
+#tri-lab,
+#content {
+  flex: 1;
 }
 header {
   display: flex;
@@ -213,6 +250,7 @@ h1 {
 }
 .intro p {
   margin-top: 3px;
+  text-wrap: balance;
   color: var(--muted);
   font-size: 16px;
   letter-spacing: -0.15px;
@@ -221,7 +259,7 @@ h1 {
 /* Buttons */
 .tool,
 .primary,
-.tri-tabs button,
+.tabs button,
 #hint-btn,
 .rewind {
   display: inline-flex;
@@ -237,20 +275,20 @@ h1 {
   border-radius: 9px;
   background: white;
   box-shadow: 0 2px 3px #28205e06;
-  color: #3e3d57;
+  color: var(--strong);
   font-size: 13px;
   font-weight: 630;
   letter-spacing: -0.1px;
   line-height: 1.2;
 }
 .tool:hover:not(:disabled) {
-  background: #f5f3ff;
+  background: var(--wash);
   color: var(--accent);
-  border-color: #cfc5ff;
+  border-color: var(--tint-edge);
 }
 .tool:disabled {
-  color: #8d8da3;
-  background: #fafafd;
+  color: var(--pale);
+  background: var(--page);
   box-shadow: none;
 }
 .sq {
@@ -258,15 +296,21 @@ h1 {
   width: 36px;
   padding: 0;
 }
-.sq[aria-pressed='true'] {
+.tool[aria-pressed='true'] {
   background: var(--wash);
   color: var(--accent);
-  border-color: var(--wash-line);
+  border-color: var(--tint-edge);
+}
+/* A choice that is a sign or a number */
+.name {
+  min-width: 42px;
+  font-size: 17px;
+  line-height: 1;
 }
 .view-python {
   margin-top: 3px;
   padding: 10px 16px;
-  border-color: #d8d2fa;
+  border-color: var(--tint-edge);
   color: var(--accent-text);
   font-size: 14px;
 }
@@ -282,11 +326,11 @@ h1 {
   font-weight: 650;
 }
 .primary:hover:not(:disabled) {
-  background: #5236dc;
+  background: var(--accent-text);
 }
 .primary:disabled {
-  background: #e7e5f1;
-  color: #75748b;
+  background: var(--line);
+  color: var(--muted);
   box-shadow: none;
 }
 .play {
@@ -318,7 +362,7 @@ h1 {
 
 /* Sliders. The thumb looks like the handles on the paper. */
 [type='range'] {
-  --m: var(--t, var(--accent));
+  --m: var(--mark, var(--accent));
   --halo: 4px;
   --ring: transparent;
   appearance: none;
@@ -331,12 +375,12 @@ h1 {
 [type='range']::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--m) calc(11px + var(--fill, 0) * (100% - 22px)), #e4e2ef 0);
+  background: linear-gradient(90deg, var(--m) calc(11px + var(--fill, 0) * (100% - 22px)), var(--line) 0);
 }
 [type='range']::-moz-range-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--m) calc(11px + var(--fill, 0) * (100% - 22px)), #e4e2ef 0);
+  background: linear-gradient(90deg, var(--m) calc(11px + var(--fill, 0) * (100% - 22px)), var(--line) 0);
 }
 [type='range']::-webkit-slider-thumb {
   appearance: none;
@@ -371,12 +415,15 @@ h1 {
   --halo: 7px;
 }
 [type='range']:focus-visible {
-  --ring: #9582ff;
+  --ring: var(--accent-light);
   outline: none;
 }
 .params {
   display: grid;
   gap: 13px;
+}
+.tabs ~ .stage .params {
+  gap: 9px;
 }
 .param {
   display: grid;
@@ -395,20 +442,15 @@ h1 {
 .param input {
   grid-column: 1 / -1;
 }
-.params h3 {
-  font-size: 15px;
-  font-weight: 760;
-  letter-spacing: -0.3px;
-}
 
 /* The drawing and the panel beside it */
-.tri-tabs {
+.tabs {
   display: flex;
   gap: 30px;
   margin: -4px 0 18px;
-  border-bottom: 1px solid #dedfeb;
+  border-bottom: 1px solid var(--edge);
 }
-.tri-tabs button {
+.tabs button {
   position: relative;
   padding: 10px 3px 13px;
   border: 0;
@@ -417,13 +459,17 @@ h1 {
   font-size: 15px;
   font-weight: 620;
 }
-.tri-tabs :is(button:hover, [aria-pressed='true']) {
+.tabs svg {
+  width: 21px;
+  height: 21px;
+}
+.tabs :is(button:hover, [aria-pressed='true']) {
   color: var(--accent);
 }
-.tri-tabs [aria-pressed='true'] {
+.tabs [aria-pressed='true'] {
   font-weight: 740;
 }
-.tri-tabs [aria-pressed='true']:after {
+.tabs [aria-pressed='true']:after {
   content: '';
   position: absolute;
   inset: auto 0 -1px;
@@ -431,20 +477,24 @@ h1 {
   border-radius: 2px;
   background: var(--accent);
 }
-#tri-lab {
-  --above: 174px;
-}
-.tri-layout {
+.stage {
+  flex: 1 1 0px;
+  min-height: 500px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(324px, 24vw, 410px);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(324px, 24vw, 410px);
   gap: 20px;
-  min-height: calc(100vh - var(--above) - var(--below));
 }
-.tri-layout:fullscreen {
-  min-height: 100vh;
+#tri-lab .stage {
+  min-height: 440px;
+}
+/* Full screen shows the lesson without the menu and the heading. */
+:is(#content, #tri-lab):fullscreen {
   padding: 20px;
-  background: #f7f8fc;
+  background: var(--page);
   overflow: auto;
+}
+:fullscreen > .tabs {
+  display: none;
 }
 .inspector,
 .drawing {
@@ -493,20 +543,39 @@ h1 {
   pointer-events: none;
 }
 .drawing canvas ~ :is(.draw-tools, .draw-bottom) > *,
-.layers > * {
+.tools > * {
   pointer-events: auto;
+}
+/* The drawing fades out behind the buttons and captions. */
+.drawing canvas ~ :is(.draw-tools, .draw-bottom) {
+  isolation: isolate;
+}
+.drawing canvas ~ :is(.draw-tools, .draw-bottom):before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -18px;
+  z-index: -1;
+  background: linear-gradient(white 62%, transparent);
+}
+.drawing canvas ~ .draw-bottom:before {
+  inset: -18px 0 0;
+  background: linear-gradient(transparent, white 38%);
+}
+/* A drawing that fits between the buttons needs no fade. */
+.bare :is(.draw-tools, .draw-bottom):before {
+  display: none;
 }
 .draw-tools > :not(.sq) + .sq {
   margin-left: auto;
 }
-.layers {
+.tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   pointer-events: none !important;
 }
-.draw-tools:has(.layers) .sq {
+.draw-tools:has(.tools) .sq {
   align-self: flex-start;
 }
 .layer {
@@ -540,7 +609,7 @@ h1 {
   background: #ffffffe6;
   font-size: 13px;
   font-weight: 630;
-  color: #3e3d57;
+  color: var(--strong);
 }
 .key:before {
   content: '';
@@ -562,8 +631,8 @@ h1 {
   align-items: center;
   padding: 6px 11px;
   border-radius: 8px;
-  background: #f4f3fb;
-  color: #54526e;
+  background: var(--soft);
+  color: var(--text);
   font-weight: 620;
 }
 .kind:before {
@@ -571,7 +640,7 @@ h1 {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #7863f4;
+  background: var(--accent);
 }
 .tip {
   padding: 4px 6px;
@@ -621,7 +690,7 @@ h1 {
   opacity: 0.28;
 }
 .handle:focus-visible .pin {
-  stroke: #9582ff;
+  stroke: var(--accent-light);
 }
 .handles {
   position: absolute;
@@ -661,6 +730,8 @@ h1 {
     opacity 0.16s;
 }
 .grip:after {
+  /* On top of the halo, so that the ring stays white. */
+  position: relative;
   width: calc(28px * var(--zoom));
   height: calc(28px * var(--zoom));
   border: calc(4.5px * var(--zoom)) solid white;
@@ -674,7 +745,26 @@ h1 {
   outline: none;
 }
 .grip:focus-visible:after {
-  outline: 3px solid #9582ff;
+  outline: 3px solid var(--accent-light);
+}
+/* The canvas draws the piece and its focus ring. */
+.piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transition: none;
+}
+.piece:active {
+  cursor: grabbing;
+}
+.piece:focus-visible {
+  outline: none;
 }
 
 /* The panel */
@@ -688,8 +778,11 @@ h1 {
   letter-spacing: -0.65px;
   line-height: 1.3;
 }
+/* Long results shrink instead of breaking. --n is their number of characters, and cqi
+   a hundredth of the width that they can have. */
 .result {
   flex: 1;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -721,7 +814,7 @@ h1 {
   justify-items: center;
   gap: 2px;
   color: var(--t);
-  font-size: min(24px, 230px / var(--n, 1));
+  font-size: 24px;
   font-weight: 760;
   letter-spacing: -0.5px;
 }
@@ -733,21 +826,32 @@ h1 {
 }
 .angle-equation b {
   padding-top: 17px;
-  color: #8a8aa0;
+  color: var(--pale);
   font-size: 21px;
   font-weight: 500;
 }
-/* Long formulas shrink instead of breaking. --n is their number of characters. */
 .formula {
   padding: 13px 8px;
   border-radius: 10px;
-  background: #f5f3ff;
+  background: var(--wash);
   text-align: center;
   white-space: nowrap;
   font:
-    800 min(32px, 470px / var(--n, 1)) Manrope,
+    800 min(32px, (100cqi - 16px) / (0.536 * var(--n, 1))) Manrope,
     sans-serif;
   letter-spacing: -0.03em;
+}
+/* All digits of a place, on as many lines as they need */
+.digits {
+  display: grid;
+  place-content: center;
+  min-height: 84px;
+  color: #bd4b06;
+  font-size: clamp(14.5px, (100cqi - 16px) / (0.65 * var(--n)), 32px);
+  line-height: 1.4;
+  word-spacing: -0.1em;
+  white-space: normal;
+  text-wrap: balance;
 }
 .formula span,
 .measures b {
@@ -760,6 +864,7 @@ h1 {
   width: 50%;
   padding: 0 6px;
   white-space: nowrap;
+  font-size: min(24px, (50cqi - 18px) / (0.64 * var(--n, 1)));
 }
 .measures div + div {
   border-left: 1px solid var(--line);
@@ -777,10 +882,10 @@ h1 {
   justify-content: space-between;
   padding: 12px 15px;
   border-radius: 9px;
-  background: #f6f4ff;
+  background: var(--wash);
 }
 .area-total strong {
-  color: #35304e;
+  color: var(--strong);
   font-size: 18px;
 }
 .proportion {
@@ -791,7 +896,7 @@ h1 {
   flex: 1;
   height: 10px;
   border-radius: 3px;
-  background: #fb9545;
+  background: #fa873b;
 }
 .proportion i:last-child {
   background: var(--ink);
@@ -808,10 +913,11 @@ h1 {
 }
 .facts div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
   padding: 9px 2px;
-  border-top: 1px solid #ecebf4;
+  border-top: 1px solid var(--line);
 }
 .facts dt {
   color: var(--muted);
@@ -829,10 +935,10 @@ h1 {
 #explanation {
   min-height: 89px;
   padding-top: 16px;
-  border-top: 1px solid #eaeaf2;
+  border-top: 1px solid var(--line);
 }
 #explanation strong {
-  color: #37334e;
+  color: var(--strong);
 }
 .note {
   color: var(--muted);
@@ -842,8 +948,8 @@ h1 {
 .warn {
   padding: 11px 14px;
   border-radius: 10px;
-  background: #fff1e4;
-  color: #85450b;
+  background: var(--warning);
+  color: var(--warning-text);
 }
 .timeline {
   display: flex;
@@ -855,7 +961,7 @@ h1 {
   padding: 5px;
   border: 0;
   background: none;
-  color: #5b5576;
+  color: var(--text);
 }
 
 /* Steps of a proof, in order */
@@ -880,7 +986,7 @@ h1 {
   background: var(--edge);
 }
 .steps li:has(.done):after {
-  background: #b9abfa;
+  background: var(--accent-light);
 }
 .steps button {
   width: 34px;
@@ -892,13 +998,13 @@ h1 {
   font-size: 14px;
   font-weight: 720;
 }
-.steps button:hover {
-  border-color: #b9abfa;
+.steps button:hover:not([aria-current]) {
+  border-color: var(--accent-light);
   color: var(--accent);
 }
 .steps .done {
   border-color: transparent;
-  background: #ebe6ff;
+  background: var(--tint);
   color: var(--accent-text);
 }
 .steps [aria-current] {
@@ -906,17 +1012,20 @@ h1 {
   background: var(--accent);
   color: white;
 }
+/* The text takes the free space, so the controls below it stay where they are. */
+.step {
+  flex: 1 1 0px;
+  min-height: 100px;
+  overflow: auto;
+}
+.step ~ .result {
+  flex: none;
+}
 #step-text {
   margin-top: 6px;
 }
-/* Keep the controls at the same place while the text above them changes. */
-.steps ~ .params,
-.steps ~ .result {
-  margin-top: auto;
-  flex: none;
-}
-.steps ~ .result ~ .params {
-  margin-top: 0;
+#step-note:not(:empty) {
+  margin-top: 10px;
 }
 
 /* Challenge */
@@ -927,9 +1036,9 @@ h1 {
   min-height: 92px;
   margin-top: 20px;
   padding: 8px 20px;
-  border: 1px solid #e1dbff;
+  border: 1px solid var(--tint-edge);
   border-radius: 17px;
-  background: #f0edff;
+  background: var(--tint);
 }
 .instruments {
   flex: none;
@@ -947,12 +1056,12 @@ h1 {
   font-weight: 680;
   line-height: 1.4;
   letter-spacing: -0.35px;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 #hint {
   max-width: 540px;
   margin-top: 5px;
-  color: #575474;
+  color: var(--text);
   font-size: 14px;
 }
 .challenge-actions {
@@ -964,7 +1073,7 @@ h1 {
 .challenge-actions .tool {
   min-height: 40px;
   padding: 10px 14px;
-  border-color: #d9d1fc;
+  border-color: var(--tint-edge);
   color: var(--accent-text);
 }
 #hint-btn {
@@ -978,7 +1087,7 @@ h1 {
   font-weight: 680;
 }
 #hint-btn:hover {
-  background: #e4deff;
+  background: var(--tint-edge);
 }
 .solved {
   background: #e3faf4;
@@ -1002,7 +1111,7 @@ h1 {
   min-width: 0;
   min-height: 40px;
   padding: 8px 12px;
-  border: 1px solid #c9c1f3;
+  border: 1px solid var(--accent-light);
   border-radius: 9px;
   background: white;
   color: var(--ink);
@@ -1053,7 +1162,7 @@ h1 {
   min-width: 0;
   overflow: hidden;
   border-radius: 18px;
-  background: #211f3c;
+  background: var(--ink);
   color: #e9e7fa;
 }
 .code-head,
@@ -1102,15 +1211,17 @@ h1 {
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 20px;
-  min-height: calc(100vh - var(--above) - 190px);
+  flex: 1 1 0px;
+  min-height: 480px;
+  max-height: 640px;
 }
 .editor {
-  flex: 1;
+  flex: 1 1 0px;
   display: grid;
-  max-height: 68vh;
   overflow: auto;
-  scrollbar-color: #5a5682 transparent;
+  scrollbar-color: #6a6794 transparent;
 }
 .editor > * {
   grid-area: 1 / 1;
@@ -1129,14 +1240,14 @@ h1 {
   outline: none;
 }
 .editor:has(textarea:focus-visible) {
-  box-shadow: inset 0 0 0 2px #7f6cf0;
+  box-shadow: inset 0 0 0 2px var(--accent-light);
 }
 .editor textarea::selection {
   background: #6a5bc466;
 }
 .code-foot {
   padding: 14px 18px 18px;
-  border-top: 1px solid #3a375c;
+  border-top: 1px solid #45426d;
   color: #c6c3de;
   font-size: 14px;
 }
@@ -1144,18 +1255,17 @@ h1 {
   box-shadow: none;
 }
 .code-card .tool:disabled {
-  background: #35325a;
+  background: #33305a;
   border-color: #45426d;
   color: #a5a2c6;
 }
 .output {
-  flex: 1;
+  flex: 1 1 0px;
   min-height: 160px;
-  max-height: 52vh;
   padding: 16px;
   overflow: auto;
   border-radius: 10px;
-  background: #f5f4fb;
+  background: var(--soft);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font:
@@ -1170,11 +1280,11 @@ h1 {
   font-family: inherit;
 }
 .output.failed {
-  background: #fff1e4;
-  color: #7a3d08;
+  background: var(--warning);
+  color: var(--warning-text);
 }
 .output[aria-busy='true'] {
-  background: linear-gradient(90deg, #f5f4fb 25%, #ebe7fb 50%, #f5f4fb 75%) 0 / 300% 100%;
+  background: linear-gradient(90deg, var(--soft) 25%, var(--tint) 50%, var(--soft) 75%) 0 / 300% 100%;
   animation: wait 1.6s linear infinite;
 }
 @keyframes wait {
@@ -1186,8 +1296,10 @@ h1 {
   }
 }
 .workspace img {
+  flex: 0 1 auto;
+  min-height: 0;
   max-width: 100%;
-  border-radius: 10px;
+  object-fit: contain;
 }
 
 /* Help */
@@ -1222,13 +1334,24 @@ dialog h3 {
 
 @media (min-width: 1550px) {
   .app {
-    grid-template-columns: 250px minmax(0, 1fr);
+    grid-template-columns: 262px minmax(0, 1fr);
   }
   .nav-button {
     font-size: 16px;
   }
-  .explanation {
-    font-size: 16px;
+}
+/* On large screens the panel grows along with the drawing. */
+@media (min-width: 1550px) and (min-height: 880px) {
+  .inspector {
+    zoom: 1.12;
+  }
+}
+@media (min-width: 2200px) and (min-height: 1100px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) 500px;
+  }
+  .inspector {
+    zoom: 1.3;
   }
 }
 /* Low laptop windows: tighten the panel so that everything stays in view. */
@@ -1236,14 +1359,7 @@ dialog h3 {
   header {
     padding: 18px 0 14px;
   }
-  :root {
-    --above: 102px;
-    --below: 122px;
-  }
-  #tri-lab {
-    --above: 157px;
-  }
-  .tri-tabs {
+  .tabs {
     margin-bottom: 14px;
   }
   .inspector {
@@ -1259,7 +1375,11 @@ dialog h3 {
   .facts div {
     padding-block: 6px;
   }
-  .params {
+  .area-total {
+    padding-block: 8px;
+  }
+  .params,
+  .tabs ~ .stage .params {
     gap: 7px;
   }
   [type='range'] {
@@ -1290,9 +1410,37 @@ dialog h3 {
     padding-block: 10px;
   }
 }
+/* Small laptops: the heading, the tabs and the strip give some height to the drawing. */
+@media (max-height: 780px) and (min-width: 761px) {
+  .screen {
+    padding-bottom: 14px;
+  }
+  header {
+    padding: 12px 0 10px;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  .view-python {
+    margin-top: 0;
+  }
+  .tabs {
+    margin-bottom: 10px;
+  }
+  .tabs button {
+    padding-block: 6px 9px;
+  }
+  .mission {
+    min-height: 70px;
+    margin-top: 12px;
+  }
+  .instruments {
+    height: 58px;
+  }
+}
 @media (max-width: 1240px) {
   .app {
-    grid-template-columns: 212px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
   }
   .sidebar {
     padding-inline: 10px;
@@ -1302,7 +1450,7 @@ dialog h3 {
     padding-inline: 9px;
     font-size: 14px;
   }
-  .tri-layout {
+  .stage {
     gap: 16px;
     grid-template-columns: minmax(0, 1fr) 310px;
   }
@@ -1343,7 +1491,7 @@ dialog h3 {
     position: fixed;
     inset: 0;
     border: 0;
-    background: #16133255;
+    background: #20164a55;
     z-index: 3;
   }
   #menu {
@@ -1351,14 +1499,11 @@ dialog h3 {
     width: 42px;
     height: 42px;
   }
-  .quiz {
-    grid-template-columns: 110px auto;
-  }
 }
 /* One column on phones */
 @media (max-width: 760px) {
   main {
-    padding: 0 14px 32px;
+    padding: 0 14px;
   }
   header {
     flex-wrap: wrap;
@@ -1379,24 +1524,29 @@ dialog h3 {
   .view-python {
     margin: 0;
   }
-  .tri-tabs {
+  .tabs {
     gap: 0;
     justify-content: space-between;
     margin-bottom: 14px;
   }
-  .tri-tabs button {
+  .tabs button {
     gap: 6px;
     font-size: 14px;
   }
-  .tri-tabs svg {
+  .tabs svg {
     width: 18px;
   }
-  .tri-layout {
-    grid-template-columns: minmax(0, 1fr);
+  .stage {
+    flex: none;
+    display: flex;
+    flex-direction: column;
     min-height: 0;
   }
+  .step {
+    flex: none;
+  }
   .drawing {
-    min-height: min(118vw, 74vh);
+    min-height: clamp(340px, 118vw, 74vh);
   }
   #tri-lab .drawing {
     min-height: 0;
@@ -1411,7 +1561,7 @@ dialog h3 {
   .draw-tools .tool:not(.sq) {
     padding-inline: 10px;
   }
-  .layers {
+  .tools {
     gap: 4px;
   }
   .key {
@@ -1452,18 +1602,25 @@ dialog h3 {
     width: 78px;
     height: 58px;
   }
-  .reading,
-  .workspace {
+  .reading {
     grid-template-columns: minmax(0, 1fr);
   }
   .reading {
     margin-top: 32px;
   }
   .workspace {
-    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: none;
   }
   .editor {
+    flex: none;
     min-height: 240px;
+    max-height: 60vh;
+  }
+  .output {
+    flex: none;
+    max-height: 52vh;
   }
 }
 @media (max-width: 480px) {
@@ -1476,7 +1633,7 @@ dialog h3 {
 }
 @media (max-width: 400px) {
   .instruments,
-  .tri-tabs svg {
+  .tabs svg {
     display: none;
   }
 }
@@ -1484,5 +1641,23 @@ dialog h3 {
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+/* High contrast themes replace colors. Drawings, legends and marks of what is
+   selected keep theirs, and sliders look the way the system draws them. */
+@media (forced-colors: active) {
+  .drawing,
+  .gauge,
+  .proportion,
+  .steps button,
+  .tabs [aria-pressed='true']:after,
+  .nav-button.active {
+    forced-color-adjust: none;
+  }
+  .primary {
+    border: 1px solid;
+  }
+  [type='range'] {
+    appearance: auto;
   }
 }
