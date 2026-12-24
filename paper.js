@@ -382,8 +382,9 @@ function drag(button, label, move, step, drop) {
     const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]
     if (!go) return
     e.preventDefault()
-    const by = (step.call ? step() : step) * (e.shiftKey ? 4 : 1)
-    move(view.ix(place[0]) + go[0] * by, view.iy(place[1]) + go[1] * by)
+    // A step can be different for the two directions.
+    const [across, up = across] = [step.call ? step() : step].flat().map((n) => n * (e.shiftKey ? 4 : 1))
+    move(view.ix(place[0]) + go[0] * across, view.iy(place[1]) + go[1] * up)
   }
   button.onkeyup = (e) => {
     if (!drop || grab || !e.key.startsWith('Arrow')) return

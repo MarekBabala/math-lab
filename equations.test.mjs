@@ -10,7 +10,7 @@ import {
   through,
   solveOne,
   solveRows,
-  solve,
+  powers,
   whole,
   Fraction,
   Mistake,
@@ -18,8 +18,9 @@ import {
 
 const letters = { 1: ['x'], 2: ['x', 'y'], 3: ['x', 'y', 'z'] }
 const both = (text, n = 1) => {
-  const { left, right } = read(text, letters[n])
-  return write(left, letters[n]) + ' = ' + write(right, letters[n])
+  const { left, right } = read(text, letters[n]),
+    names = n === 1 ? powers : letters[n]
+  return write(left, names) + ' = ' + write(right, names)
 }
 const row = (text, n) => toRow(read(text, letters[n]), letters[n])
 // The same numbers in every run.
@@ -44,6 +45,10 @@ test('people can type equations in many ways', () => {
     ['x + x + 2 = 10 − 3', '2x + 2 = 7'],
     ['3/2x = 6', '1.5x = 6'],
     ['x² − x² + x = 1', 'x = 1'],
+    ['x^2 - 4 = x + 2', 'x² − 4 = x + 2'],
+    ['2x**3 = -x²/3', '2x³ = −x²/3'],
+    ['(x − 1)(x + 2)x = 0', 'x³ + x² − 2x = 0'],
+    ['(x + 1)³ = 8', 'x³ + 3x² + 3x + 1 = 8'],
   ])
     assert.equal(both(typed), tidy)
   assert.equal(both('y = 2X − 1', 2), 'y = 2x − 1')
@@ -58,7 +63,7 @@ test('a mistake gets an explanation', () => {
     ['x = 1 = 2', 'One equals sign'],
     ['x^2 = 4', 'curve'],
     ['x·y = 4', 'curve'],
-    ['1/x = 4', 'curve'],
+    ['1/x = 4', 'divide by a letter'],
     ['z = 4', 'Choose more variables'],
     ['a = 4', 'does not fit'],
     ['3 = 3', 'no x or y'],
@@ -73,6 +78,23 @@ test('a mistake gets an explanation', () => {
   ])
     assert.throws(
       () => read(typed, letters[2]),
+      (e) => e instanceof Mistake && e.message.includes(words),
+      typed,
+    )
+})
+test('one variable has its own mistakes', () => {
+  for (const [typed, words] of [
+    ['x^4 = 1', 'up to x³'],
+    ['x⁴ = 1', 'What does'],
+    ['x² · x² = 1', 'up to x³'],
+    ['x2 = 4', 'type x^2'],
+    ['x3 = 8', 'type x^3'],
+    ['x5 = 8', 'before its letter'],
+    ['x² − x² = 3', 'no x'],
+    ['y² = 4', 'Choose more variables'],
+  ])
+    assert.throws(
+      () => read(typed, letters[1]),
       (e) => e instanceof Mistake && e.message.includes(words),
       typed,
     )
@@ -149,12 +171,7 @@ test('the check puts numbers in the place of letters', () => {
   assert.equal(fill(n(1), n(-3), false), '+ (−3)')
   assert.equal(fill(n(0), n(3)), '')
   assert.equal(fill(new Fraction(1, 3), new Fraction(33, 14)), '1/3·33/14')
-})
-test('solve reads and solves at once', () => {
-  assert.equal(String(solve(['3x - 4 = x + 2']).values.x), '3')
-  const { values, letters: names } = solve(['x + y + z = 6', '2x - y + z = 3', 'x + 2y - z = 2'])
-  assert.deepEqual(
-    names.map((l) => String(values[l])),
-    ['1', '2', '3'],
-  )
+  assert.equal(fill(n(1), n(3), true, '²'), '3²')
+  assert.equal(fill(n(1), n(-3), true, '²'), '(−3)²')
+  assert.equal(fill(n(-2), new Fraction(1, 3), false, '³'), '− 2·(1/3)³')
 })

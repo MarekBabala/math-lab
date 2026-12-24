@@ -3,6 +3,7 @@ import { openZoom, drawZoom, zoomCode } from './point.js'
 import { openExact, drawExact, exactCode } from './exact.js'
 import { puzzleStart, openPuzzle, drawPuzzle, puzzleCode } from './puzzle.js'
 import { solverStart, solverCode } from './solver.js'
+import { openCurves, drawCurves } from './curves.js'
 import { openLines, drawLines } from './lines.js'
 import { openPlanes, drawPlanes } from './planes.js'
 import { loadPainter } from './kernel.js'
@@ -101,10 +102,11 @@ const modules = {
   },
   equations: {
     heading: 'Equation solver',
-    description: 'Drag the lines or type your own equations. Then watch how the numbers find the answer.',
+    description:
+      'Drag the lines and curves or type your own equations. Then watch how the numbers find the answer.',
     start: solverStart,
     parts: [
-      { id: '', name: '1 variable', icon: 'one', open: openLines, draw: drawLines, code: solverCode },
+      { id: '', name: '1 variable', icon: 'one', open: openCurves, draw: drawCurves, code: solverCode },
       { id: 'two', name: '2 variables', icon: 'two', open: openLines, draw: drawLines, code: solverCode },
       {
         id: 'three',

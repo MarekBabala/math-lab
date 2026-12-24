@@ -1,16 +1,19 @@
 // The panel of the Equations lesson: type equations, then watch numbers fly until the answer
 // is there. The solution is a film. `set.at` is its current second, and everything on the
 // screen follows from this one number. So the film can stop anywhere and run backwards.
-import { read, solve, part, write, writeRow, fill, whole, Mistake } from './equations.mjs'
+import { read, part, write, writeRow, fill, powers, whole, Mistake } from './equations.mjs'
+import { solve, degreeOf, about } from './solve.mjs'
 import { words, tints, clamp, ease, calm, move, halt, repaint, fillTrack } from './paper.js'
 import { $, icon, put, shell, showCode } from './lesson.js'
 
-// `texts` are the equations as people read them.
+// `texts` are the equations as people read them. With one variable, `own` keeps the last
+// straight line, the last equation with x² and the last one with x³.
 const begin = (...texts) => ({ texts, at: 0 })
+const examples = { 1: '3x − 4 = x + 2', 2: 'x² − 4 = x + 2', 3: 'x³ − 4x = x² − 4' }
 export const solverStart = {
   part: 0,
   sets: [
-    begin('3x − 4 = x + 2'),
+    { ...begin(examples[1]), own: examples },
     begin('2x + y = 7', 'x − y = 2'),
     { ...begin('x + y + z = 6', '2x − y + z = 3', 'x + 2y − z = 2'), yaw: 50, pitch: 24, chosen: 0 },
   ],
@@ -25,20 +28,32 @@ let film,
   later,
   follow
 
+// One variable: straight lines, x² and x³
 const intro = [
-  [
-    'Two sides, two lines',
-    'Drag the lines, or click the equation and type your own. Where the lines cross, both sides are equal. Read x below the crossing, then let the numbers check it.',
+    [
+      'Two sides, two lines',
+      'Drag the lines, or click the equation and type your own. Where the lines cross, both sides are equal. Read x below the crossing, then let the numbers check it.',
+    ],
+    [
+      'A curve can cross twice',
+      'With x², a side becomes a curve. Drag it, or type your own equation: x^2 gives you x². Every crossing is an answer.',
+    ],
+    [
+      'Up to three answers',
+      'With x³, the curve can turn twice. Drag it, bend it, or type your own equation: x^3 gives you x³. Every crossing is an answer.',
+    ],
   ],
-  [
-    'Two equations, two lines',
-    'Drag the lines, or click an equation and type your own. Only the crossing fits both. Read x and y on the axes, then let the numbers check it.',
-  ],
-  [
-    'Three planes',
-    'Each equation is a plane. Click one to type your own numbers, or drag its handles. Two planes share a line, and all three share one point.',
-  ],
-]
+  more = [
+    [
+      'Two equations, two lines',
+      'Drag the lines, or click an equation and type your own. Only the crossing fits both. Read x and y on the axes, then let the numbers check it.',
+    ],
+    [
+      'Three planes',
+      'Each equation is a plane. Click one to type your own numbers, or drag its handles. Two planes share a line, and all three share one point.',
+    ],
+  ]
+const introduce = () => (film.one ? intro[film.degree - 1] : more[film.letters.length - 2])
 
 // `look` goes to the shell. `draw` runs after every change, before the drawing.
 export function openSolver(set, look, draw) {
@@ -51,13 +66,20 @@ export function openSolver(set, look, draw) {
     <input value="${text}" aria-label="${one ? 'Equation' : 'Equation ' + (i + 1)}" aria-describedby="step-text" autocomplete="off" autocapitalize="off" spellcheck="false">${icon('draw')}</div>`
   shell({
     ...look,
-    tools: `<button class="tool" id="another">${icon('shuffle')}New numbers</button>` + (look.tools ?? ''),
-    panel: `<div class="rows ${one ? 'balance' : 'system'}" id="rows" style="--k:${set.texts.length}">${set.texts.map(row).join('')}<div class="flyers" aria-hidden="true"></div></div>
+    tools:
+      (one
+        ? Object.keys(examples)
+            .map(
+              (k) =>
+                `<button class="tool name" data-degree="${k}" aria-label="Equations with ${['x', 'x²', 'x³'][k - 1]}">${['x', 'x²', 'x³'][k - 1]}</button>`,
+            )
+            .join('')
+        : '') +
+      `<button class="tool" id="another">${icon('shuffle')}New numbers</button>` +
+      (look.tools ?? ''),
+    panel: `<div class="rows ${one ? 'balance' : 'system'}" id="rows" style="--k:${set.texts.length}">${set.texts.map(row).join('')}${one ? '<div class="past"><div class="tape"></div></div>' : ''}<div class="flyers" aria-hidden="true"></div></div>
       <div class="step"><div aria-live="polite"><h2 id="step-title"></h2><p class="explanation" id="step-text"></p></div></div>
-      <div class="answers" id="answers" style="--k:${set.texts.length}">${['x', 'y', 'z']
-        .slice(0, set.texts.length)
-        .map((letter) => `<div class="answer">${letter} =&nbsp;</div>`)
-        .join('')}<p class="verdict"></p></div>
+      <div class="answers" id="answers"><p class="verdict"></p></div>
       <div><div class="timeline"><button class="rewind" id="rewind" aria-label="Back to the start" title="Back to the start">${icon('reset')}</button><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Progress of the solution"></div>
       <div class="pair"><button class="tool" id="one">One step</button><button class="primary play" id="solve">${icon('play')}${icon('pause')}<span></span></button></div></div>`,
   })
@@ -79,6 +101,7 @@ export function openSolver(set, look, draw) {
     }
     input.onblur = () => {
       if (!faults[i]) input.value = set.texts[i] = tidy(input.value)
+      if (one) set.own[film.degree] = set.texts[0]
       update(set)
     }
     input.onkeydown = (e) => {
@@ -90,9 +113,16 @@ export function openSolver(set, look, draw) {
     }
   })
   $('#another').onclick = () => {
-    invent(set.texts.length).forEach((text, i) => replace(set, i, text))
+    const texts = one ? [inventSides(film.degree)] : inventRows(set.texts.length)
+    texts.forEach((text, i) => replace(set, i, text))
     retake(set)
   }
+  document.querySelectorAll('[data-degree]').forEach((b) => {
+    b.onclick = () => {
+      replace(set, 0, set.own[b.dataset.degree])
+      retake(set)
+    }
+  })
   $('#solve').onclick = () => {
     if (goal !== null) rest(set, set.at)
     else {
@@ -112,7 +142,12 @@ export function openSolver(set, look, draw) {
   update(set)
 }
 const inputs = () => [...document.querySelectorAll('#rows input')]
-const tidy = (text) => text.trim().replace(/[-–]/g, '−').replace(/\*/g, '·')
+const tidy = (text) =>
+  text
+    .trim()
+    .replace(/(?:\^|\*\*) ?([23])(?!\d)/g, (_, power) => ' ²³'[power - 1])
+    .replace(/[-–]/g, '−')
+    .replace(/\*/g, '·')
 
 function play(set, end) {
   goal = calm.matches ? null : end
@@ -135,6 +170,7 @@ function rest(set, at) {
 // The equations have changed, so the film starts again.
 function retake(set) {
   film = shoot(set)
+  if (film.one) set.own[film.degree] = set.texts[0]
   rest(set, 0)
 }
 function replace(set, i, text) {
@@ -155,13 +191,20 @@ const air = 0.75, // seconds that a number flies
   wait = 0.4 // seconds before the first one takes off
 
 const signed = (n) => (n.negative ? `(${n})` : String(n))
+// How wide a text is, as a part of its font size
+const ems = (text) =>
+  [...text].reduce(
+    (sum, c) => sum + (c === ' ' ? 0.18 : '()²³./1'.includes(c) ? 0.43 : c === '=' ? 0.73 : 0.59),
+    0,
+  )
 // What is done to a row: × 3 or ÷ 2.
 const operation = (by) =>
   by.bottom > 1n && by.size.top === 1n ? '÷ ' + signed(whole(1).over(by)) : '× ' + signed(by)
 
 function shoot(set) {
-  const { letters, sums, rows, steps, result, values } = solve(set.texts),
+  const { letters, sums, rows, steps, result, values, answers, first: start, reason } = solve(set.texts),
     one = letters.length < 2,
+    degree = one && degreeOf(sums[0]),
     places = [],
     flights = [],
     shots = [],
@@ -196,16 +239,26 @@ function shoot(set) {
     time += length
   }
 
-  // The answers. A number arrives here as soon as its letter is alone.
-  document.querySelectorAll('.answer .cell').forEach((el) => el.remove())
-  const boxes = [...document.querySelectorAll('.answer')].map((el) => place(el))
+  // The answers: one for each letter, or one for each x that fits. A number arrives here
+  // as soon as it is known.
+  const known = one ? answers.map(({ text }) => text) : letters.map((letter) => String(values[letter] ?? ''))
+  const labels = one ? answers.map(({ exact }) => (exact ? 'x =' : 'x ≈')) : letters.map((l) => l + ' =')
+  if (!labels.length) labels.push('x =')
+  document.querySelectorAll('.answer').forEach((el) => el.remove())
+  const boxes = labels.map((label) => {
+    const el = document.createElement('div')
+    el.className = 'answer'
+    el.textContent = label + '\u00a0'
+    $('.verdict').before(el)
+    return place(el)
+  })
   boxes.forEach((box) => show(box, 0, '?'))
-  const arrive = (letter, from, start, i) => {
-    const box = boxes[letters.indexOf(letter)],
-      to = show(box, start + air, String(values[letter]))
-    to.el.style.color = i === undefined ? '' : words[i]
-    fly(String(values[letter]), from, to, start, i === undefined ? '' : words[i])
-    found[letter] = { start, time: start + air, row: i }
+  const arrive = (k, from, start, i) => {
+    const color = i === undefined ? '' : words[i],
+      to = show(boxes[k], start + air, known[k])
+    to.el.style.color = color
+    fly(known[k], from, to, start, color)
+    found[one ? k : letters[k]] = { start, time: start + air, row: i }
   }
   // Every row has a number in front. It turns into a check mark in the end.
   const badges = [...document.querySelectorAll('.badge')]
@@ -222,108 +275,138 @@ function shoot(set) {
   const targets = []
   let first, says, longest
   if (one) {
-    const colors = [words[0], words[1]]
     // A line of the calculation: two sides, the equals sign and what happens next.
-    const lay = (holder) => {
+    let count = 0
+    const lay = (cells, holder = cells) => {
       const side = (i) => {
         const el = document.createElement('span')
         el.className = 'side'
-        el.style.color = colors[i]
-        holder.append(el)
-        return [place(el), place(el)]
+        el.style.color = words[i]
+        cells.append(el)
+        return el
       }
       const left = side(0),
-        sign = place(holder, 'sign'),
-        right = side(1)
-      return { sides: [left, right], sign, note: place(holder, 'operation') }
+        sign = place(cells, 'sign')
+      return { holder, sides: [left, side(1)], sign, note: place(cells, 'operation'), parts: {} }
     }
     const line = () => {
       const el = document.createElement('div')
       el.className = 'equation line'
-      $('#rows').insertBefore(el, $('#rows .flyers'))
+      el.style.setProperty('--i', count++)
+      $('#rows .tape').append(el)
       return lay(el)
     }
-    const look = (sum) => {
-      const x = part(sum.x, 'x'),
-        n = part(sum[''], '', !x)
-      return [x, x || n ? n : '0']
+    const flat = (graph, key) => graph.flat().map((side) => side[key])
+    // How long the sides are, in characters, and how wide the lines are that hold a curve
+    const lengths = [],
+      widths = []
+    // `note` is what happens next. A long one would leave no room for the line itself.
+    const measure = (line, sides, note = '', extra = 0) => {
+      const texts = sides.map((parts) => parts.map(({ text }) => text).filter(Boolean)),
+        // The gaps between the parts and around the equals sign belong to it.
+        wide = texts.reduce((sum, all) => sum + ems(all.join('')) + 0.28 * (all.length - 1), 1.46)
+      line.chip = wide + 0.66 * ems(note) > 17 && note.length > 5 ? note[0] + ' (…)' : note
+      const chip = 0.66 * ems(line.chip)
+      lengths.push(...texts.map((all) => all.join(' ').length))
+      line.holder.style.setProperty('--chip', note ? `calc(${chip.toFixed(2)}em + 20px)` : '0px')
+      widths.push(`(100cqi - ${26 + extra + (note ? 20 : 0)}px) / ${(wide + chip).toFixed(2)}`)
     }
-    const texts = ({ left, right }) => [look(left), look(right)]
-    const lines = ({ left, right }) => [left, right].map((sum) => [-(sum.x ?? 0), 1, Number(sum[''] ?? 0)])
-    const speak = ({ left, right }) => [left, right].map((sum) => 'y = ' + write(sum, letters))
-    first = lines(sums[0])
-    says = speak(sums[0])
-    longest = Math.max(
-      ...[sums[0], ...steps].flatMap((step) => texts(step).map((side) => side.join(' ').length)),
-      sums[0].tidy ? 0 : set.texts[0].length / 2,
-    )
-    let last = lay(holders[0]),
-      was = texts(sums[0]),
+    first = flat(start.graph, 'list')
+    says = flat(start.graph, 'text')
+    let last = lay(holders[0], holders[0].parentElement),
       lies = first
-    if (!sums[0].tidy) {
+    if (sums[0].tidy) measure(last, start.sides, steps[0]?.note, steps[0]?.note ? 28 : 54)
+    else {
+      last.holder.style.removeProperty('--chip')
+      widths.push(`(100cqi - 80px) / ${ems(set.texts[0]).toFixed(2)}`)
+    }
+    const begin = (at) =>
+      start.sides.forEach((parts, i) =>
+        parts.forEach(({ key, text }) => {
+          const spot = show(place(last.sides[i]), at, text)
+          last.parts[key] = spot
+          if (/x/.test(key)) targets.push([spot])
+        }),
+      )
+    if (sums[0].tidy) {
+      show(last.sign, 0, '=')
+      begin(0)
+    } else {
       // The typed text stands in the first line. In order, it takes the second.
       const typed = show(last.sign, 0, ' ')
       last = line()
+      measure(last, start.sides, steps[0]?.note)
       show(last.sign, wait + air, '=')
-      was.forEach((side, i) => side.forEach((text, k) => show(last.sides[i][k], wait + air, text)))
+      begin(wait + air)
       fly(set.texts[0], typed, now(last.sign), wait)
-      cut(2.2, 'Put it in order', 'Work out the brackets and collect what belongs together.')
-    } else {
-      show(last.sign, 0, '=')
-      was.forEach((side, i) => side.forEach((text, k) => show(last.sides[i][k], 0, text)))
+      cut(2.2, 'Put it in order', 'Work out the brackets and collect what belongs together.', { lines: 1 })
+      lengths.push(set.texts[0].length / 2)
     }
-    was.forEach(([x], i) => x && targets.push([now(last.sides[i][0]), 'x', colors[i]]))
-    for (const step of steps) {
-      const next = line(),
-        is = texts(step),
+    for (const [nth, step] of steps.entries()) {
+      const before = last,
         takeoff = time + wait,
-        dividing = step.change === 'divide',
-        note = dividing
-          ? step.by.size.top === 1n
-            ? operation(whole(1).over(step.by))
-            : '÷ ' + step.by
-          : part(step.by, step.name, false),
-        from = show(last.note, time + 0.05, note)
-      let land = 0
-      is.forEach((side, i) =>
-        side.forEach((text, k) => {
-          const old = now(last.sides[i][k]),
-            begins = takeoff + 0.09 * (2 * i + k),
-            touched = dividing ? old.text : k === (step.name ? 0 : 1),
-            at = begins + air + (touched ? 0.12 : 0)
-          if (!old.text && !touched) return show(next.sides[i][k], begins, '')
-          const to = show(next.sides[i][k], at, text)
-          fly(old.text, old, to, begins, colors[i])
-          if (touched) fly(note, from, to, begins + 0.12)
-          land = Math.max(land, at)
-        }),
-      )
-      show(next.sign, takeoff + air, '=')
-      const move = [takeoff + 0.1, land + 0.1],
-        before = lies
-      lies = lines(step)
-      const end = step === steps.at(-1) && result === 'one'
-      if (end) {
-        const i = step.left.x ? 1 : 0
-        arrive('x', now(next.sides[i][1]).text ? now(next.sides[i][1]) : now(next.sides[i][0]), land + 0.3)
-        // Zero stands in the place of the letter.
-        land = found.x.time
+        note = step.note && show(before.note, time + 0.05, before.chip)
+      let land = takeoff,
+        n = 0
+      if (step.sides) {
+        last = line()
+        measure(last, step.sides, steps[nth + 1]?.note)
+        step.sides.forEach((parts, i) =>
+          parts.forEach(({ key, text, from, add }) => {
+            const begins = takeoff + 0.09 * n++,
+              at = begins + air + (add ? 0.12 : 0),
+              to = show(place(last.sides[i]), at, text)
+            for (const old of from) fly(before.parts[old].text, before.parts[old], to, begins, words[i])
+            if (add) fly(add, note, to, begins + 0.12)
+            last.parts[key] = to
+            // Brackets that are multiplied stand close together.
+            to.el.classList.toggle('close', text.startsWith('('))
+            land = Math.max(land, at)
+          }),
+        )
+        show(last.sign, takeoff + air, '=')
       }
-      cut(land + (end ? 1 : 1.1) - time, step.title, step.text + (end ? ` So x = ${values.x}.` : ''), {
-        move,
-        before,
-        after: lies,
-        says: speak(step),
-      })
-      last = next
-      was = is
+      const after = flat(step.graph, 'list'),
+        shot = {
+          lines: count,
+          before: lies,
+          after,
+          says: flat(step.graph, 'text'),
+          move: [takeoff - (step.sides ? -0.1 : 0.1), land + (step.sides ? 0.1 : 0.9)],
+        }
+      lies = after
+      if (step.close) {
+        // One digit after the other
+        shot.close = []
+        answers.forEach(({ x, text }, k) => {
+          const digits = text.split('.')[1]?.length ?? 0
+          for (let d = 0; d <= digits; d++) {
+            const at = time + 0.6 + 0.6 * d
+            show(
+              boxes[k],
+              at,
+              x
+                .toFixed(d)
+                .replace(/^-/, '−')
+                .replace(/^−(?=[0.]+$)/, ''),
+            )
+            shot.close.push({ answer: k, at, digits: d })
+            land = Math.max(land, at)
+          }
+          found[k] = { start: land + 0.2, time: land + 0.2 + air }
+        })
+      } else
+        step.found?.forEach(([k, key], n) =>
+          arrive(k, last.parts[key] ?? before.parts[key], land + (step.sides ? 0.3 : 0.7) + 0.15 * n),
+        )
+      if (step.found) land = Math.max(...step.found.map(([k]) => found[k].time))
+      cut(land + (step.found ? 1 : 1.1) - time, step.title, step.text, shot)
     }
-    if (result === 'one' && !steps.length) {
-      const i = sums[0].left.x ? 1 : 0,
-        spot = now(last.sides[i][1]).text ? last.sides[i][1] : last.sides[i][0]
-      arrive('x', now(spot), time + wait)
-      cut(2.2, 'x is alone', `Nothing is left to do: x = ${values.x}.`)
-    }
+    const { style, classList } = $('#rows')
+    style.setProperty('--lines', count)
+    style.setProperty('--fit', widths.join(', '))
+    classList.toggle('curved', degree > 1)
+    longest = Math.max(...lengths)
   } else {
     const names = [...letters, '']
     const look = (row) => {
@@ -413,7 +496,7 @@ function shoot(set) {
         shot.move = [takeoff + air * 0.8, land + 0.2]
       }
       if (step.found) {
-        arrive(step.found, now(cells.at(-1)), land + 0.35, i)
+        arrive(letters.indexOf(step.found), now(cells.at(-1)), land + 0.35, i)
         land = found[step.found].time
       }
       cut(land + (step.found ? 1 : 1.1) - time, step.title, step.text, {
@@ -434,45 +517,94 @@ function shoot(set) {
       rows.forEach((row, i) =>
         look(row).forEach((text, k) => {
           const back = show(grid[i].cells[k], time + 0.15, text)
-          if (k < letters.length && text) targets.push([back, letters[k], words[i]])
+          if (k < letters.length && text) targets.push([back, letters[k]])
         }),
       )
   }
 
-  if (result === 'one') {
+  // The first picture comes back, so that everybody can see it with the answers.
+  const last = shots.findLast(({ after }) => after),
+    back = last &&
+      (one ? degree > 1 : result !== 'one') && {
+        move: [time + 0.1, time + 0.9],
+        before: last.after,
+        after: first,
+        says,
+      }
+  if (one ? answers.length : result === 'one') {
     const takeoff = time + 0.8
-    targets.forEach(([to, letter], k) => {
-      const box = now(boxes[letters.indexOf(letter)])
-      fly(
-        box.text,
-        box,
-        to,
-        takeoff + 0.1 * k,
-        found[letter].row === undefined ? '' : words[found[letter].row],
-      )
-      to.glow = takeoff + 0.1 * k + air
-    })
-    const land = takeoff + 0.1 * targets.length + air
+    let land = 0
+    // With one variable, every answer visits every x.
+    ;(one ? answers : [null]).forEach((_, turn) =>
+      targets.forEach(([to, letter], k) => {
+        const i = letter ? letters.indexOf(letter) : turn,
+          begins = takeoff + 0.1 * k + 0.6 * turn,
+          row = letter && found[letter].row,
+          { text } = now(boxes[i])
+        fly(text, now(boxes[i]), to, begins, row === undefined ? '' : words[row])
+        to.glow = [...(to.glow ?? []), begins + air]
+        land = Math.max(land, begins + 0.1 + air)
+      }),
+    )
     heads.forEach((head, i) => show(head, land + 0.15 * i, 'fits', icon('check')))
-    cut(land + 1 - time, ...proof({ letters, sums, rows, values }))
-  } else if (result) {
+    cut(land + 1 - time, ...(one ? prove(sums[0], answers) : proof({ letters, rows, values })), {
+      ...back,
+      // The line with the letters may have left the panel.
+      ...(one && { lines: sums[0].tidy ? last?.lines : 0 }),
+    })
+  } else {
     const box = $('.verdict'),
       // An equation like x = x has lost all its letters.
       bare = !one && rows.some((row) => letters.every((letter) => row[letter].zero))
     box.textContent = result === 'none' ? 'No solution' : 'Endless solutions'
-    // The lines come back, so that everybody can see why.
-    const last = !one && shots.findLast(({ after }) => after),
-      back = last && { move: [time + 0.1, time + 0.9], before: last.after, after: first, says }
-    cut(1.8, ...verdict(result, letters.length, steps, sums[0], bare), { verdict: time + 0.3, ...back })
+    const said = one
+      ? judge(result, degree, last ? last.says : says, reason)
+      : verdict(result, letters.length, bare)
+    cut(1.8, ...said, { verdict: time + 0.3, ...back, ...(one && { lines: last?.lines ?? 0 }) })
   }
   $('#rows').style.setProperty('--n', longest)
-  $('#answers').style.setProperty('--n', 4 + Math.max(...letters.map((l) => String(values[l] ?? '').length)))
-  return { letters, sums, rows, values, result, places, flights, shots, found, first, says, end: time, one }
+  $('#answers').style.setProperty('--k', boxes.length)
+  // Decimals are longer than whole numbers, so here every letter counts.
+  const longestAnswer = one
+    ? 1.6 + 1.75 * Math.max(...known.map(ems), 0.6)
+    : 4 + Math.max(0, ...known.map((text) => text.length))
+  $('#answers').style.setProperty('--n', longestAnswer)
+  const film = { letters, sums, rows, values, answers, result, first, says, found, one, degree }
+  return { ...film, places, flights, shots, end: time }
 }
 // A formula stays on one line.
 const math = (text) => `<span class="math">${text}</span>`
 // The check at the end, in words.
-function proof({ letters, sums, rows, values }) {
+function prove({ left, right }, answers) {
+  const worth = (side, x) =>
+      [...powers, ''].reduce((all, name) => all + Number(side[name] ?? 0) * x ** name.length, 0),
+    round = (n) => (Math.abs(n) < 1e-9 ? '0' : about(n))
+  if (answers.length > 1 || !answers[0].exact) {
+    const lines = answers.map(({ x, text, exact }) =>
+      exact
+        ? `For ${math('x = ' + text)}, both sides are ${round(worth(left, x))}.`
+        : `For ${math('x ≈ ' + text)}, both sides are about ${round(worth(left, x))}.`,
+    )
+    return [['It fits', 'Both fit', 'All three fit'][answers.length - 1], lines.join(' ')]
+  }
+  const x = answers[0].exact,
+    power = (name) => name.split('').reduce((all) => all.times(x), whole(1)),
+    both = Object.entries(left).reduce((all, [name, n]) => all.plus(n.times(power(name))), whole(0)),
+    worked = (side) => {
+      let text = ''
+      for (const name of [...powers, ''])
+        if (side[name])
+          text +=
+            (text ? ' ' : '') +
+            (name ? fill(side[name], x, !text, ['', '²', '³'][name.length - 1]) : part(side[name], '', !text))
+      return powers.some((name) => side[name]) ? `${text} = ${both}` : ''
+    }
+  return [
+    'It fits',
+    `Put ${x} in for x: ${[worked(left), worked(right)].filter(Boolean).map(math).join(' and ')}. Both sides are equal.`,
+  ]
+}
+function proof({ letters, rows, values }) {
   const sum = (parts) => {
     let text = ''
     for (const letter of [...letters, '']) {
@@ -482,15 +614,6 @@ function proof({ letters, sums, rows, values }) {
     }
     return text || '0'
   }
-  if (!rows) {
-    const { left, right } = sums[0],
-      both = (left.x ?? whole(0)).times(values.x).plus(left[''] ?? whole(0)),
-      worked = (side) => (side.x ? `${sum(side)} = ${both}` : '')
-    return [
-      'It fits',
-      `Put ${values.x} in for x: ${[worked(left), worked(right)].filter(Boolean).map(math).join(' and ')}. Both sides are equal.`,
-    ]
-  }
   const lines = rows.map((row) => math(`${sum({ ...row, '': whole(0) })} = ${row['']}`)),
     place = letters.map((letter) => values[letter]).join(', ')
   return [
@@ -498,7 +621,24 @@ function proof({ letters, sums, rows, values }) {
     `Put the numbers in: ${lines.slice(0, -1).join(', ')} and ${lines.at(-1)}. So ${letters.length > 2 ? 'all three planes meet' : 'the lines cross'} at (${place}).`,
   ]
 }
-function verdict(result, count, steps, sum, bare) {
+// Why one variable has no answer, or too many. `says` are the last two sides.
+function judge(result, degree, says, reason) {
+  if (result === 'many')
+    return [
+      'Every x fits',
+      `Both sides are the same, so there is only one ${degree > 1 ? 'curve' : 'line'}. Every point on it fits.`,
+    ]
+  if (reason) return ['No x fits', reason + ' So the two sides never meet.']
+  const what = says.map((text) => text.replace('y = ', '')).join(' = ')
+  return [
+    'No x fits',
+    `${what} is never true. ` +
+      (degree > 1
+        ? 'One curve lies above the other everywhere.'
+        : 'The two lines are equally steep, so they never meet.'),
+  ]
+}
+function verdict(result, count, bare) {
   const none = result === 'none'
   if (bare)
     return none
@@ -507,13 +647,6 @@ function verdict(result, count, steps, sum, bare) {
           'More than one point fits',
           'The letters of an equation cancel out, and what is left is always true. So this equation does not help to find the answer.',
         ]
-  if (count < 2) {
-    const { left, right } = steps.at(-1) ?? sum,
-      what = `${write(left, ['x'])} = ${write(right, ['x'])}`
-    return none
-      ? ['No x fits', `${what} is never true. The two lines are equally steep, so they never meet.`]
-      : ['Every x fits', 'Both sides are the same, so there is only one line. Every point on it fits.']
-  }
   if (count < 3)
     return none
       ? ['No point fits', 'The two lines run side by side and never meet.']
@@ -561,8 +694,11 @@ function update(set) {
   if (bad >= 0)
     later = setTimeout(() => say(...complaint(set, bad), true), active?.matches('#rows input') ? 700 : 0)
   else if (shot) say(shot.title, shot.text)
-  else say(...intro[set.texts.length - 1])
+  else say(...introduce())
 
+  document
+    .querySelectorAll('[data-degree]')
+    .forEach((b) => b.setAttribute('aria-pressed', +b.dataset.degree === film.degree))
   const running = goal !== null
   $('#solve').disabled = $('#one').disabled = $('#progress').disabled = bad >= 0
   $('#solve').classList.toggle('playing', running)
@@ -592,6 +728,13 @@ const complaint = (set, i) => [
 ]
 
 function showNumbers(at) {
+  // Old lines leave at the top as soon as new ones need the room.
+  if (film.one) {
+    const shot = film.shots.findLast(({ start, lines }) => lines !== undefined && start <= at),
+      before = film.shots[film.shots.indexOf(shot) - 1]?.lines ?? 0,
+      p = shot ? ease(at, shot.start, shot.start + 0.4) : 0
+    $('#rows .tape').style.setProperty('--at', shot && at ? before + (shot.lines - before) * p : 0)
+  }
   for (const { looks } of film.places)
     looks.forEach(({ el, at: from, glow }, k) => {
       const next = looks[k + 1],
@@ -601,7 +744,8 @@ function showNumbers(at) {
         gone = left >= 0 ? (next.text ? 1 : clamp(0, left / 0.25, 1)) : 0,
         dim = next?.text && at < next.at ? ease(at, next.at - 0.22, next.at) : 0,
         pop = from && age >= 0 && age < 0.45 ? (1 - age / 0.45) ** 3 : 0,
-        shine = glow && at > glow && at < glow + 0.45 ? (1 - (at - glow) / 0.45) ** 2 : 0
+        lit = glow?.find((from) => at > from && at < from + 0.45),
+        shine = lit ? (1 - (at - lit) / 0.45) ** 2 : 0
       el.style.visibility = age >= 0 && gone < 1 ? 'visible' : 'hidden'
       el.style.opacity = gone || dim ? 1 - gone - dim * 0.75 : ''
       el.style.scale = gone
@@ -683,20 +827,47 @@ export function shine(at) {
 
 // ── New numbers ─────────────────────────────────────────────────────────────
 const pick = (low, high) => low + Math.floor(Math.random() * (high - low + 1))
-// Equations with a small whole number as the answer, that are easy to see in the drawing.
-function invent(count) {
+// Equations with small whole numbers as answers, that are easy to see in the drawing.
+function inventSides(degree) {
+  const side = (list) =>
+      write(Object.fromEntries(['', 'x', 'xx', 'xxx'].map((name, k) => [name, whole(list[k])])), powers),
+    worth = (list, x) => list.reduceRight((all, n) => all * x + n, 0)
+  for (;;) {
+    const answers = Array.from({ length: degree }, () => pick(-5 + degree, 5 - degree)),
+      [x, y, z] = answers,
+      left = [pick(-6, 6), pick(-3, 4), +(degree === 2), +(degree === 3)],
+      slope = left[1] - pick(-3, 4),
+      // What is left when the right side goes to the left. It has to be 0 for the answers.
+      gap =
+        degree === 1
+          ? [-x * slope, slope, 0, 0]
+          : degree === 3
+            ? [-x * y * z, x * y + x * z + y * z, -x - y - z, 1]
+            : // Sometimes the answers of x² are no whole numbers.
+              Math.random() < 0.25
+              ? [x * x - pick(2, 7), -2 * x, 1, 0]
+              : [x * y, -x - y, 1, 0],
+      right = left.map((n, k) => n - gap[k])
+    if (
+      new Set(answers).size < degree ||
+      (degree === 1 && !(x && left[1] && slope)) ||
+      (degree === 3 && (left[1] > 0 || Math.abs(right[2]) > 1)) ||
+      Math.abs(right[1]) > 4 ||
+      Math.abs(right[0]) > 9 ||
+      answers.some((x) => Math.abs(worth(left, x)) > 8) ||
+      right.every((n) => !n)
+    )
+      continue
+    const turn = degree === 2 && Math.random() < 0.25 ? -1 : 1
+    return [left, right].map((list) => side(list.map((n) => n * turn))).join(' = ')
+  }
+}
+function inventRows(count) {
   const letters = ['x', 'y', 'z'].slice(0, count),
-    wide = [4, 5, 3][count - 1],
-    most = [4, 3, 2][count - 1]
+    wide = [5, 3][count - 2],
+    most = [3, 2][count - 2]
   for (;;) {
     const answer = letters.map(() => pick(-wide, wide))
-    if (count < 2) {
-      const [[x], a, b, c] = [answer, pick(-3, 4), pick(-6, 6), pick(-3, 4)],
-        d = (a - c) * x + b
-      if (!a || a === c || !x || Math.abs(d) > 8 || Math.abs(a * x + b) > 7) continue
-      const side = (m, n) => write({ x: whole(m), '': whole(n) }, letters)
-      return [side(a, b) + ' = ' + side(c, d)]
-    }
     const rows = letters.map(() => letters.map(() => pick(-most, most))),
       right = rows.map((row) => row.reduce((sum, n, i) => sum + n * answer[i], 0)),
       size = (row) => Math.hypot(...row),
@@ -723,24 +894,37 @@ function invent(count) {
 
 export function solverCode(s) {
   const { texts } = current(s),
-    { letters, sums } = solve(texts),
+    { letters, sums, result } = solve(texts),
     number = (n) => (n.bottom === 1n ? String(n.top) : `sp.Rational(${n.top}, ${n.bottom})`),
     side = (sum) =>
-      [...letters, '']
-        .filter((letter) => sum[letter])
-        .map((letter) => {
-          const n = sum[letter]
+      [...(letters.length < 2 ? powers : letters), '']
+        .filter((name) => sum[name])
+        .map((name) => {
+          const n = sum[name],
+            letter = name.length > 1 ? 'x**' + name.length : name
           return letter ? (n.is(1) ? letter : n.is(-1) ? '-' + letter : number(n) + '*' + letter) : number(n)
         })
         .join(' + ')
         .replaceAll('+ -', '- ') || '0',
     equal = ({ left, right }) => `sp.Eq(${side(left)}, ${side(right)})`
-  if (letters.length < 2)
+  if (letters.length < 2 && degreeOf(sums[0]) < 2)
     return `import sympy as sp
 x = sp.symbols("x")
 equation = ${equal(sums[0])}
 print("Equation:", equation)
 print("x =", sp.solve(equation, x))`
+  if (letters.length < 2)
+    return `import sympy as sp
+x = sp.symbols("x", real=True)
+left = ${side(sums[0].left)}
+right = ${side(sums[0].right)}
+print("Equation:", left, "=", right)
+${
+  result === 'none' || result === 'many'
+    ? 'print("Answers:", sp.solveset(left - right, x, sp.S.Reals))'
+    : `for answer in sorted(set(sp.real_roots(left - right))):
+    print("x =", answer, "≈", answer.evalf(4))`
+}`
   return `import sympy as sp
 ${letters.join(', ')} = sp.symbols("${letters.join(' ')}")
 equations = [

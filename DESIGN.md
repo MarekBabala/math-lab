@@ -285,7 +285,9 @@ A proof in steps starts with numbered circles: the current one is purple, finish
 
 ### Equations
 
-An equation is a row with a thin border, in the dark shade of its line or plane. It is a text field: a small pencil on the right says so, and a click shows what the visitor typed. The numbers of a system stand in columns, so equal letters are below each other. While a row changes, it has the pale shade of its color. An answer box says "x = ?" until its number arrives.
+An equation is a row with a thin border, in the dark shade of its line or plane. It is a text field: a small pencil on the right says so, and a click shows what the visitor typed. The numbers of a system stand in columns, so equal letters are below each other. While a row changes, it has the pale shade of its color. An answer box says "x = ?" until its number arrives. There is one box for every answer, in the order of the crossings on the graph. "x ≈" announces a rounded number.
+
+The calculation below the equation grows line by line. When the room runs out, the oldest lines leave at the top. With x² and x³ the lines stand in the middle, because one side can be much longer than the other.
 
 ### Challenge strip
 
@@ -301,7 +303,7 @@ A 3px ring in light purple, 2px away from the element. On sliders and handles it
 
 ## Movement
 
-Movement shows where something comes from. A number that changes sides flies there, with two pale copies behind it. A new number drops into its place. A line or plane turns while its equation changes.
+Movement shows where something comes from. A number that changes sides flies there, with two pale copies behind it. A new number drops into its place. A line, curve or plane changes together with its equation. When an equation splits into brackets, its curve falls apart into one line for each answer.
 
 - A flying number takes 0.75 seconds. A movement that a visitor starts begins at once.
 - Everything starts and ends slowly. A movement that is interrupted goes on from where it is.
