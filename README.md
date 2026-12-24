@@ -36,6 +36,8 @@ The first command installs the exact packages in the lockfile. The second starts
 | `triangles.py` | Editable SymPy example used by the workshop |
 | `triangle-python.js` | Transfer the current drawing to Python |
 | `app.js` | Existing experiments and workspace |
+| `crates/geom-kernel/src/scene.rs` | The 3D view, painted pixel by pixel in Rust |
+| `kernel.js` | Load the Rust painter and show its picture |
 | `lab.css` | Layout, type and colors |
 
 ## Test and build
@@ -58,8 +60,12 @@ npm run test:python
 
 Here `-m` runs an installed module, and `-r` reads the dependency list. The test script runs `python -m unittest discover -s . -v`. The `discover` command locates test files, `-s .` sets the starting directory and `-v` prints the name of each test.
 
+## Rust in the 3D lesson
+
+Rust paints the **3D mathematics** lesson. [How the playground works](docs/technology.md) explains how it does that and how to change it. The rest of the documentation is in [`docs/`](docs/README.md).
+
 ## Publish
 
-GitHub Pages serves the root of the main branch. Edit the Astro, CSS, JavaScript or Python sources and run `npm run build` before committing. The Astro configuration registers `Workshop.astro` as the home page and writes the fully built `index.html` to the repository root as well as `dist/`. Commit the updated HTML alongside the source changes. Keep `.nojekyll`, the Python worker and font licenses at the root.
+GitHub Pages serves the root of the main branch. Edit the Astro, CSS, JavaScript or Python sources and run `npm run build` before committing. After a change in Rust, run `npm run build:rust` first. The Astro configuration registers `Workshop.astro` as the home page and writes the fully built `index.html` to the repository root as well as `dist/`. Commit the updated HTML alongside the source changes. Keep `.nojekyll`, the Python worker and font licenses at the root. The page loads the compiled Rust from `crates/geom-kernel/pkg`, so commit that folder too.
 
-Everything runs in the visitor’s browser. Node and Astro are build tools. Visitors do not need an account, a local Python install or a Node server.
+Everything runs in the visitor’s browser. Node, Astro and Rust are build tools. Visitors do not need an account, a local Python install or a Node server.
