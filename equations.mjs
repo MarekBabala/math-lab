@@ -1,7 +1,7 @@
 // Equations with x, y and z: read what people type, and solve straight ones in small steps.
 // Every number is a fraction of two whole numbers, so nothing is ever rounded.
 
-const gcd = (a, b) => {
+export const gcd = (a, b) => {
   while (b) [a, b] = [b, a % b]
   return a < 0n ? -a : a
 }
@@ -55,21 +55,26 @@ const nothing = whole(0)
 // ── Reading ─────────────────────────────────────────────────────────────────
 // A sum is a list of parts: { x: 2, '': −3 } means 2x − 3. The name of a part is the
 // letters in it, so 'xx' is x² and 'xy' is x times y.
-const add = (a, b, share = whole(1)) => {
+export const add = (a, b, share = whole(1)) => {
   const sum = { ...a }
   for (const [name, n] of Object.entries(b)) sum[name] = (sum[name] ?? nothing).plus(n.times(share))
   return Object.fromEntries(Object.entries(sum).filter(([, n]) => !n.zero))
 }
-const multiply = (a, b) => {
+export const multiply = (a, b) => {
   let sum = {}
   for (const [one, n] of Object.entries(a))
     for (const [two, m] of Object.entries(b))
       sum = add(sum, { [[...(one + two)].sort().join('')]: n.times(m) })
   return sum
 }
-// The powers of x that this page can solve, and how people write them
-export const powers = ['xxx', 'xx', 'x']
-const letter = (name) => ({ xx: 'x²', xxx: 'x³' })[name] ?? name
+// Everything on the left side
+export const gap = ({ left, right }) => add(left, right, minusOne)
+// The powers of x that this page can solve. With x and y, these are the parts of a curve.
+export const powers = ['xxx', 'xx', 'x'],
+  curves = ['xxx', 'yyy', 'xx', 'xy', 'yy', 'x', 'y']
+// How people write them: 'xx' is x², and 'xxy' is x²y.
+const small = ['', '', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'],
+  letter = (name) => name.replace(/(.)\1*/g, (all, one) => one + (small[all.length] ?? '^' + all.length))
 const known = {
   '−': '-',
   '–': '-',
@@ -79,6 +84,12 @@ const known = {
   ':': '/',
   '²': '^2',
   '³': '^3',
+  '⁴': '^4',
+  '⁵': '^5',
+  '⁶': '^6',
+  '⁷': '^7',
+  '⁸': '^8',
+  '⁹': '^9',
   '½': '(1/2)',
   '⅓': '(1/3)',
   '⅔': '(2/3)',
@@ -87,28 +98,50 @@ const known = {
   '[': '(',
   ']': ')',
 }
+// Three digits behind the point are enough to find a number on the graph.
+export const about = (n) => String(+(Math.abs(n) < 1 ? n.toPrecision(3) : n.toFixed(3))).replace('-', '−')
 // Something that a visitor can fix.
 export class Mistake extends Error {}
 
 // Turn text into two sums, { left, right }. `letters` are the ones that may appear, and
 // `tidy` tells whether the text already looks like the sums.
 export function read(text, letters) {
-  const plain = [...text.toLowerCase().replaceAll('**', '^')].map((c) => known[c] ?? c).join(''),
+  const plain = [...text.toLowerCase().replaceAll('**', '^')]
+      .map((c) => known[c] ?? c)
+      .join('')
+      // The end of a sentence
+      .replace(/[\s.,;]+$/, ''),
     parts = plain.match(/\d+(?:[.,]\d+)?|[.,]\d+|[^\s\d]/g) ?? []
   let at = 0
   const list = letters.length < 3 ? letters.join(' and ') : 'x, y and z',
     one = letters.length < 2
   if (!parts.length) throw new Mistake('Type an equation, such as ' + sample[letters.length] + '.')
+  if (/√|sqrt|root|abs|sin|cos|tan|log|ln|exp/.test(plain))
+    throw new Mistake(
+      'Roots and other functions are not possible here.' +
+        (letters.length === 2 ? ' For a root, use a power: y^2 = x.' : ''),
+    )
+  const sides = parts.filter((part) => part === '=').length
+  if (sides > 1 && !one) throw new Mistake('Only one equation goes in each row.')
+  if (plain.match(/[a-z]{3,}/g)?.some((word) => /[^xyz]/.test(word)))
+    throw new Mistake('Words do not work here. For x², type x^2.')
   for (const part of parts)
     if (/\p{L}/u.test(part) && !letters.includes(part))
       throw new Mistake(
         `This page solves for ${list}, so ${part} does not fit.` +
           ('xyz'.includes(part) ? ' Choose more variables above.' : ''),
       )
-  const sides = parts.filter((part) => part === '=').length
   if (sides !== 1)
     throw new Mistake(sides ? 'One equals sign is enough.' : 'An equation needs an equals sign: =')
 
+  const tooHigh = () =>
+    new Mistake(
+      one
+        ? 'This page goes up to x³.'
+        : letters.length < 3
+          ? 'This page goes up to x³ and y³.'
+          : 'That makes a curved surface, and here everything is flat. For curves, choose fewer variables above.',
+    )
   function sum() {
     let total = {},
       sign = 1
@@ -132,14 +165,18 @@ export function read(text, letters) {
       } else if (next === '/') {
         at++
         const by = factor()
-        if (Object.keys(by).some((name) => name)) throw new Mistake('This page cannot divide by a letter.')
+        if (Object.keys(by).some((name) => name))
+          throw new Mistake(
+            'This page cannot divide by a letter.' +
+              (letters.length === 2 ? ' For y = 6/x, type xy = 6.' : ''),
+          )
         if (!by['']) throw new Mistake('Nothing can be divided by 0.')
         total = multiply(total, { '': whole(1).over(by['']) })
       } else if (next === '(' || /[a-z]/.test(next ?? '')) total = multiply(total, factor())
       else if (/^[\d.,]/.test(next ?? ''))
         throw new Mistake(
-          one && parts[at - 1] === 'x' && '23'.includes(next)
-            ? `For ${letter('x'.repeat(next))}, type x^${next}.`
+          letters.length < 3 && letters.includes(parts[at - 1]) && '23'.includes(next)
+            ? `For ${letter(parts[at - 1].repeat(next))}, type ${parts[at - 1]}^${next}.`
             : 'Put a sign before ' + next + '. A number goes before its letter.',
         )
       else return total
@@ -155,6 +192,8 @@ export function read(text, letters) {
       if (parts[at++] !== ')') throw new Mistake('A bracket is still open.')
     } else if (/^[\d.,]/.test(part ?? '')) {
       const [units, decimals = ''] = part.replace(',', '.').split('.')
+      if (letters.length === 2 && Math.max(units.length, decimals.length) > 6)
+        throw new Mistake('That number is too long. Use up to six digits.')
       value = add({}, { '': new Fraction(BigInt(units + decimals), 10n ** BigInt(decimals.length)) })
     } else if (letters.includes(part)) value = { [part]: whole(1) }
     else if (part === ')') throw new Mistake('One bracket is closed too early.')
@@ -169,6 +208,8 @@ export function read(text, letters) {
       const power = Number(parts[++at])
       at++
       if (!Number.isInteger(power) || power > 9) throw new Mistake('Powers have to be small whole numbers.')
+      // Nobody can wait for (x + y)^9^9.
+      if (power * Math.max(0, ...Object.keys(value).map((name) => name.length)) > 9) throw tooHigh()
       const base = value
       value = { '': whole(1) }
       for (let i = 0; i < power; i++) value = multiply(value, base)
@@ -181,11 +222,14 @@ export function read(text, letters) {
   const right = sum()
   if (parts[at] === ')') throw new Mistake('One bracket is closed too early.')
   if (at < parts.length) throw new Mistake(`What does ${parts[at]} mean here?`)
-  const names = Object.keys(one ? { ...left, ...right } : add(left, right, minusOne))
-  if (one && names.some((name) => name.length > 3)) throw new Mistake('This page goes up to x³.')
-  if (!one && names.some((name) => name.length > 1))
+  const names = Object.keys(one ? { ...left, ...right } : gap({ left, right })),
+    high = names.find((name) => (letters.length === 2 ? name && !curves.includes(name) : name.length > 1))
+  if (one ? names.some((name) => name.length > 3) : high && (letters.length > 2 || new Set(high).size < 2))
+    throw tooHigh()
+  if (letters.length === 2 && high)
     throw new Mistake(
-      `That makes a curve, and here everything is ${letters.length < 3 ? 'straight' : 'flat'}. For x² and x³, choose 1 variable above.`,
+      (plain.includes('(') ? `Multiplied out, this has ${letter(high)}, and that` : letter(high)) +
+        ' is too much. x² and y², xy, x³ and y³ are possible here.',
     )
   if (![left, right].some((side) => Object.keys(side).some((name) => name)))
     throw new Mistake('There is no ' + (one ? 'x' : letters.join(' or ')) + ' in it.')
@@ -194,10 +238,15 @@ export function read(text, letters) {
         .map((c) => known[c] ?? c)
         .join('')
         .replace(/[\s*]/g, ''),
-    neat = one
-      ? write(left, powers) + '=' + write(right, powers)
-      : writeRow(toRow({ left, right }, letters), letters)
-  return { left, right, tidy: bare(text.toLowerCase()) === bare(neat) }
+    same = (neat) => bare(text.toLowerCase()) === bare(neat),
+    inOrder = (names) => same(write(left, names) + '=' + write(right, names))
+  return {
+    left,
+    right,
+    tidy: one ? inOrder(powers) : same(writeRow(toRow({ left, right }, letters), letters)),
+    // With a curve, y = x² − 4 is in order as well.
+    ...(letters.length === 2 && { neat: inOrder(curves) }),
+  }
 }
 const sample = { 1: '3x − 4 = x + 2', 2: '2x + y = 7', 3: 'x + y + z = 6' }
 
@@ -226,7 +275,7 @@ export function write(sum, names) {
 }
 // An equation as a row: the letters on the left, the plain number on the right.
 export function toRow({ left, right }, letters) {
-  const all = add(left, right, minusOne)
+  const all = gap({ left, right })
   return Object.fromEntries([
     ...letters.map((l) => [l, all[l] ?? nothing]),
     ['', (all[''] ?? nothing).times(minusOne)],

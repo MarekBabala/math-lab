@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { solve, solveSides, degreeOf, about } from './solve.mjs'
-import { read, whole, Fraction } from './equations.mjs'
+import { solve, solveSides, degreeOf } from './solve.mjs'
+import { read, whole, about, Fraction } from './equations.mjs'
 
 // The same numbers in every run.
 let seed = 11

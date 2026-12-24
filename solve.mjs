@@ -1,11 +1,28 @@
-// Solve one to three equations. Two and three variables take the steps in equations.mjs. With
-// one variable, the sides can also be curves with x² and x³, and their steps are found here.
-import { Fraction, whole, powers, read, part, write, toRow, solveOne, solveRows } from './equations.mjs'
+// Solve one to three equations. Straight lines and planes take the steps in equations.mjs, and
+// two curves those in pairs.mjs. With one variable, the sides can also be curves with x² and
+// x³, and their steps are found here.
+import {
+  Fraction,
+  whole,
+  about,
+  powers,
+  gap,
+  read,
+  part,
+  write,
+  toRow,
+  solveOne,
+  solveRows,
+} from './equations.mjs'
+import { worth, number } from './meet.mjs'
+import { solvePair } from './pairs.mjs'
 
 export function solve(texts) {
   const letters = ['x', 'y', 'z'].slice(0, texts.length),
     sums = texts.map((text) => read(text, letters))
   if (letters.length < 2) return { letters, sums, ...solveSides(sums[0]) }
+  if (sums.some((sum) => Object.keys(gap(sum)).some((name) => name.length > 1)))
+    return { letters, sums, ...solvePair(sums) }
   const rows = sums.map((sum) => toRow(sum, letters))
   return { letters, sums, rows, ...solveRows(rows, letters) }
 }
@@ -22,10 +39,7 @@ const list = (sum) => names.map((name) => sum[name] ?? zero),
   plus = (a, b, share = whole(1)) => a.map((n, k) => n.plus(b[k].times(share))),
   times = (side, by) => side.map((n) => n.times(by)),
   // The highest power that is left, or −1 when nothing is left
-  degree = (side) => side.findLastIndex((n) => !n.zero),
-  // What a side is worth for this x
-  worth = (side, x) => side.reduceRight((all, n) => all.times(x).plus(n), zero),
-  number = (side, x) => side.reduceRight((all, n) => all * x + Number(n), 0)
+  degree = (side) => side.findLastIndex((n) => !n.zero)
 export const degreeOf = ({ left, right }) => Math.max(1, degree(list(left)), degree(list(right)))
 
 // The square root or the cube root of a fraction, if that is a fraction as well
@@ -39,8 +53,6 @@ function root(n, power) {
 const signs = { 2: '√', 3: '∛' },
   under = (n, power) => signs[power] + (String(n).includes('/') ? `(${n})` : n)
 
-// Three digits behind the point are enough to find a number on the graph.
-export const about = (n) => String(+(Math.abs(n) < 1 ? n.toPrecision(3) : n.toFixed(3))).replace('-', '−')
 const exactly = (value) => ({ x: Number(value), text: String(value), exact: value }),
   nearly = (x) => ({ x, text: about(x), exact: null }),
   // These spaces keep it on one line.

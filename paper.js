@@ -10,11 +10,19 @@ export const marks = ['#fa873b', '#08b5a1', '#7757fa'],
   tints = ['#ffe9da', '#d6f3ef', '#e4defff2']
 
 export const clamp = (low, x, high) => Math.max(low, Math.min(high, x))
-// How far along a movement is between two moments, eased at both ends.
+// How far along a movement is between two moments, eased at both ends. A movement without
+// any time is over at once.
 export const ease = (t, from, to) => {
-  const s = clamp(0, (t - from) / (to - from), 1)
+  const s = to > from ? clamp(0, (t - from) / (to - from), 1) : +(t >= to)
   return s * s * (3 - 2 * s)
 }
+// Between two places, or between two lists of numbers
+export const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p)
+// The end of a color that says how much of it there is
+export const hex = (share) =>
+  Math.round(clamp(0, share, 1) * 255)
+    .toString(16)
+    .padStart(2, '0')
 // True for visitors who asked their computer for less movement.
 export const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -26,6 +34,7 @@ let grid = true
 // Numbers that wait to be written, and what they must not touch: the spots that
 // values and handles cover, and the curves.
 let numbers = [],
+  titles = [],
   covered = [],
   curves = []
 
@@ -103,6 +112,7 @@ export function move(step) {
 export function clear() {
   ctx.clearRect(0, 0, W, H)
   numbers = []
+  titles = []
   covered = []
   curves = []
 }
@@ -195,8 +205,7 @@ function drawAxes(xs, ys, names) {
     const [right, up] = [W - 14, top - 18]
     arrow([0, y], [right, y])
     arrow([x, H], [x, up])
-    text(names[0], right - 6, y - 19, { size: 20, weight: 800 })
-    text(names[1], x + 19, up + 5, { size: 20, weight: 800 })
+    titles.push([names[0], right - 6, y - 19], [names[1], x + 19, up + 5])
     covered.push([right - 6, y, 26, 24], [x, up + 5, 24, 20])
   } else {
     axis([0, y], [W, y])
@@ -209,9 +218,10 @@ function drawAxes(xs, ys, names) {
     if (v && view.sy(v) > top - 8 && view.sy(v) < H - bottom + 8) number(label, column, view.sy(v), 'right')
   if (row === y + 15 && column === x - 9) number('0', column, row, 'right')
 }
-// Numbers come last. Where a value, a handle, a curve or another number is in the way,
+// The names of the axes come last, so that no curve hides them, and then the numbers. Where a value, a handle, a curve or another number is in the way,
 // the number is left out.
 export function writeNumbers() {
+  for (const title of titles) text(...title, { size: 20, weight: 800 })
   for (const [label, x, y, align] of numbers) {
     const middle = align === 'right' ? x - 8 : x
     const crossed = curves.some((points) =>
@@ -263,6 +273,19 @@ export function curve(f, from, to, color, width = 3.5, dash) {
   points.push(at(to, f(to)))
   curves.push(points)
   path(points, color, width, { dash })
+}
+// A curve that can have several parts. A closed one has no ends.
+export function shape(chains, color, width = 3.5) {
+  ctx.beginPath()
+  for (const { points, closed } of chains) {
+    curves.push(points)
+    points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+    if (closed) ctx.closePath()
+  }
+  ctx.strokeStyle = color
+  ctx.lineWidth = width
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.stroke()
 }
 // All points with a·x + b·y = d. The result is the part of the line on the paper.
 export function straight([a, b, d], color, width = 3.5, style) {

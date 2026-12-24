@@ -7,6 +7,8 @@ import {
   words,
   clamp,
   ease,
+  mix,
+  hex,
   W,
   H,
   view,
@@ -24,7 +26,7 @@ import {
   handle,
   piece,
 } from './paper.js'
-import { $, put, ask } from './lesson.js'
+import { $, ask, explain } from './lesson.js'
 import { openSolver, current, rewrite, playing, solution, lie } from './solver.js'
 
 // A curve is a list: how many ones, how many x, how many x² and how many x³.
@@ -42,11 +44,6 @@ function turns(list) {
   const spread = c * c - 3 * d * b
   return spread < 0 ? [] : [-1, 1].map((end) => (-c + end * Math.sqrt(spread)) / (3 * d))
 }
-const hex = (share) =>
-  Math.round(clamp(0, share, 1) * 255)
-    .toString(16)
-    .padStart(2, '0')
-const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p)
 
 // ── The words ───────────────────────────────────────────────────────────────
 const looks = [
@@ -274,9 +271,7 @@ function follow(set) {
       ),
     )
   })
-  put('#insight', words.insight)
-  if ($('#tip').textContent !== words.tip) $('#tip').textContent = words.tip
-  $('#graph').setAttribute('aria-label', words.picture)
+  explain(words)
   $('#state').textContent =
     result === 'many'
       ? degree > 1

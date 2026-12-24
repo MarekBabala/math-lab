@@ -7,6 +7,8 @@ import {
   words,
   clamp,
   ease,
+  mix,
+  hex,
   calm,
   W,
   H,
@@ -37,7 +39,6 @@ const letters = ['x', 'y', 'z'],
     [0, 0, 1],
   ],
   dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-  mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p),
   scaled = (a, by) => a.map((v) => v * by),
   height = ([a, b, c, d], [x, y, z]) => a * x + b * y + c * z - d
 
@@ -294,7 +295,9 @@ function slide(set, hand) {
   letters.forEach((letter, k) => {
     const n = Math.abs(row[letter])
     if (!n) return
-    for (let by = Math.ceil((-box - from[k]) * n); by <= (box - from[k]) * n; by++) {
+    // With a large number in front of the letter, not every place can have its turn.
+    const step = Math.ceil((2 * box * n) / 2000)
+    for (let by = step * Math.ceil(((-box - from[k]) * n) / step); by <= (box - from[k]) * n; by += step) {
       const place = from.map((v, i) => v + (i === k ? by / n : 0))
       list.push([{ place, by: by * Math.sign(row[letter]) }, project(place)])
     }
@@ -462,10 +465,6 @@ export function drawPlanes(s) {
   placeGrips(set, film)
 }
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
-const hex = (share) =>
-  Math.round(clamp(0, share, 1) * 255)
-    .toString(16)
-    .padStart(2, '0')
 // The first part of a way with corners
 function walk(points, share) {
   const lengths = points.slice(1).map((p, i) => apart(p, points[i])),
