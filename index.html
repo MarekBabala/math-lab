@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Math-Lab — Interactive mathematics workshop</title>
+<meta name="description" content="Explore mathematics with real Python, interactive graphs and visual proofs.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+ <div class="brand"><div class="logo">∑</div><div><strong>math<span>lab</span></strong><small>INTERACTIVE WORKSHOP</small></div></div>
+ <div class="navheading">EXPLORE</div>
+ <nav id="nav"></nav>
+ <div class="sidebar-bottom"><div class="engine"><span class="statusdot"></span> Browser computed</div><p>Built for curiosity.<br>Powered by mathematics.</p><a href="#python" data-module="python">Python workspace <span>⌘</span></a></div>
+</aside>
+<div class="main">
+<header><button id="menu" aria-label="Open modules">☰</button><div class="breadcrumb">Workshop <span>/</span> <strong id="crumb">Algebra</strong></div><div class="top-right"><span class="version">WORKSHOP 2.0</span><button class="outline small" id="reset">↺ Reset experiment</button></div></header>
+<main>
+<div class="intro"><div class="eyebrow" id="eyebrow">MODULE / ALGEBRA</div><div class="hero-row"><div><h1 id="heading">Quadratic explorer</h1><p id="description">Explore how changing coefficients transforms a parabola and its roots.</p></div><div id="badge" class="pill">✳ Beginner friendly</div></div></div>
+<div id="content"></div>
+<div class="footer"><span>Math-Lab · Learn by experimenting</span><span>Client-side · No backend</span></div>
+</main>
+</div>
+</div>
+<template id="plotTemplate"><div class="board"><div class="board-header"><div><h2 id="board-title"></h2><p id="board-subtitle"></p></div><span id="board-tag" class="graph-tag">LIVE VIEW</span></div><div class="canvas-wrap"><canvas id="graph" aria-label="Interactive mathematical visualization"></canvas></div><div class="board-footer" id="legend"></div></div></template>
+<script src="app.js" defer></script>
+</body></html>
