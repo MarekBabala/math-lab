@@ -10,9 +10,10 @@ export const marks = ['#fa873b', '#08b5a1', '#7757fa'],
   tints = ['#ffe9da', '#d6f3ef', '#e4defff2']
 
 export const clamp = (low, x, high) => Math.max(low, Math.min(high, x))
-// How far along a movement is between two moments, eased at both ends.
+// How far along a movement is between two moments, eased at both ends. A movement without
+// any time is over at once.
 export const ease = (t, from, to) => {
-  const s = clamp(0, (t - from) / (to - from), 1)
+  const s = to > from ? clamp(0, (t - from) / (to - from), 1) : +(t >= to)
   return s * s * (3 - 2 * s)
 }
 // Between two places, or between two lists of numbers

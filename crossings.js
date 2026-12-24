@@ -128,7 +128,7 @@ export function followCrossings(set) {
     crosses = answers.length - touches,
     words = looks[kind]
   if (W) look(film)
-  // Handles keep away from the crossings and from the middle of a circle.
+  // Handles keep away from the crossings, from the middle of a circle and from each other.
   const taken = [
     ...answers.map(({ x, y }) => [x.value, y.value]),
     ...shapes.flatMap(({ h, k }) => (h ? [[Number(h), Number(k)]] : [])),
@@ -140,17 +140,22 @@ export function followCrossings(set) {
       const scale = reach.high / sizes[i]
       return !typed && (i === hand || (scale < 1.3 && scale > 1 / 1.3)) ? places[i] : null
     })
+  // The hand has just seen the paper at this size.
+  if (!typed && old[hand]) sizes[hand] = reach.high
   known = [...set.texts]
   places = old.map((spots) => spots ?? [])
   sums.forEach((sum, i) => {
     if (old[i]) return
-    places[i] = spots(gap(sum), shapes[i], reach, [...taken, ...places.flat()])
+    places[i] = spots(gap(sum), shapes[i], reach, [...taken, ...places.flat()], places.flat())
     sizes[i] = reach.high
   })
   shapes.forEach((shape, i) => {
     const name = `Equation ${i + 1}, ${nameOf(shape)}, `
     strips?.[i].button.setAttribute('aria-label', name + 'the whole of it')
-    grips?.[i].forEach(({ button }, k) => button.setAttribute('aria-label', name + labels(shape)[k]))
+    const away = shape.h && Math.hypot(places[i][0][0] - shape.h, places[i][0][1] - shape.k) > 1e-9
+    grips?.[i].forEach(({ button }, k) =>
+      button.setAttribute('aria-label', name + (away && !k ? 'place' : labels(shape)[k])),
+    )
   })
   explain(words)
   film.chip =
@@ -189,7 +194,7 @@ const near = ([x, y]) => Math.abs(x) < 120 && Math.abs(y) < 120
 // Everything that matters should be on the paper: crossings, circles, and where a curve turns.
 function look(film) {
   const ratio = (W - 2 * margins.side) / (H - margins.top - margins.bottom),
-    points = film.answers.map(({ x, y }) => [x.value, y.value]),
+    points = [...film.answers, ...film.also].map(({ x, y }) => [x.value, y.value]),
     // A line is everywhere, so it only counts when there is no crossing.
     extents = film.shapes.map((shape, i) =>
       shape.kind.startsWith('line') && points.length ? [] : extent(shape, film.first[i], places[i][1]),
@@ -274,7 +279,8 @@ export function drawCrossings(s) {
     strokes(all, marks[i], 4)
   })
   glow(now, at)
-  for (const cross of crosses) dot(cross, ink)
+  // Next to a curve that both equations share, there can be more crossings.
+  for (const cross of [...crosses, ...film.also.map(({ x, y }) => spot(x.value, y.value))]) dot(cross, ink)
   for (const { from, foot, start, time, row } of feet) {
     if (at <= start) continue
     const after = clamp(0, (at - time) / 0.6, 1),
@@ -296,7 +302,8 @@ export function drawCrossings(s) {
     pair.forEach((grip, k) => {
       const place = places[i][k] && spot(...places[i][k].map(Number)),
         inside = place && place[0] > 0 && place[0] < W && place[1] > 0 && place[1] < H
-      grip(free && inside && labels(shapes[i])[k] ? place : null)
+      // The one in use stays, even while the paper is still changing its size.
+      grip(free && (inside || grip.button === document.activeElement) && labels(shapes[i])[k] ? place : null)
     }),
   )
   strips?.forEach((strip, i) => {
@@ -394,7 +401,9 @@ function placeFeet(film, feet, start) {
     holds = handSpots(),
     curves = start.flatMap(walk),
     free = ([x, y], half) =>
-      !curves.some((points) => points.some(([a, b]) => Math.abs(a - x) < half + 3 && Math.abs(b - y) < 17))
+      !curves.some((points) => points.some(([a, b]) => Math.abs(a - x) < half + 3 && Math.abs(b - y) < 17)),
+    dots = feet.flatMap(({ foot, from }) => [foot, from]),
+    clear = ([x, y], half) => !dots.some(([a, b]) => Math.abs(a - x) < half + 7 && Math.abs(b - y) < 20)
   for (const { letter, n, foot, from, time, row } of feet) {
     const string = answerText(letter, n),
       twin = slips.find((slip) => slip.string === string)
@@ -405,12 +414,17 @@ function placeFeet(film, feet, start) {
     const half = tagWidth(string) / 2,
       // On the other side of the axis than the crossing
       away = letter === 'x' ? (from[1] > foot[1] ? -1 : 1) : from[0] < foot[0] ? 1 : -1,
-      // Next to the foot or a little to the side. The other two are further away.
+      // Next to the foot or a little to the side. The others are further away.
       tries = (sides) =>
         letter === 'x'
-          ? sides.flatMap((d) => [0, half, -half].map((side) => [foot[0] + side, foot[1] + 28 * d * away]))
+          ? sides.flatMap((d) =>
+              [0, half, -half, half + 14, -half - 14].map((side) => [
+                foot[0] + side,
+                foot[1] + 28 * d * away,
+              ]),
+            )
           : sides.flatMap((d) =>
-              [0, -20, 20].map((side) => [foot[0] + (half + 14) * d * away, foot[1] + side]),
+              [0, -20, 20, -30, 30].map((side) => [foot[0] + (half + 14) * d * away, foot[1] + side]),
             ),
       open = ([x, y]) =>
         x > half + 8 &&
@@ -422,10 +436,14 @@ function placeFeet(film, feet, start) {
           (slip) => Math.abs(slip.place[0] - x) < slip.half + half + 4 && Math.abs(slip.place[1] - y) < 31,
         ),
       close = tries([1, -1]).filter(open),
-      // Best is a place without a curve. With many crossings, there is no other.
+      far = tries([1.25, -1.25, 1.6, -1.6, 2.2, -2.2]).filter(open),
+      uncovered = (place) => clear(place, half),
+      // Best is a place without a curve, then one that covers no dot. With many crossings, there is no other.
       place =
         close.find((place) => free(place, half)) ??
-        (film.answers.length > 4 ? null : (close[0] ?? tries([2.2, -2.2]).find(open)))
+        (film.answers.length > 4
+          ? null
+          : (close.find(uncovered) ?? far.find(uncovered) ?? close[0] ?? far[0]))
     if (place) slips.push({ string, half, place, time, row })
   }
   return slips

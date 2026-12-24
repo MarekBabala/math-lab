@@ -77,7 +77,9 @@ export function crossings(a, near = 0) {
       if (number(a, middle) > 0 === to > from) high = middle
       else low = middle
     }
-    found.push((low + high) / 2)
+    // Halving never quite gets to 0.
+    const middle = (low + high) / 2
+    found.push(Math.abs(middle) < 1e-30 ? 0 : middle)
   }
   for (const x of near ? turns : [])
     if (Math.abs(number(a, x)) <= near * a.reduce((all, n, k) => all + Math.abs(n * x ** k), 0)) found.push(x)
@@ -171,7 +173,7 @@ export function over(sum, u) {
   return lists.map((list) => clean(Array.from(list, (n) => n ?? zero)))
 }
 // And back again
-export const together = (lists, u) =>
+const together = (lists, u) =>
   lists
     .flatMap((list, i) =>
       list.map((n, k) => (n.zero ? {} : { [[...(u.repeat(i) + other(u).repeat(k))].sort().join('')]: n })),
@@ -277,20 +279,23 @@ function touching(one, two, x, y) {
   const [a, b] = [steep(one, x, y), steep(two, x, y)],
     [p, q] = [Math.hypot(...a), Math.hypot(...b)]
   if (p < 1e-9 || q < 1e-9 || Math.abs(a[0] * b[1] - a[1] * b[0]) > 1e-7 * p * q) return false
-  // On a steep curve, a short way hardly changes x. So go further there.
-  const way = 1e-3 / Math.max(Math.min(...a.map(Math.abs)) / p, 1e-3)
-  const [here, there] = [way, -way].map((way) => {
-    let [u, v] = [x - (way * a[1]) / p, y + (way * a[0]) / p]
-    for (let i = 0; i < 6; i++) {
-      const n = at(one, u, v),
-        [c, d] = steep(one, u, v),
-        far = c * c + d * d
-      u -= (n * c) / far
-      v -= (n * d) / far
-    }
-    return Math.sign(at(two, u, v))
-  })
-  return here === there && here !== 0
+  // Where the curves are nearly straight, they are still too close to tell. So go further there.
+  for (let far = 1e-3; far < 1; far *= 4) {
+    const [here, there] = [far, -far].map((way) => {
+      let [u, v] = [x - (way * a[1]) / p, y + (way * a[0]) / p]
+      for (let i = 0; i < 6; i++) {
+        const n = at(one, u, v),
+          [c, d] = steep(one, u, v),
+          size = c * c + d * d
+        u -= (n * c) / size
+        v -= (n * d) / size
+      }
+      return at(two, u, v) / q
+    })
+    if (Math.min(Math.abs(here), Math.abs(there)) > 1e-12 * (1 + Math.abs(x) + Math.abs(y)))
+      return here > 0 === there > 0
+  }
+  return false
 }
 
 // Rounding can leave a place a little next to steep curves. This goes back to the crossing: it
@@ -361,7 +366,10 @@ function cross(first, second) {
     const exact = roots(without(other(u), pair).list ?? []).filter((n) => n.exact)
     for (const answer of found)
       answer[u] =
-        exact.find(({ value: n }) => Math.abs(n - answer[u].value) < 1e-9 * (1 + Math.abs(n))) ?? answer[u]
+        exact.find(
+          // Where curves only touch, rounding does more.
+          ({ value: n }) => Math.abs(n - answer[u].value) < (answer.touch ? 1e-6 : 1e-9) * (1 + Math.abs(n)),
+        ) ?? answer[u]
   }
   return { answers: found.sort((a, b) => a.x.value - b.x.value || a.y.value - b.y.value) }
 }

@@ -124,6 +124,20 @@ test('crossings that everybody can check', () => {
     ['3', '4'],
   ])
   assert.deepEqual(where('x² + y² = 0', 'y = x'), [['0', '0']])
+  // One letter is 0, and the other one is a root.
+  const [root, five] = ['1.4142', '2.2361']
+  assert.deepEqual(where('x² = 2', 'y² = 0'), [
+    ['-' + root, '0'],
+    [root, '0'],
+  ])
+  assert.deepEqual(where('x² + y² = 2', 'y² = 2'), [
+    ['0', '-' + root],
+    ['0', root],
+  ])
+  assert.deepEqual(where('x² + y² = 5', 'x² = 5'), [
+    ['-' + five, '0'],
+    [five, '0'],
+  ])
   // y is exact although x is not.
   assert.deepEqual(where('x² + y² = 4', 'x² + (y − 2)² = 4'), [
     ['-1.7321', '1'],
@@ -178,6 +192,12 @@ test('steep curves lose no crossing', () => {
 test('a touch is no crossing', () => {
   const touch = (one, two) => meet(curve(one), curve(two)).answers.map(({ touch }) => touch)
   assert.deepEqual(touch('y = x²', 'y = 0'), [true])
+  // The next crossing is close.
+  assert.deepEqual(touch('y = x³ − x²', 'y = 0'), [true, false])
+  assert.deepEqual(touch('x = y² − 20y³', 'x = 0'), [true, false])
+  assert.deepEqual(touch('y = 2x³ − 16x² + 42x − 36', 'y = 0'), [false, true])
+  assert.deepEqual(touch('4x³ + 2y³ + 3x² + 4xy − x = 0', '2y³ + xy + 4x = 0'), [false, false, false])
+  assert.deepEqual(touch('y = 1000x² − 2000x + 1000', 'y = 0'), [true])
   assert.deepEqual(touch('y = x³', 'y = 0'), [false])
   assert.deepEqual(touch('x² + y² = 25', 'y = 5'), [true])
   assert.deepEqual(touch('x² + y² = 25', '3x + 4y = 25'), [true])

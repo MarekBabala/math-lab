@@ -1,7 +1,7 @@
 // Solve two equations with x and y when at least one of them is a curve. The result is a list
 // of steps, as in solve.mjs, and no step ever moves a crossing.
 import { whole, gcd, gap, about, add, multiply, part, write, curves } from './equations.mjs'
-import { brackets, meet, most, other, over, replace, roots, single, small, toWhole, worth } from './meet.mjs'
+import { brackets, meet, most, other, over, roots, single, small, toWhole, worth } from './meet.mjs'
 import { nameOf, pairKind, say as nicest, shapeOf } from './shapes.mjs'
 import { settle } from './trace.mjs'
 
@@ -17,7 +17,8 @@ const zero = whole(0),
   times = (sum, n) => multiply(sum, { '': n }),
   same = (a, b) => !Object.keys(add(a, b, minusOne)).length,
   // x = 1, x = 2 or x = 3
-  list = (texts, last = 'or') => texts.join(', ').replace(/, ([^,]*)$/, ` ${last} $1`),
+  list = (texts, last = 'or') =>
+    texts.length < 2 ? texts.join() : `${texts.slice(0, -1).join(', ')} ${last} ${texts.at(-1)}`,
   sentence = (texts) => list(texts, 'and').replace(/^./, (c) => c.toUpperCase()) + '.',
   show = ({ value, exact }) => (exact ? String(exact) : about(value)),
   // These spaces keep it on one line.
@@ -672,7 +673,7 @@ export function solvePair(sums) {
     also: shared ? answers : [],
     // What the drawing says when there are too many crossings to count
     state,
-    result: shared || free >= 0 ? 'many' : (['none', 'one'][answers.length] ?? 'some'),
+    result: empty >= 0 ? 'none' : shared || free >= 0 ? 'many' : (['none', 'one'][answers.length] ?? 'some'),
     verdict,
     first: {
       ...film.start,

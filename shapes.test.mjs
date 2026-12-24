@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { read, gap, whole, add } from './equations.mjs'
 import { shapeOf, pairKind, say, spots, pull, shift } from './shapes.mjs'
+import { invent } from './invent.mjs'
 
 // Every run gets the same random numbers.
 let seed = 7
@@ -116,12 +117,66 @@ test('hands keep the kind of a curve, in 6,000 movements', () => {
           pull(sum, shape, places, which, pick(-90, 90) / 10, pick(-60, 60) / 10, reach)
       if (!next) continue
       assert.equal(shapeOf(next.sum).kind, kind, text + ' → ' + say(next.sum))
+      assert.ok(next.spots.every(Boolean), text)
       // What a hand writes can be read again.
       assert.ok(same(next.sum, curve(say(next.sum))), say(next.sum))
       // The second handle lies on the curve, where the hand is.
       if (next.spots[1]) assert.ok(off(next.sum, next.spots[1].map(Number)) < 1e-9, say(next.sum))
       ;({ sum, spots: places } = next)
     }
+  }
+})
+test('at its limit a handle stays on the paper, and then nothing changes any more', () => {
+  const reach = { wide: 14, high: 10 }
+  const arrows = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]
+  for (const text of ['y = x³ − 4x', 'y = −x³ + x + 2', 'x = y³ − 4y', 'y = x² − 4', 'x = −y² + 3'])
+    for (const [right, up] of arrows) {
+      let sum = curve(text),
+        places = spots(sum, shapeOf(sum), reach),
+        before
+      for (let i = 0; i < 30; i++) {
+        const [x, y] = places[1].map(Number)
+        before = say(sum) + places[1].map(Number)
+        ;({ sum, spots: places } = pull(sum, shapeOf(sum), places, 1, x + right, y + up, reach))
+        assert.ok(Math.abs(places[1][0]) < reach.wide && Math.abs(places[1][1]) < reach.high, say(sum))
+      }
+      assert.equal(say(sum) + places[1].map(Number), before, text)
+    }
+})
+test('no handle hides another one, and a handle away from the middle moves the curve as well', () => {
+  const pairs = [
+    ['x² + y² = 9', 'y = x³ − 4x'],
+    ['x² + y² = 25', 'x² + 4y² = 40'],
+    ['x² + y² = 20', 'y = x²'],
+    ['x² + y² = 25', 'xy = 6'],
+    ['x² + 4y² = 7', 'x² − y² = 3'],
+    ['y = x³ − 4x', 'x = y³ − 4y'],
+    ...Array.from({ length: 60 }, () => invent('mix')),
+  ]
+  for (const texts of pairs) {
+    const [one, two] = texts.map((text) => curve(text)),
+      first = spots(one, shapeOf(one), reach),
+      second = spots(two, shapeOf(two), reach, first, first),
+      all = [...first, ...second].map((place) => place.map(Number))
+    all.forEach(([x, y], i) =>
+      all.slice(i + 1).forEach(([a, b]) => assert.ok(Math.hypot(x - a, y - b) > 0.5, texts.join(' | '))),
+    )
+    if (!second[0]) continue
+    const [x, y] = second[0].map(Number),
+      by = [pick(-2, 2), pick(-2, 2)],
+      next = pull(two, shapeOf(two), second, 0, x + by[0], y + by[1], reach),
+      [a, b] = next.spots[0].map((n, i) => n - second[0][i])
+    // The hand does not go off the paper.
+    if (Number.isInteger(x) && Number.isInteger(y) && Math.abs(x) < 6 && Math.abs(y) < 6)
+      assert.deepEqual([a, b], by, texts[1])
+    // A handle on the curve is still on it.
+    if (off(two, [x, y]) < 1e-9) assert.ok(off(next.sum, next.spots[0].map(Number)) < 1e-9, say(next.sum))
+    assert.ok(same(next.sum, curve(say(next.sum))), say(next.sum))
   }
 })
 test('moving a curve moves its points', () => {

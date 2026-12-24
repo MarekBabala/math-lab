@@ -180,8 +180,11 @@ export function lineSpots(sum, reach, taken) {
 }
 // Where the curve turns. A curve with x³ has its middle between the two bends.
 const middle = ([, b, c, d]) => (d ? c.over(d.times(whole(-3))) : b.over(c.times(whole(-2))))
-export function spots(sum, shape, reach, taken = []) {
+// `others` are the handles of the other curve. Where one of them lies on the middle, this curve
+// gets its first handle somewhere else on the curve.
+export function spots(sum, shape, reach, taken = [], others = []) {
   const { kind, u, list, p, q, h, k, r } = shape,
+    hidden = ([x, y]) => others.some((s) => s && Math.hypot(x - s[0], y - s[1]) < reach.high * 0.1),
     crowded = (x, y) => taken.some((s) => s && Math.hypot(x - s[0], y - s[1]) < reach.high * 0.2),
     out = (x, y) => Math.abs(x) > reach.wide * 0.94 || Math.abs(y) > reach.high * 0.88
   if (kind === 'line') return lineSpots(sum, reach, taken)
@@ -190,9 +193,23 @@ export function spots(sum, shape, reach, taken = []) {
       at = (n) => (u === 'y' ? [m.plus(n), worth(list, m.plus(n))] : [worth(list, m.plus(n)), m.plus(n)])
     const cost = (n) => {
       const [x, y] = at(whole(n))
-      return Math.abs(Math.abs(n) - 2) + (out(x, y) ? 40 : 0) + (crowded(x, y) ? 9 : 0) + (n < 0 ? 0.5 : 0)
+      return (
+        Math.abs(Math.abs(n) - 2) +
+        (out(x, y) ? 40 : 0) +
+        (hidden([x, y]) ? 20 : 0) +
+        (crowded(x, y) ? 9 : 0) +
+        (n < 0 ? 0.5 : 0)
+      )
     }
-    return [at(zero), at(whole(best(steps(6).filter(Boolean), cost)))]
+    const ways = steps(6).filter(Boolean),
+      second = best(ways, cost),
+      first = hidden(at(zero))
+        ? best(
+            ways.filter((n) => n !== second),
+            cost,
+          )
+        : 0
+    return [first, second].map((n) => at(whole(n)))
   }
   if (p || r) {
     // A whole place on the curve, or the end of an axis
@@ -219,12 +236,21 @@ export function spots(sum, shape, reach, taken = []) {
               : []),
           ]
         : [1, -1].map((x) => [x * Math.sqrt(Math.abs(r)), x * Math.sqrt(Math.abs(r)) * Math.sign(r)]),
+      onCurve = (fits.length > 1 ? fits : ends).map(([x, y]) => [+h + x, +k + y]),
       cost = ([x, y]) =>
-        Math.abs(Math.atan2(y, x) - 0.6) + (crowded(x + +h, y + +k) ? 5 : 0) + (out(x + +h, y + +k) ? 9 : 0),
-      [x, y] = best(fits.length ? fits : ends, cost)
+        Math.abs(Math.atan2(y - k, x - h) - 0.6) +
+        (hidden([x, y]) ? 20 : 0) +
+        (crowded(x, y) ? 5 : 0) +
+        (out(x, y) ? 9 : 0),
+      second = best(onCurve, cost)
     return [
-      [h, k],
-      [+h + x, +k + y],
+      hidden([h, k])
+        ? best(
+            onCurve.filter((place) => place !== second),
+            cost,
+          )
+        : [h, k],
+      second,
     ]
   }
   return h ? [[h, k]] : []
@@ -261,8 +287,17 @@ export function pull(sum, shape, old, which, x, y, reach) {
     const { '': plain, ...rest } = through(...next)
     return { sum: add(rest, { '': plain }, minusOne), spots: next }
   }
-  const done = (sum, ...spots) => ({ sum, spots }),
-    moved = (spot, by) => spot?.map((n, i) => +n + by[i])
+  // Some curves have only one handle.
+  const done = (sum, ...spots) => ({ sum, spots: spots.filter(Boolean) }),
+    moved = (spot, by) => spot?.map((n, i) => +n + by[i]),
+    from = old[0] ?? [0, 0],
+    center = list ? [middle(list), worth(list, middle(list))] : p || r ? [h, k] : [NaN, NaN]
+  if (list && u === 'x') center.reverse()
+  // A handle on the middle puts the middle on a whole place. All others take whole steps.
+  if (which !== 1 && !(Math.hypot(from[0] - center[0], from[1] - center[1]) < 1e-9)) {
+    const by = to.map((n, i) => Math.round(n - from[i]))
+    return done(shift(sum, ...by), moved(from, by), moved(old[1], by))
+  }
   if (list) {
     const flip = (a) => (u === 'y' ? a : a.toReversed()),
       m = middle(list),
@@ -297,8 +332,14 @@ export function pull(sum, shape, old, which, x, y, reach) {
             m,
             high,
           ),
-      place = m.plus(n(away))
-    return done(write(next), old[0], flip([place, worth(next, place)]))
+      // At its limit the curve stops, and the handle must not run on along the curve. It stays
+      // so far inside that the paper does not have to grow for it.
+      room = flip([reach.wide, reach.high]).map((n) => Math.min(n - 1.4, n / 1.18)),
+      top = Math.max(room[1], Math.abs(flip(old[1])[1])),
+      place = (n) => m.plus(whole(n)),
+      ways = Array.from({ length: Math.abs(away) }, (_, i) => away - i * Math.sign(away)),
+      far = ways.find((n) => Math.abs(worth(next, place(n))) <= top) ?? ways.at(-1)
+    return done(write(next), old[0], flip([place(far), worth(next, place(far))]))
   }
   if (p || r) {
     const make = (change) => (p ? round : product)({ ...shape, ...change })
@@ -311,7 +352,5 @@ export function pull(sum, shape, old, which, x, y, reach) {
     if (next.zero || (kind !== 'hyperbola' && next.negative)) return null
     return done(make({ r: next }), old[0], to)
   }
-  const from = old[0] ?? [0, 0],
-    by = [Math.round(x - from[0]), Math.round(y - from[1])]
-  return done(shift(sum, ...by), moved(from, by))
+  return null
 }

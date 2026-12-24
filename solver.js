@@ -429,7 +429,12 @@ ${
   result === 'many'
     ? `answers = sp.solve(equations, [x, y], dict=True)
 print("Answers:", answers)`
-    : `first, second = [e.lhs - e.rhs for e in equations]
+    : result === 'one' && shapes.every(({ kind }) => kind === 'point')
+      ? `# A sum of squares is smallest where it is flat.
+squares = equations[0].lhs - equations[0].rhs
+flat = [sp.diff(squares, x), sp.diff(squares, y)]
+print("Only one point:", sp.solve(flat, [x, y]))`
+      : `first, second = [e.lhs - e.rhs for e in equations]
 
 def numbers(letter, other):
     # One letter goes, and every answer stays.

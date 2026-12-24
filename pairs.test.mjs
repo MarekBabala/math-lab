@@ -170,6 +170,7 @@ test('curves that share a part say which one', () => {
     ['x² + y² = 4', '2x² + 2y² = 8', 'The same curve twice', 'the same curve'],
     ['x² − 3x + 2 = 0', 'xy − 2x − y + 2 = 0', 'They share a line', 'The point (2, 2) fits as well.'],
     ['x² = 4', 'x³ = 4x', 'They share a pair of lines', 'the same pair of lines'],
+    ['xy = x', 'x³ = x', 'They share a line', 'The points (−1, 1) and (1, 1) fit as well.'],
     ['x² + y² = x² + y²', 'y = x²', 'Endless solutions', 'always true'],
   ]) {
     const film = solve([one, two])
@@ -187,6 +188,7 @@ test('curves that never meet, or meet everywhere', () => {
     ['xy = 0', 'x = 0', 'many', 'the same line'],
     ['x² + y² = x² + y²', 'y = x²', 'many', 'always true'],
     ['xy = 9', 'x² + y² = 4', 'none', 'finds no crossing'],
+    ['x² + y² = −1', 'x = x', 'none', 'has no point at all'],
   ]) {
     const { verdict, ...film } = solve([one, two])
     assert.equal(film.result, result, one)

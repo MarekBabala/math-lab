@@ -116,7 +116,10 @@ export function shoot(set) {
     show(head, 0, one ? '' : String(i + 1))
     return head
   })
-  holders.forEach((el) => el.replaceChildren())
+  holders.forEach((el) => {
+    el.replaceChildren()
+    el.parentElement.style.removeProperty('--own')
+  })
   document.querySelectorAll('#rows .line').forEach((el) => el.remove())
 
   // How a letter gets its number at the end, and what the check says.
@@ -160,7 +163,6 @@ export function shoot(set) {
       own.set(holder, [...(own.get(holder) ?? []), size])
       holder.style.setProperty('--own', own.get(holder).join(', '))
     }
-    for (const { parentElement } of holders) parentElement.style.removeProperty('--own')
     // `note` is what happens next. A long one would leave no room for the line itself.
     const measure = (line, sides, note = '', extra = 0) => {
       const texts = sides.map((parts) => parts.map(({ text }) => text).filter(Boolean)),
