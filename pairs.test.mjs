@@ -4,6 +4,10 @@ import { read, whole } from './equations.mjs'
 import { solve } from './solve.mjs'
 import { look } from './trace.mjs'
 
+// Every run gets the same random numbers.
+let seed = 7
+Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
 const pick = (low, high) => low + Math.floor(Math.random() * (high - low + 1)),
   some = (list) => list[pick(0, list.length - 1)],
   signed = (n) => (n < 0 ? `− ${-n}` : `+ ${n}`)
@@ -137,6 +141,41 @@ test('the films that the buttons start with', () => {
   assert.equal(titles('y = x² − 2', 'y = x').length, 5)
   assert.equal(titles('y = x² − 1', 'y = x')[2], 'Use the formula')
   assert.equal(titles('y = x³ − 4x', 'y = x + 1')[2], 'Close in on the answers')
+})
+test('every step says what it does', () => {
+  const steps = (...texts) =>
+    solve(texts).steps.map(({ title, text }) => `${title}: ${text}`.replaceAll('\u00a0', ' '))
+  assert.equal(
+    steps('x² + y² = 25', '(x − 6)² + y² = 25')[1],
+    'x² and y² cancel out: Take equation 2 away from equation 1. A straight line is left. A crossing fits both equations, so it lies on this line, too.',
+  )
+  assert.ok(steps('x² + y² = 9', 'x − y² = 3').some((text) => text.includes('Add both equations.')))
+  assert.ok(steps('x² + y² = 1.25', 'y = x/2').at(-1).includes('y = 0.5·(−1) = −0.5'))
+  assert.ok(
+    steps('x² − 3x + 2 = 0', 'y² − 5y + 6 = 0').at(-1).includes('It says y = 2 or y = 3 for every x.'),
+  )
+  assert.deepEqual(solve(['x² + y² = 1', 'y = x']).verdict, [
+    'Both fit',
+    'Put every pair into both equations. Both sides are equal each time, except for the rounding.',
+  ])
+  assert.equal(
+    solve(['x² + y² = 0', '2x² + 2y² = 0']).verdict[1].replaceAll('\u00a0', ' '),
+    'Put x = 0 and y = 0 in: 0² + 0² = 0 and 2·0² + 2·0² = 0. Both are true.',
+  )
+  // With y = x² + 1 put in, this is (x² + 1)² = 0, and the bracket has no roots.
+  assert.equal(solve(['y² = 0', 'y = x² + 1']).result, 'none')
+})
+test('curves that share a part say which one', () => {
+  for (const [one, two, state, words] of [
+    ['x² + y² = 4', '2x² + 2y² = 8', 'The same curve twice', 'the same curve'],
+    ['x² − 3x + 2 = 0', 'xy − 2x − y + 2 = 0', 'They share a line', 'The point (2, 2) fits as well.'],
+    ['x² = 4', 'x³ = 4x', 'They share a pair of lines', 'the same pair of lines'],
+    ['x² + y² = x² + y²', 'y = x²', 'Endless solutions', 'always true'],
+  ]) {
+    const film = solve([one, two])
+    assert.equal(film.state, state)
+    assert.ok(film.verdict[1].includes(words), film.verdict[1])
+  }
 })
 test('curves that never meet, or meet everywhere', () => {
   for (const [one, two, result, words] of [

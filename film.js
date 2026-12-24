@@ -1,7 +1,7 @@
 // The film of a solution: which number flies when, and what it turns into. Everything has a
 // second at which it happens, so the page can show any moment of the film.
-import { part, writeRow, fill, powers, whole } from './equations.mjs'
-import { solve, degreeOf, about } from './solve.mjs'
+import { part, writeRow, fill, powers, whole, about } from './equations.mjs'
+import { solve, degreeOf } from './solve.mjs'
 import { words } from './paper.js'
 import { $, icon } from './lesson.js'
 
@@ -109,6 +109,8 @@ export function shoot(set) {
   // Every row has a number in front. It turns into a check mark in the end.
   const badges = [...document.querySelectorAll('.badge')]
   badges.forEach((el) => el.replaceChildren())
+  // Numbers of the last film can still be in the air.
+  $('#rows .flyers').replaceChildren()
   const heads = badges.map((el, i) => {
     const head = place(el)
     show(head, 0, one ? '' : String(i + 1))
@@ -147,7 +149,18 @@ export function shoot(set) {
     const flat = (graph, key) => (pair ? graph : graph.flat().map((side) => side[key]))
     // How long the sides are, in characters, and how wide the lines are that hold a curve
     const lengths = [],
-      widths = []
+      widths = [],
+      own = new Map()
+    // All lines have the same size. Only a very long one is smaller than the others.
+    const fit = (holder, pixels, wide) => {
+      const size = `(100cqi - ${pixels}px) / ${wide.toFixed(2)}`
+      if ((310 - pixels) / wide > 17) return widths.push(size)
+      // The others do not have to look much larger.
+      widths.push('21px')
+      own.set(holder, [...(own.get(holder) ?? []), size])
+      holder.style.setProperty('--own', own.get(holder).join(', '))
+    }
+    for (const { parentElement } of holders) parentElement.style.removeProperty('--own')
     // `note` is what happens next. A long one would leave no room for the line itself.
     const measure = (line, sides, note = '', extra = 0) => {
       const texts = sides.map((parts) => parts.map(({ text }) => text).filter(Boolean)),
@@ -157,7 +170,7 @@ export function shoot(set) {
       const chip = 0.66 * ems(line.chip)
       lengths.push(...texts.map((all) => all.join(' ').length))
       line.holder.style.setProperty('--chip', note ? `calc(${chip.toFixed(2)}em + 20px)` : '0px')
-      widths.push(`(100cqi - ${26 + extra + (note ? 20 : 0)}px) / ${(wide + chip).toFixed(2)}`)
+      fit(line.holder, 26 + extra + (note ? 20 : 0), wide + chip)
     }
     first = flat(start.graph, 'list')
     says = start.says ?? flat(start.graph, 'text')
@@ -166,7 +179,7 @@ export function shoot(set) {
     else shootOne()
     const { style, classList } = $('#rows')
     style.setProperty('--lines', count)
-    style.setProperty('--fit', widths.join(', '))
+    style.setProperty('--fit', ['26px', ...widths].join(', '))
     classList.toggle('curved', degree > 1)
     longest = Math.max(...lengths)
 
@@ -175,7 +188,7 @@ export function shoot(set) {
       if (sums[0].tidy) measure(last, start.sides, steps[0]?.note, steps[0]?.note ? 28 : 54)
       else {
         last.holder.style.removeProperty('--chip')
-        widths.push(`(100cqi - 80px) / ${ems(set.texts[0]).toFixed(2)}`)
+        fit(last.holder, 80, ems(set.texts[0]))
       }
       const begin = (at) =>
         start.sides.forEach((parts, i) =>
@@ -286,7 +299,7 @@ export function shoot(set) {
         }
       latest.forEach((line, i) => {
         measure(line, start.sides[i], next(i, 0), 64)
-        if (steps[0]?.typed?.includes(i)) widths.push(`(100cqi - 90px) / ${ems(set.texts[i]).toFixed(2)}`)
+        if (steps[0]?.typed?.includes(i)) fit(line.holder, 90, ems(set.texts[i]))
         show(line.sign, 0, '=')
         start.sides[i].forEach((parts, side) =>
           parts.forEach(({ key, text }) => {
@@ -537,8 +550,9 @@ export function shoot(set) {
   $('#rows').classList.toggle('double', pair)
   $('#rows').classList.toggle('system', !one && !pair)
   $('#answers').style.setProperty('--k', boxes.length)
-  $('#answers').style.setProperty('--columns', boxes.length > 4 ? 3 : boxes.length)
+  $('#answers').style.setProperty('--columns', boxes.length > 4 ? 3 : boxes.length > 3 ? 2 : boxes.length)
   $('#answers').classList.toggle('many', boxes.length > 3)
+  $('#answers').classList.toggle('full', boxes.length > 6)
   // Decimals are longer than whole numbers, so here every letter counts.
   const numbers = known.flatMap((box) => Object.values(box).map(({ text }) => text)),
     longestAnswer = rows
@@ -546,10 +560,22 @@ export function shoot(set) {
       : 1.6 + 1.75 * Math.max(...numbers.map(ems), 0.6)
   $('#answers').style.setProperty('--n', longestAnswer)
   const film = { letters, sums, rows, values, answers, result, first, says, found, one, degree, kind }
-  return { ...film, tape: one || pair, shapes: plan.shapes, places, flights, shots, end: time }
+  const { shapes, state, also } = plan
+  return {
+    ...film,
+    texts: set.texts.join(),
+    tape: one || pair,
+    shapes,
+    state,
+    also,
+    places,
+    flights,
+    shots,
+    end: time,
+  }
 }
-// A formula stays on one line.
-const math = (text) => `<span class="math">${text}</span>`
+// A formula stays on one line, unless it is very long.
+const math = (text) => (text.length > 32 ? text : `<span class="math">${text}</span>`)
 // The check at the end, in words.
 function prove({ left, right }, answers) {
   const worth = (side, x) =>

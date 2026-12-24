@@ -1,9 +1,8 @@
 // The graph for two variables when at least one equation is a curve. Solving changes the
 // curves, but not the places where they cross. Straight lines have their own graph in lines.js.
-import { gap } from './equations.mjs'
-import { about } from './solve.mjs'
+import { gap, read, about, Mistake } from './equations.mjs'
 import { labels, nameOf, pull, say, shapeOf, spots } from './shapes.mjs'
-import { linesOf, trace } from './trace.mjs'
+import { linesOf, toNumbers, trace } from './trace.mjs'
 import { inWords } from './pairs.mjs'
 import {
   ink,
@@ -11,6 +10,8 @@ import {
   words,
   clamp,
   ease,
+  mix,
+  hex,
   W,
   H,
   view,
@@ -31,12 +32,6 @@ import {
 } from './paper.js'
 import { $, ask, explain } from './lesson.js'
 import { current, rewrite, playing, solution, lie, shine } from './solver.js'
-
-const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p),
-  hex = (share) =>
-    Math.round(clamp(0, share, 1) * 255)
-      .toString(16)
-      .padStart(2, '0')
 
 // ── The words ───────────────────────────────────────────────────────────────
 const picture = (what) =>
@@ -78,20 +73,38 @@ const picture = (what) =>
 
 // ── Hands ───────────────────────────────────────────────────────────────────
 // Every curve has up to two handles, and it can be moved as a whole. `places` are the spots
-// where the handles are, and `known` are the texts that they belong to.
-let places, known, grips, strips, touched, reach
+// where the handles are, and `known` are the texts that they belong to. `sizes` tells how high
+// the paper was at that time, and `hand` is the curve that was moved last.
+let places = [[], []],
+  known = [],
+  sizes = [],
+  hand,
+  grips,
+  strips,
+  touched,
+  reach = { wide: 8, high: 6 }
 export function openCrossings(set) {
   places = [[], []]
   known = []
   touched = null
-  reach = { wide: 8, high: 6 }
   const go = (i, which) => (x, y) => {
     const { sums, shapes } = solution(),
       next = shapes && pull(gap(sums[i]), shapes[i], places[i], which, x, y, reach)
     if (!next) return
+    // A curve stays on the paper, and its numbers stay short enough for typing them.
+    const text = say(next.sum)
+    try {
+      read(text, ['x', 'y'])
+    } catch (e) {
+      if (e instanceof Mistake) return
+      throw e
+    }
+    const ends = extent(shapeOf(next.sum), toNumbers(next.sum), next.spots[1])
+    if (![...ends, next.spots[0].map(Number)].every(near)) return
+    hand = i
     places[i] = next.spots
-    known[i] = say(next.sum)
-    rewrite(set, i, known[i])
+    known[i] = text
+    rewrite(set, i, text)
   }
   strips = [0, 1].map((i) => {
     const strip = piece('', go(i, 2), 1)
@@ -120,23 +133,29 @@ export function followCrossings(set) {
     ...answers.map(({ x, y }) => [x.value, y.value]),
     ...shapes.flatMap(({ h, k }) => (h ? [[Number(h), Number(k)]] : [])),
   ]
-  // A hand keeps the handles where they are. New texts give all of them new places.
-  if (known.join() !== set.texts.join()) {
-    known = [...set.texts]
-    places = [[], []]
-    sums.forEach((sum, i) => {
-      places[i] = spots(gap(sum), shapes[i], reach, [...taken, ...places.flat()])
+  // New texts give all handles new places. A hand keeps the handles where they are, but when
+  // the paper gets much larger or smaller, those of the other curve have to follow.
+  const typed = known.join() !== set.texts.join(),
+    old = sums.map((_, i) => {
+      const scale = reach.high / sizes[i]
+      return !typed && (i === hand || (scale < 1.3 && scale > 1 / 1.3)) ? places[i] : null
     })
-  }
+  known = [...set.texts]
+  places = old.map((spots) => spots ?? [])
+  sums.forEach((sum, i) => {
+    if (old[i]) return
+    places[i] = spots(gap(sum), shapes[i], reach, [...taken, ...places.flat()])
+    sizes[i] = reach.high
+  })
   shapes.forEach((shape, i) => {
     const name = `Equation ${i + 1}, ${nameOf(shape)}, `
     strips?.[i].button.setAttribute('aria-label', name + 'the whole of it')
     grips?.[i].forEach(({ button }, k) => button.setAttribute('aria-label', name + labels(shape)[k]))
   })
   explain(words)
-  $('#state').textContent =
+  film.chip =
     result === 'many'
-      ? 'More than single crossings'
+      ? film.state
       : !answers.length
         ? 'No crossing'
         : touches && !crosses
@@ -149,33 +168,35 @@ export function followCrossings(set) {
 }
 
 // ── The view ────────────────────────────────────────────────────────────────
+// The places that show what a curve looks like: how far a circle goes, where a curve turns and
+// where a line comes closest to the middle. `f` are its numbers, and `bend` is its second handle.
+// There is no such place for curves like x² + xy + y² = 9.
+function extent({ kind, u, list, p, q, h, k, r }, f, bend) {
+  const [a, b] = [Number(h ?? 0), Number(k ?? 0)],
+    size = (n) => Math.sqrt(Math.abs(n))
+  if (p) return [[Math.abs(a) + (r > 0 ? size(r / p) : 0), Math.abs(b) + (r > 0 && q < 0 ? 0 : size(r / q))]]
+  if (r) return [[Math.abs(a) + size(r), Math.abs(b) + size(r)]]
+  if (h) return [[a, b]]
+  if (list?.length) {
+    const m = list[3] ? -list[2] / (3 * list[3]) : -list[1] / (2 * list[2]),
+      high = list.reduceRight((all, n) => all * m + Number(n), 0)
+    return [u === 'y' ? [m, high] : [high, m], ...(bend ? [bend.map(Number)] : [])]
+  }
+  if (!kind.startsWith('line')) return []
+  return (linesOf(f) ?? []).map(([a, b, d]) => [a, b].map((n) => (n * d) / (a * a + b * b)))
+}
+const near = ([x, y]) => Math.abs(x) < 120 && Math.abs(y) < 120
 // Everything that matters should be on the paper: crossings, circles, and where a curve turns.
 function look(film) {
   const ratio = (W - 2 * margins.side) / (H - margins.top - margins.bottom),
     points = film.answers.map(({ x, y }) => [x.value, y.value]),
-    near = [],
-    size = (n) => Math.sqrt(Math.abs(n))
-  film.shapes.forEach(({ kind, u, list, p, q, h, k, r }, i) => {
-    const [a, b] = [Number(h ?? 0), Number(k ?? 0)]
-    if (p) {
-      const [m, n] = [size(r / p), size(r / q)]
-      near.push([Math.abs(a) + (r > 0 ? m : 0), Math.abs(b) + (r > 0 && q < 0 ? 0 : n)])
-    } else if (r) near.push([Math.abs(a) + size(r), Math.abs(b) + size(r)])
-    else if (h) near.push([a, b])
-    else if (list?.length) {
-      const spots = places[i] ?? [],
-        m = list[3] ? -list[2] / (3 * list[3]) : -list[1] / (2 * list[2]),
-        high = list.reduceRight((all, n) => all * m + Number(n), 0)
-      near.push(u === 'y' ? [m, high] : [high, m], ...(spots[1] ? [spots[1].map(Number)] : []))
-    } else if (kind === 'line' && !points.length) {
-      const [c, d, n] = [film.first[i][0], film.first[i][1], film.first[i].at(-1)],
-        far = c * c + d * d
-      near.push([(-n * c) / far, (-n * d) / far])
-    }
-  })
-  const seen = [
+    // A line is everywhere, so it only counts when there is no crossing.
+    extents = film.shapes.map((shape, i) =>
+      shape.kind.startsWith('line') && points.length ? [] : extent(shape, film.first[i], places[i][1]),
+    ),
+    seen = [
       ...points.filter(([x, y]) => Math.abs(x) < 1e3 && Math.abs(y) < 1e4),
-      ...near.filter(([x, y]) => Math.abs(x) < 40 && Math.abs(y) < 60),
+      ...extents.flat().filter(near),
     ],
     [xs, ys] = [0, 1].map((k) => Math.max(0, ...seen.map((p) => Math.abs(p[k])))),
     round = film.shapes.some(({ kind }) => ['circle', 'ellipse'].includes(kind))
@@ -185,7 +206,9 @@ function look(film) {
     reach = { wide: Math.max(5, xs * 1.25 + 1), high: ys * 1.18 }
     return [[-reach.wide, reach.wide], [-reach.high, reach.high], {}]
   }
-  const high = Math.max(4.5, 4.5 / ratio, ys + 1.4, (xs + 1.4) / ratio)
+  // Many crossings need a closer look.
+  const least = points.length > 4 ? 3.2 : 4.5,
+    high = Math.max(least, least / ratio, ys + 1.4, (xs + 1.4) / ratio)
   reach = { wide: high * ratio, high }
   return [[-high * ratio, high * ratio], [-high, high], { equal: true }]
 }
@@ -215,12 +238,20 @@ export function drawCrossings(s) {
     film = solution(),
     { answers, found, shots, first, end, shapes } = film,
     [xs, ys, how] = look(film)
+  // Coming back to this lesson, the handles have no places yet.
+  if (known.join() !== set.texts.join()) followCrossings(set)
   sheet(xs, ys, { ...how, names: ['x', 'y'] })
   const lies = at ? lie(at) : first,
     start = first.map((f, i) => (shapes[i].kind === 'point' ? [speck(shapes[i])] : chains(f))),
     // A curve that has not moved, or has come back
     now = lies.map((f, i) => (f.every((n, k) => Math.abs(n - first[i][k]) < 1e-9) ? start[i] : chains(f))),
-    crosses = answers.map(({ x, y }) => spot(x.value, y.value))
+    crosses = answers.map(({ x, y }) => spot(x.value, y.value)),
+    lost = shapes.findIndex((shape, i) => {
+      if (start[i].length || ['never', 'all'].includes(shape.kind)) return false
+      const ends = extent(shape, first[i], places[i][1])
+      return !ends.length || !ends.every(near)
+    })
+  $('#state').textContent = film.chip + (lost < 0 ? '' : `. Equation ${lost + 1} is off the paper`)
 
   // The first curves stay, pale, where they were.
   if (at) start.forEach((all, i) => strokes(all, marks[i] + '4d', 3))
@@ -255,7 +286,7 @@ export function drawCrossings(s) {
   const ring = clamp(0, (at - shots.at(-1).end + 1) / 0.8, 1)
   if (ring && ring < 1)
     for (const cross of crosses) disc(cross, 7 + 34 * ring, null, ink + hex(1 - ring), 2.5)
-  const slips = placeFeet(feet)
+  const slips = placeFeet(film, feet, start)
   writeLabels(film, at, { start, now, crosses, slips })
   for (const { string, place, time, row } of slips) if (at > time) tag(string, ...place, words[row] ?? ink)
 
@@ -338,11 +369,32 @@ function closeIn(film, at, crosses) {
 
 // ── The labels ──────────────────────────────────────────────────────────────
 const handSpots = () => places.flatMap((pair) => pair.map((p) => spot(...p.map(Number))))
+// Points along every part of a curve, close together
+const walk = (parts) =>
+  parts.map(({ points }) => {
+    const list = [points[0]]
+    for (const [x, y] of points.slice(1)) {
+      const [u, v] = list.at(-1),
+        count = Math.max(1, Math.round(Math.hypot(x - u, y - v) / 9))
+      for (let n = 1; n <= count; n++) list.push([u + ((x - u) * n) / count, v + ((y - v) * n) / count])
+    }
+    return list
+  })
+// Places stay the same as long as the paper does.
+function memory(film) {
+  const key = [W, H, view.sx(0), view.sy(0), ...view.scale].map((n) => n.toFixed(1)).join()
+  return film.labels?.key === key ? film.labels : (film.labels = { key })
+}
 // The numbers at the axes. Equal numbers share one place, and a number that finds no room is
 // left out, because the panel has it as well.
-function placeFeet(feet) {
-  const slips = [],
-    holds = handSpots()
+function placeFeet(film, feet, start) {
+  const kept = memory(film)
+  if (kept.slips) return kept.slips
+  const slips = (kept.slips = []),
+    holds = handSpots(),
+    curves = start.flatMap(walk),
+    free = ([x, y], half) =>
+      !curves.some((points) => points.some(([a, b]) => Math.abs(a - x) < half + 3 && Math.abs(b - y) < 17))
   for (const { letter, n, foot, from, time, row } of feet) {
     const string = answerText(letter, n),
       twin = slips.find((slip) => slip.string === string)
@@ -353,21 +405,27 @@ function placeFeet(feet) {
     const half = tagWidth(string) / 2,
       // On the other side of the axis than the crossing
       away = letter === 'x' ? (from[1] > foot[1] ? -1 : 1) : from[0] < foot[0] ? 1 : -1,
-      tries =
+      // Next to the foot or a little to the side. The other two are further away.
+      tries = (sides) =>
         letter === 'x'
-          ? [28, -28, 60, -60].map((d) => [foot[0], foot[1] + d * away])
-          : [1, -1, 2.2, -2.2].map((d) => [foot[0] + (half + 14) * d * away, foot[1]]),
-      place = tries.find(
-        ([x, y]) =>
-          x > half + 8 &&
-          x < W - half - 8 &&
-          y > margins.top - 12 &&
-          y < H - margins.bottom + 14 &&
-          !holds.some(([a, b]) => Math.abs(a - x) < half + 18 && Math.abs(b - y) < 32) &&
-          !slips.some(
-            (slip) => Math.abs(slip.place[0] - x) < slip.half + half + 4 && Math.abs(slip.place[1] - y) < 31,
-          ),
-      )
+          ? sides.flatMap((d) => [0, half, -half].map((side) => [foot[0] + side, foot[1] + 28 * d * away]))
+          : sides.flatMap((d) =>
+              [0, -20, 20].map((side) => [foot[0] + (half + 14) * d * away, foot[1] + side]),
+            ),
+      open = ([x, y]) =>
+        x > half + 8 &&
+        x < W - half - 8 &&
+        y > margins.top - 12 &&
+        y < H - margins.bottom + 14 &&
+        !holds.some(([a, b]) => Math.abs(a - x) < half + 18 && Math.abs(b - y) < 32) &&
+        !slips.some(
+          (slip) => Math.abs(slip.place[0] - x) < slip.half + half + 4 && Math.abs(slip.place[1] - y) < 31,
+        ),
+      close = tries([1, -1]).filter(open),
+      // Best is a place without a curve. With many crossings, there is no other.
+      place =
+        close.find((place) => free(place, half)) ??
+        (film.answers.length > 4 ? null : (close[0] ?? tries([2.2, -2.2]).find(open)))
     if (place) slips.push({ string, half, place, time, row })
   }
   return slips
@@ -378,11 +436,11 @@ function writeLabels(film, at, { start, now, crosses, slips }) {
   const index = film.shots.findLastIndex(({ move, shine }) => (move ?? shine)?.[0] <= at),
     shot = at ? film.shots[index] : undefined,
     said = film.shots.slice(0, Math.max(0, index)).findLast(({ says }) => says)?.says ?? film.says,
-    key = [W, H, view.sx(0), view.sy(0), ...view.scale].map((n) => n.toFixed(1)).join(),
-    // The places stay the same as long as the paper does.
-    kept = film.labels?.key === key ? film.labels : (film.labels = { key }),
+    kept = memory(film),
+    // The handles are there before the film starts and when it is over.
+    last = 'after' + film.shots.findLastIndex(({ move, shine }) => move ?? shine),
     home = (name, all, texts) =>
-      (kept[name] ??= settle(all(), texts, { crosses, slips, rest: name === 'rest' }))
+      (kept[name] ??= placeLabels(all(), texts, { crosses, slips, rest: name === 'rest' || name === last }))
   const write = (places, texts) =>
     texts.forEach((text, i) => {
       // As soon as x = 3 stands at the axis, the label is not needed any more.
@@ -405,25 +463,14 @@ function writeLabels(film, at, { start, now, crosses, slips }) {
   // Halfway, the words change.
   write(way, p < 0.5 ? said : (shot.says ?? said))
 }
-function settle(all, texts, { crosses, slips, rest }) {
+function placeLabels(all, texts, { crosses, slips, rest }) {
   const edge = { left: 26, right: W - 26, top: margins.top + 4, bottom: H - margins.bottom - 4 },
     dots = rest ? handSpots() : [],
     corners = [
       [W - 20, view.sy(0) - 19],
       [view.sx(0) + 19, margins.top - 13],
     ],
-    // Points along every curve, close together
-    walks = all.map((parts) =>
-      parts.map(({ points }) => {
-        const list = [points[0]]
-        for (const [x, y] of points.slice(1)) {
-          const [u, v] = list.at(-1),
-            count = Math.max(1, Math.round(Math.hypot(x - u, y - v) / 9))
-          for (let n = 1; n <= count; n++) list.push([u + ((x - u) * n) / count, v + ((y - v) * n) / count])
-        }
-        return list
-      }),
-    ),
+    walks = all.map(walk),
     placed = []
   return texts.map((text, i) => {
     const half = text && tagWidth(text) / 2

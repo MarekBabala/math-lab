@@ -2,7 +2,7 @@
 // is 0. Here the sum is a list of numbers, one for each of these parts.
 import { crossings } from './meet.mjs'
 
-export const terms = ['x', 'y', 'xx', 'xy', 'yy', 'xxx', 'yyy', 'xxxx', 'yyyy', '']
+const terms = ['x', 'y', 'xx', 'xy', 'yy', 'xxx', 'yyy', 'xxxx', 'yyyy', '']
 const [X, Y, XX, XY, YY, XXX, YYY, XXXX, YYYY, ONE] = terms.keys()
 export const toNumbers = (sum) => terms.map((name) => Number(sum[name] ?? 0))
 

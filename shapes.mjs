@@ -1,7 +1,7 @@
 // What kind of curve is an equation with x and y? And what does a hand do with it?
 // Everything here is exact, so a curve that somebody moved still has friendly numbers.
-import { Fraction, whole, add, multiply, write, writeRow, through, simplest, curves } from './equations.mjs'
-import { over, single, small, most, worth, other, together } from './meet.mjs'
+import { whole, add, multiply, write, through, simplest, curves } from './equations.mjs'
+import { over, single, small, most, worth, other } from './meet.mjs'
 
 const zero = whole(0),
   minusOne = whole(-1),
@@ -13,7 +13,8 @@ const zero = whole(0),
 //   circle, ellipse     p·(x − h)² + q·(y − k)² = r
 //   hyperbola           the same with q below 0, or (x − h)·(y − k) = r
 //   lines, point        what is left when a curve falls apart
-//   never, all          no point fits, or every point does
+//   never, all          no point fits, or every point does. `square` can tell why:
+//                       x² + 2x + 2 = 0 is the same as (x + 1)² = −1
 //   curve               everything else
 export function shapeOf(sum) {
   const size = most(sum),
@@ -28,7 +29,8 @@ export function shapeOf(sum) {
         ...{ u, v: other(u), list: plain.map((n) => minus(n).over(by[0])) },
       }
   }
-  if (size > 2) return { kind: most(sum, 'x') && most(sum, 'y') ? 'curve' : 'lines' }
+  if (size > 2)
+    return most(sum, 'x') && most(sum, 'y') ? { kind: 'curve' } : { kind: 'lines', name: 'set of lines' }
   // For a corner, two lines or nothing at all, this number is 0.
   const n = whole,
     flat = a
@@ -49,22 +51,29 @@ export function shapeOf(sum) {
     if (spread.negative) return { kind: 'point', h: middle()[0], k: middle()[1] }
     if (!spread.zero) return { kind: 'lines' }
     // Side by side. Without a real root, there are no lines.
-    const [one, by] = a.zero ? [c, e] : [a, d]
-    return { kind: by.times(by).minus(one.times(f).times(n(4))).negative ? 'never' : 'lines' }
+    const [one, by] = a.zero ? [c, e] : [a, d],
+      m = by.over(minus(one.times(n(2)))),
+      r = m.times(m).minus(f.over(one))
+    if (r.zero) return { kind: 'lines', name: 'line' }
+    if (!r.negative) return { kind: 'lines' }
+    if (!b.zero) return { kind: 'never' }
+    const [p, q] = a.zero ? [zero, n(1)] : [n(1), zero]
+    return { kind: 'never', square: { p, q, h: a.zero ? zero : m, k: a.zero ? m : zero, r } }
   }
   if (spread.zero) return { kind: 'parabola' }
   const [h, k] = middle()
   if (a.zero && c.zero) return { kind: 'hyperbola', h, k, r: h.times(k).minus(f.over(b)) }
   // What the sum is worth in the middle
   const rest = minus(f.plus(d.times(h).plus(e.times(k)).over(n(2))))
-  if (spread.negative && rest.negative !== a.negative) return { kind: 'never' }
-  const kind = !spread.negative ? 'hyperbola' : b.zero && a.minus(c).zero ? 'circle' : 'ellipse'
+  const never = spread.negative && rest.negative !== a.negative,
+    kind = never ? 'never' : !spread.negative ? 'hyperbola' : b.zero && a.minus(c).zero ? 'circle' : 'ellipse'
   if (!b.zero) return { kind }
-  const { x: p, y: q } = simplest({ x: a, y: c, '': zero }, ['x', 'y'])
-  return { kind, p, q, h, k, r: rest.times(p.over(a)) }
+  const { x: p, y: q } = simplest({ x: a, y: c, '': zero }, ['x', 'y']),
+    numbers = { p, q, h, k, r: rest.times(p.over(a)) }
+  return never ? { kind, square: numbers } : { kind, ...numbers }
 }
-export const names = { cubic: 'curve', lines: 'pair of lines', never: 'curve', all: 'equation' }
-export const nameOf = ({ kind }) => names[kind] ?? kind
+const names = { cubic: 'curve', lines: 'pair of lines', never: 'curve', all: 'equation' }
+export const nameOf = ({ kind, name }) => name ?? names[kind] ?? kind
 // The kind of a pair, for the buttons above the graph
 export function pairKind(shapes) {
   const both = shapes
@@ -91,7 +100,7 @@ export function say(sum, shape = shapeOf(sum)) {
     const side = [
       [p, square('x', h)],
       [q, square('y', k)],
-    ]
+    ].filter(([n]) => !n.zero)
     // 4x² or − 4(y − 1)²
     const text = side.map(([n, what], i) => {
       const size = n.size.is(1) ? '' : String(n.size)

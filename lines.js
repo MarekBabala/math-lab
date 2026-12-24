@@ -9,6 +9,8 @@ import {
   words,
   clamp,
   ease,
+  mix,
+  hex,
   W,
   H,
   view,
@@ -34,7 +36,6 @@ const meet = ([a, b, d], [p, q, e]) => {
   const turn = a * q - p * b
   return Math.abs(turn) < 1e-9 ? null : [(d * q - e * b) / turn, (a * e - p * d) / turn]
 }
-const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p)
 
 const about = {
   tip: 'Drag a line or its handles',
@@ -255,10 +256,6 @@ export function drawLines(s) {
     )
   })
 }
-const hex = (share) =>
-  Math.round(clamp(0, share, 1) * 255)
-    .toString(16)
-    .padStart(2, '0')
 
 // ── The labels ──────────────────────────────────────────────────────────────
 // A label sits near one end of its line and goes along when the line turns. `way` points

@@ -1,7 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { read, gap, whole, multiply, add } from './equations.mjs'
+import { read, gap, whole, multiply, add, write, curves } from './equations.mjs'
 import { meet, roots, brackets } from './meet.mjs'
+
+// Every run gets the same random numbers.
+let seed = 7
+Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
 const pick = (low, high) => low + Math.floor(Math.random() * (high - low + 1)),
   curve = (text) => gap(read(text, ['x', 'y'])),
@@ -120,6 +124,11 @@ test('crossings that everybody can check', () => {
     ['3', '4'],
   ])
   assert.deepEqual(where('x² + y² = 0', 'y = x'), [['0', '0']])
+  // y is exact although x is not.
+  assert.deepEqual(where('x² + y² = 4', 'x² + (y − 2)² = 4'), [
+    ['-1.7321', '1'],
+    ['1.7321', '1'],
+  ])
 })
 test('curves that share a part', () => {
   const same = (one, two) => !!meet(curve(one), curve(two)).same
@@ -133,6 +142,37 @@ test('curves that share a part', () => {
     const [a, b, c] = Array.from({ length: 3 }, () => add(random.line(), {}))
     if ([a, b, c].some((sum) => !sum.x && !sum.y)) continue
     assert.ok(meet(multiply(a, b), multiply(a, c)).same)
+  }
+})
+test('a shared part does not hide the other crossings', () => {
+  const shared = (one, two) => {
+    const { same, answers } = meet(curve(one), curve(two))
+    return [
+      write(same, ['xxx', ...curves]),
+      ...answers.map(({ x, y }) => [x, y].map((n) => String(n.exact ?? +n.value.toFixed(4))).join()),
+    ]
+  }
+  assert.deepEqual(shared('x² − 3x + 2 = 0', 'xy − 2x − y + 2 = 0'), ['x − 1', '2,2'])
+  assert.deepEqual(shared('x² = 4', 'x³ = 4x'), ['x² − 4'])
+  assert.deepEqual(shared('(x + y)(x − 1) = 0', '(x + y)(y − 2) = 0'), ['x + y', '1,2'])
+})
+test('steep curves lose no crossing', () => {
+  // Near x = 0, the first curve is 3,000 below the axis. It meets the second one three times.
+  for (const [one, two] of [
+    ['y = 1000x² − 3000', 'x³ + y³ = 1'],
+    ['y = 500x³ − 1500x', 'x³ + y³ = 2'],
+    ['y = 2x³ − 3x + 6', 'y = 20000x² − 60000'],
+  ]) {
+    const { answers } = meet(curve(one), curve(two))
+    assert.ok(answers.length > 1, one)
+    for (const { x, y } of answers)
+      for (const sum of [curve(one), curve(two)]) {
+        const parts = Object.entries(sum).map(([name, n]) =>
+          [...name].reduce((all, c) => all * (c === 'x' ? x : y).value, Number(n)),
+        )
+        const [off, size] = [parts, parts.map(Math.abs)].map((all) => all.reduce((a, b) => a + b))
+        assert.ok(Math.abs(off) < 1e-9 * size, one)
+      }
   }
 })
 test('a touch is no crossing', () => {

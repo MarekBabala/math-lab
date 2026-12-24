@@ -7,7 +7,7 @@ Move a drawing, watch what changes and what stays the same, and find out why. Ev
 | Lesson | What you can do there |
 | --- | --- |
 | [Point](https://marekbabala.github.io/math-lab/#point) | Put a dot on ½, ⅓, √2 or π, then go ten times closer, again and again, up to a hundred times. Or [hit the point exactly](https://marekbabala.github.io/math-lab/#point/exact) with a ruler, a compass or a wheel. |
-| [Equations](https://marekbabala.github.io/math-lab/#equations) | Drag lines and curves or type your own equations, then watch the numbers fly until x is alone. There are tabs for one variable (with x² and x³), for [two](https://marekbabala.github.io/math-lab/#equations/two) and for [three](https://marekbabala.github.io/math-lab/#equations/three), where every equation is a plane in 3D. |
+| [Equations](https://marekbabala.github.io/math-lab/#equations) | Drag lines and curves or type your own equations, then watch the numbers fly until x is alone. There are tabs for one variable (with x² and x³), for [two](https://marekbabala.github.io/math-lab/#equations/two) (lines, parabolas, circles and other curves) and for [three](https://marekbabala.github.io/math-lab/#equations/three), where every equation is a plane in 3D. |
 | [Algebra](https://marekbabala.github.io/math-lab/#algebra) | Change a parabola and watch its roots and its vertex. |
 | [Geometry](https://marekbabala.github.io/math-lab/#monge) | Move three circles of different sizes. The outer tangents of each pair meet in a point, and the three points lie on one line. |
 | [Triangles](https://marekbabala.github.io/math-lab/#triangles) | Draw any triangle and explore its angles, its area and its balance point. |
@@ -53,8 +53,12 @@ The first command installs the exact packages in the lockfile. The second starts
 | `exact.js` | The second tab of Point: ruler, compass and wheel |
 | `equations.mjs` | Read equations that people type, and solve straight ones step by step |
 | `solve.mjs` | Solve equations with x² and x³ step by step |
-| `solver.js` | The panel of the Equations lesson, and the numbers that fly |
-| `curves.js`, `lines.js`, `planes.js` | The graphs of the Equations lesson for one, two and three variables |
+| `pairs.mjs` | Solve two equations step by step when at least one of them is a curve |
+| `meet.mjs` | Find every point where two curves cross |
+| `shapes.mjs`, `trace.mjs` | Tell a circle from a parabola, let hands move it, and turn any curve into lines on the paper |
+| `invent.mjs` | New numbers for every kind of equation |
+| `solver.js`, `film.js` | The panel of the Equations lesson, and the film of the numbers that fly |
+| `curves.js`, `lines.js`, `crossings.js`, `planes.js` | The graphs of the Equations lesson: one variable, two lines, two curves, three planes |
 | `puzzle.js`, `pieces.mjs` | The puzzle about the Pythagorean theorem, and the shapes of its five pieces |
 | `lesson.js` | The parts that lessons are built from: sliders, steps of a proof, facts and the challenge |
 | `paper.js` | The paper under the drawings: dots, axes, pens, labels, handles and pieces to move |
@@ -76,7 +80,7 @@ npm run build
 npm run preview
 ```
 
-The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 8,500 solved equations and systems, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
+The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
 
 For optional local Python checks, use a Python environment with pip.
 

@@ -223,11 +223,11 @@ The menu is 244px wide. Next to it, the drawing takes all the space that the pan
 The first screen holds a whole lesson: the heading, the tabs, the drawing with its panel, and the challenge. The drawing gets all the height that the others leave, and at least 500px (440px in Triangles). The browser works this out, so there are no heights to keep up to date.
 
 - Up to 820px high: tighter gaps in the heading, the panel and the menu.
-- Up to 780px high: also a smaller heading (28px) and a lower challenge strip.
+- Up to 899px high: also a smaller heading (28px) and a lower challenge strip.
 - Up to 1240px wide: a 220px menu and a 310px panel.
 - Up to 1120px wide: the menu slides in from the side.
 - Up to 760px wide: one column, for phones.
-- From 1550px wide: a 262px menu with larger letters. In a window that is also 880px high, everything in the panel is 12% larger.
+- From 1550px wide: a 262px menu with larger letters. In a window that is also 900px high, everything in the panel is 12% larger.
 - From 2200px wide and 1100px high: a 500px panel, with everything in it 30% larger.
 
 On large paper, `paper.js` scales letters, lines and handles up to 1.8 times.
@@ -289,6 +289,8 @@ An equation is a row with a thin border, in the dark shade of its line or plane.
 
 The calculation below the equation grows line by line. When the room runs out, the oldest lines leave at the top. With x² and x³ the lines stand in the middle, because one side can be much longer than the other.
 
+Two equations with a curve stay at the top, each with its number. The lines below start below each other, in the color of the equation that they continue. A part that comes from the other equation keeps its own color. An x and its y share one box, with x above y. The boxes stand side by side, four of them in two rows, and more in rows of three. All lines have the same size. Only a very long one gets smaller letters, and one that would be longer than about 32 characters is worked out at once.
+
 ### Challenge strip
 
 A ruler and a pencil, one question, and sometimes an answer field or a button that shows the answer. It turns mint as soon as the drawing answers the question, and then says what the visitor found out.
@@ -303,7 +305,7 @@ A 3px ring in light purple, 2px away from the element. On sliders and handles it
 
 ## Movement
 
-Movement shows where something comes from. A number that changes sides flies there, with two pale copies behind it. A new number drops into its place. A line, curve or plane changes together with its equation. When an equation splits into brackets, its curve falls apart into one line for each answer.
+Movement shows where something comes from. A number that changes sides flies there, with two pale copies behind it. A new number drops into its place. A line, curve or plane changes together with its equation. When an equation splits into brackets, its curve falls apart into one line for each answer. When a letter leaves an equation, its curve turns into upright or flat lines through the same crossings. A step that does not move the curve sends a light along it.
 
 - A flying number takes 0.75 seconds. A movement that a visitor starts begins at once.
 - Everything starts and ends slowly. A movement that is interrupted goes on from where it is.

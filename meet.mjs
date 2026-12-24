@@ -24,9 +24,10 @@ const clean = (a) => a.slice(0, a.findLastIndex((n) => !n.zero) + 1),
   scale = (a, by) => clean(a.map((n) => n.times(by))),
   // How steep it is
   slope = (a) => clean(a.slice(1).map((n, k) => n.times(whole(k + 1))))
-export const degree = (a) => clean(a).length - 1,
-  worth = (a, x) => a.reduceRight((all, n) => all.times(x).plus(n), zero)
-const number = (a, x) => a.reduceRight((all, n) => all * x + Number(n), 0)
+const degree = (a) => clean(a).length - 1
+// What it is worth for this x, exactly or as a decimal
+export const worth = (a, x) => a.reduceRight((all, n) => all.times(x).plus(n), zero),
+  number = (a, x) => a.reduceRight((all, n) => all * x + Number(n), 0)
 
 function divide(a, b) {
   const quotient = []
@@ -187,6 +188,26 @@ export function small(sum) {
   const names = Object.keys(sum).sort(order).reverse()
   return names.length ? multiply(sum, { '': toWhole(names.map((name) => sum[name])) }) : sum
 }
+// What is left of a sum when a curve that is a part of it is taken out. It goes like long
+// division: the part with the most y, and then with the most x, comes first.
+function split(sum, curve) {
+  const rank = (name) => count(name, 'y') * 9 + count(name, 'x'),
+    first = (sum) => Object.keys(sum).reduce((a, b) => (rank(b) > rank(a) ? b : a)),
+    top = first(curve)
+  let rest = sum,
+    left = {}
+  while (Object.keys(rest).length) {
+    const name = first(rest),
+      [right, up] = ['x', 'y'].map((u) => count(name, u) - count(top, u))
+    // The curve is no part of this sum.
+    if (right < 0 || up < 0) return {}
+    // xxy without xy is x.
+    const share = { ['x'.repeat(right) + 'y'.repeat(up)]: rest[name].over(curve[top]) }
+    left = add(left, share)
+    rest = add(rest, multiply(curve, share), minusOne)
+  }
+  return left
+}
 // Without the factor that has only the other letter
 function bare(sum, u) {
   const lists = over(sum, u),
@@ -256,7 +277,9 @@ function touching(one, two, x, y) {
   const [a, b] = [steep(one, x, y), steep(two, x, y)],
     [p, q] = [Math.hypot(...a), Math.hypot(...b)]
   if (p < 1e-9 || q < 1e-9 || Math.abs(a[0] * b[1] - a[1] * b[0]) > 1e-7 * p * q) return false
-  const [here, there] = [1e-3, -1e-3].map((way) => {
+  // On a steep curve, a short way hardly changes x. So go further there.
+  const way = 1e-3 / Math.max(Math.min(...a.map(Math.abs)) / p, 1e-3)
+  const [here, there] = [way, -way].map((way) => {
     let [u, v] = [x - (way * a[1]) / p, y + (way * a[0]) / p]
     for (let i = 0; i < 6; i++) {
       const n = at(one, u, v),
@@ -270,8 +293,37 @@ function touching(one, two, x, y) {
   return here === there && here !== 0
 }
 
-// Both sums are 0 on their curves. `same` is a curve that they share.
+// Rounding can leave a place a little next to steep curves. This goes back to the crossing: it
+// takes both curves as straight lines there, and sees where these lines cross.
+function polish([one, two], x, y) {
+  for (let i = 0; i < 4; i++) {
+    const [m, n] = [at(one, x, y), at(two, x, y)],
+      [a, b] = steep(one, x, y),
+      [c, d] = steep(two, x, y),
+      by = a * d - b * c,
+      [right, up] = [(n * b - m * d) / by, (m * c - n * a) / by]
+    if (!(Math.abs(right) < 1e-3 * (1 + Math.abs(x)) && Math.abs(up) < 1e-3 * (1 + Math.abs(y)))) break
+    x += right
+    y += up
+  }
+  return [x, y]
+}
+
+// All places where both sums are 0. `same` is a curve that they share.
 export function meet(first, second) {
+  if (most(first) < 1 || most(second) < 1) return { answers: [] }
+  const found = cross(first, second)
+  if (!found.same) return found
+  // Take the shared curve out of both. What is left can cross somewhere else.
+  const { answers, same } = meet(...[first, second].map((sum) => split(sum, found.same))),
+    curve = parts(found.same)
+  return {
+    answers: answers.filter(({ x: { value: x }, y: { value: y } }) => !on(curve, x, y)),
+    same: same ? multiply(found.same, same) : found.same,
+  }
+}
+const on = (list, x, y) => Math.abs(at(list, x, y)) <= 1e-7 * (1 + size(list, x, y))
+function cross(first, second) {
   const pair = [first, second],
     numbers = pair.map(parts),
     // The letter that is easier to lose
@@ -283,23 +335,33 @@ export function meet(first, second) {
       return hard(b) < hard(a) ? b : a
     }),
     { list, rest, same } = without(u, pair)
-  if (same) return { answers: [], same }
+  if (same) return { same }
   const found = []
   for (const v of degree(list) > 0 ? roots(list) : []) {
     const fits = partners(rest, u, v) ?? partners(first, u, v) ?? partners(second, u, v)
     // Both curves contain the whole line x = 3, for example.
-    if (!fits) return { answers: [], same: single(brackets(list)[v.from].list, other(u)) }
+    if (!fits) return { same: single(brackets(list)[v.from].list, other(u)) }
     for (const w of fits) {
-      const [x, y] = u === 'x' ? [w, v] : [v, w],
-        near = (list) => Math.abs(at(list, x.value, y.value)) <= 1e-7 * (1 + size(list, x.value, y.value)),
-        twin = ({ x: a, y: b }) =>
-          [
-            [a, x],
-            [b, y],
-          ].every(([m, n]) => Math.abs(m.value - n.value) < 1e-6 * (1 + Math.abs(n.value)))
-      if (numbers.every(near) && !found.some(twin))
-        found.push({ x, y, touch: touching(...numbers, x.value, y.value) })
+      const near = () => numbers.every((list) => on(list, x.value, y.value))
+      let [x, y] = u === 'x' ? [w, v] : [v, w]
+      if (!near()) {
+        const better = polish(numbers, x.value, y.value)
+        ;[x, y] = [x, y].map((n, i) => (n.exact ? n : { ...n, value: better[i] }))
+      }
+      const twin = ({ x: a, y: b }) =>
+        [
+          [a, x],
+          [b, y],
+        ].every(([m, n]) => Math.abs(m.value - n.value) < 1e-6 * (1 + Math.abs(n.value)))
+      if (near() && !found.some(twin)) found.push({ x, y, touch: touching(...numbers, x.value, y.value) })
     }
+  }
+  // Where x is √3, y can still be exactly 1.
+  if (found.some((answer) => !answer[u].exact)) {
+    const exact = roots(without(other(u), pair).list ?? []).filter((n) => n.exact)
+    for (const answer of found)
+      answer[u] =
+        exact.find(({ value: n }) => Math.abs(n - answer[u].value) < 1e-9 * (1 + Math.abs(n))) ?? answer[u]
   }
   return { answers: found.sort((a, b) => a.x.value - b.x.value || a.y.value - b.y.value) }
 }

@@ -8,7 +8,7 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | :--- | :--- | :--- |
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
 | Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
-| Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs) |
+| Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry, Calculus | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
@@ -38,7 +38,7 @@ On the way there, the camera flies. Its depth is a single number: 3 means that o
 
 In **Equations**, [`equations.mjs`](../equations.mjs) reads what a visitor types. It counts in fractions, so ⅓ stays ⅓ and no answer is off by a rounding error. Then it solves the equations one step at a time, like a person would on paper.
 
-[`solver.js`](../solver.js) turns these steps into a film. It works out in advance which number flies where, and when. The film has one clock, and everything on the screen depends only on the time it shows: the numbers in the air, the rows, the lines and the planes. That is why it can stop at any moment, go one step ahead, or run backwards under your hand.
+[`film.js`](../film.js) turns these steps into a film, and [`solver.js`](../solver.js) shows it. It works out in advance which number flies where, and when. The film has one clock, and everything on the screen depends only on the time it shows: the numbers in the air, the rows, the lines and the planes. That is why it can stop at any moment, go one step ahead, or run backwards under your hand.
 
 Every step changes the equations, but never their answer. You can see it in the graph: the lines turn, and their crossing stays where it is. [`curves.js`](../curves.js) draws that for one variable, [`lines.js`](../lines.js) for two and [`planes.js`](../planes.js) for three.
 
@@ -52,6 +52,25 @@ With one variable, a side can also have x² or x³. [`solve.mjs`](../solve.mjs) 
 Only the last way and the roots end in rounded numbers. The page writes them with ≈.
 
 While an equation changes, `curves.js` mixes the old curve with the new one: first a little of the new one, then more and more. Both have the same answers, so every mixture has them as well, and no crossing ever leaves its x. That is also how a curve can fall apart into straight lines: every answer has its own pair of curves, and at the beginning all pairs are the same.
+
+### Two curves
+
+With two variables, an equation can be a curve as well, such as a circle or a parabola. [`pairs.mjs`](../pairs.mjs) solves them like this:
+
+1. Find out what y is. If one equation says y = x + 1, write x + 1 for y in the other one. Now only x is left, and the four ways above solve it.
+2. Two circles have the same x² and y². Take one equation away from the other, and only a straight line is left. It goes through both crossings.
+3. Put every x back into the easier equation to get its y. The answers come in pairs.
+4. Some curves have no short way. Then the computer closes in on all crossings at once.
+
+The page tries every short way and shows the easiest one: few steps, short lines and small powers.
+
+The answers do not come from these steps. [`meet.mjs`](../meet.mjs) finds all crossings first, in a way that works for any two curves up to x³. It turns both equations into one long equation without y, finds every x in it, and looks for the y that fits both. When the curves have a whole line or circle in common, it takes this part out first, so that it does not hide the other crossings. So the steps can be checked: `npm test` puts every crossing into every line of 500 calculations.
+
+[`shapes.mjs`](../shapes.mjs) knows what a curve is. It writes (x − 6)² + y² = 25 when that says more than x² + y² − 12x = −11, and it knows what happens to the equation when a hand pulls at the middle or the edge of a circle. [`trace.mjs`](../trace.mjs) draws curves that have no "y =". It lays a grid over the paper and asks in every corner if the left side is bigger than the right side. The curve runs between corners with different answers.
+
+[`crossings.js`](../crossings.js) puts it all on the paper. When y leaves an equation, its curve turns into upright lines. Mixing the old and the new curve works here, too: both are 0 at every crossing, so every mixture is 0 there as well, and no crossing moves.
+
+### Three planes
 
 Planes cut through each other, so none of them is completely in front. `planes.js` cuts every plane along the others and paints the parts from back to front. After **New numbers** it also looks for a side from which no plane is seen edge-on, because it would look like a line there.
 
@@ -136,6 +155,6 @@ The first build downloads the exact compiler named in `rust-toolchain.toml` and 
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations and 1,000 systems, no step changes an answer. Equations with x² and x³ have as many answers as their curves have crossings. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
 | `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |

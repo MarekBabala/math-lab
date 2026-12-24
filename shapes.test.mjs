@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import { read, gap, whole, add } from './equations.mjs'
 import { shapeOf, pairKind, say, spots, pull, shift } from './shapes.mjs'
 
+// Every run gets the same random numbers.
+let seed = 7
+Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
 const pick = (low, high) => low + Math.floor(Math.random() * (high - low + 1)),
   curve = (text) => gap(read(text, ['x', 'y'])),
   kind = (text) => shapeOf(curve(text)).kind,

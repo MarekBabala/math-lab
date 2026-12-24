@@ -1018,7 +1018,7 @@ h1 {
   border: 1px solid var(--edge);
   border-radius: 10px;
   color: var(--t);
-  font-size: var(--size);
+  font-size: min(var(--size), var(--own, 26px));
   transition:
     background-color 0.25s,
     border-color 0.25s;
@@ -1264,9 +1264,14 @@ h1 {
   gap: 5px;
 }
 .many .answer:has(> span + span) {
-  padding: 3px 0;
+  padding: 2px 0;
   font-size: min(18px, (100cqi / var(--columns) - 8px) / (0.58 * var(--n)));
   line-height: 1.25;
+}
+.full .answer:has(> span + span) {
+  padding: 0;
+  font-size: min(16px, (100cqi / var(--columns) - 8px) / (0.58 * var(--n)));
+  line-height: 1.15;
 }
 .answer > span:not(.cell) {
   display: flex;
@@ -1667,9 +1672,15 @@ dialog h3 {
   }
 }
 /* On large screens the panel grows along with the drawing. */
-@media (min-width: 1550px) and (min-height: 880px) {
+@media (min-width: 1550px) and (min-height: 900px) {
   .inspector {
     zoom: 1.12;
+  }
+}
+/* Two equations with all their lines need more room before that. */
+@media (min-width: 1550px) and (max-height: 959px) {
+  .stage:has([data-kind='mix']) .inspector {
+    zoom: 1;
   }
 }
 @media (min-width: 2200px) and (min-height: 1100px) {
@@ -1742,7 +1753,7 @@ dialog h3 {
     --rows: 6;
   }
 }
-@media (max-height: 780px) and (min-width: 761px) {
+@media (max-height: 899px) and (min-width: 761px) {
   .screen {
     padding-bottom: 14px;
   }
@@ -1768,6 +1779,9 @@ dialog h3 {
   .instruments {
     height: 58px;
   }
+}
+/* Low lines for the calculation. On large screens, the enlarged panel needs them as well. */
+@media (max-height: 899px) and (min-width: 761px), (min-width: 1550px) and (max-height: 1040px) {
   .balance,
   .tape {
     gap: 4px;
@@ -1791,6 +1805,22 @@ dialog h3 {
   }
   .double .equation:not(.line) {
     min-height: 40px;
+  }
+}
+/* Four pairs of numbers or more take two rows. */
+@media (max-height: 999px) and (min-width: 761px) {
+  .double:has(~ .many) .past {
+    --rows: 2;
+  }
+}
+@media (max-height: 740px) and (min-width: 761px) {
+  .double:has(~ .many) .past {
+    --rows: 1;
+  }
+}
+@media (max-height: 899px) and (min-width: 761px) {
+  .double:has(~ .full) .past {
+    --rows: 1;
   }
 }
 /* Five kinds of curves need the room of a word. */

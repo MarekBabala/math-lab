@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { read, gap } from './equations.mjs'
-import { linesOf, look, toNumbers, trace } from './trace.mjs'
+import { linesOf, look, settle, toNumbers, trace } from './trace.mjs'
 
 const paper = { W: 800, H: 560, ix: (px) => (px - 400) / 30, iy: (py) => (280 - py) / 30 },
   numbers = (text) => toNumbers(gap(read(text, ['x', 'y']))),
@@ -44,6 +44,33 @@ test('every point lies on its curve, and curves are in one piece', () => {
       })
   }
   assert.deepEqual(trace(numbers('x = y').fill(NaN), paper), [])
+})
+test('a changing curve never leaves the crossings', () => {
+  const sum = (text) => gap(read(text, ['x', 'y'])),
+    answers = [
+      [3, 4],
+      [-4, -3],
+    ].map((spot) => ({ x: { value: spot[0] }, y: { value: spot[1] } })),
+    // The third pair is the second one with another sign.
+    states = settle(
+      [
+        [sum('x² + y² = 25'), sum('y = x + 1')],
+        [sum('x² + (x + 1)² = 25'), sum('y = x + 1')],
+        [sum('25 = x² + (x + 1)²'), sum('x + 1 = y')],
+      ],
+      answers,
+    )
+  for (const [from, to] of [states.slice(0, 2), states.slice(1)])
+    for (let p = 0; p <= 1; p += 0.125)
+      for (let i = 0; i < 2; i++) {
+        const f = from[i].map((n, k) => n + (to[i][k] - n) * p)
+        for (const { x, y } of answers) {
+          const [n, u, v] = look(f, x.value, y.value)
+          assert.ok(Math.abs(n) < 1e-9)
+          assert.ok(Math.hypot(u, v) > 0.2, 'halfway, the curve would be nowhere')
+        }
+      }
+  states[1].flat().forEach((n, k) => assert.ok(Math.abs(n - states[2].flat()[k]) < 1e-9))
 })
 test('lines are drawn as lines', () => {
   const lines = (text) =>

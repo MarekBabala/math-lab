@@ -2,6 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { invent } from './invent.mjs'
 
+// Every run gets the same random numbers.
+let seed = 7
+Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
 // The film needs a page, so here is a very small one.
 class Element {
   children = []
@@ -57,11 +61,29 @@ const film = (...texts) => {
 function check(made, texts) {
   const { shots, flights, places, answers, values, result, end } = made
   let time = 0
+  const inside = ([from, to], { start, end }) => from >= start && to > from && to <= end + 1e-9,
+    flat = (rows) => rows.every((row) => row.every(Number.isFinite))
   for (const shot of shots) {
     assert.ok(Math.abs(shot.start - time) < 1e-9 && shot.end > shot.start, texts + ': a gap in the film')
     assert.ok(shot.title && shot.text, texts + ': a step without words')
     time = shot.end
+    for (const i of shot.rows ?? []) assert.ok(i in cells, `${texts}: there is no row ${i}`)
+    // A line moves or shines while its step is running, and it starts where the last one ended.
+    for (const window of [shot.move, shot.shine])
+      assert.ok(!window || inside(window, shot), `${texts}: ${shot.title} takes too long`)
+    if (shot.move) {
+      const { before, after, says } = shot
+      assert.ok(flat(before) && flat(after) && before.length === after.length, texts)
+      before.forEach((row, i) => assert.equal(row.length, after[i].length, texts))
+      assert.ok(!says || says.length === after.length, texts)
+    }
+    for (const { answer, at } of shot.close ?? [])
+      assert.ok(answer in answers && at >= shot.start && at <= shot.end, texts)
+    if (shot.verdict) assert.ok(shot === shots.at(-1) && shot.verdict < shot.end, texts)
   }
+  // Multiplying a row of a system does not move its line, so only curves go on exactly like this.
+  const moves = made.tape ? shots.filter(({ move }) => move) : []
+  moves.slice(1).forEach(({ before }, i) => assert.deepEqual(before, moves[i].after, texts))
   assert.equal(end, time)
   assert.ok(end < 60, `${texts} takes ${end} seconds`)
   for (const { start, end: land } of flights) assert.ok(start >= 0 && land > start && land <= end)

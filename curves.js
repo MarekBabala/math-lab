@@ -7,6 +7,8 @@ import {
   words,
   clamp,
   ease,
+  mix,
+  hex,
   W,
   H,
   view,
@@ -42,11 +44,6 @@ function turns(list) {
   const spread = c * c - 3 * d * b
   return spread < 0 ? [] : [-1, 1].map((end) => (-c + end * Math.sqrt(spread)) / (3 * d))
 }
-const hex = (share) =>
-  Math.round(clamp(0, share, 1) * 255)
-    .toString(16)
-    .padStart(2, '0')
-const mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p)
 
 // ── The words ───────────────────────────────────────────────────────────────
 const looks = [

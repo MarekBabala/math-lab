@@ -227,6 +227,8 @@ function selectModule(place, updateHash = true) {
   if (active === 'triangles') leaveTriangles()
   // A text field wants to finish its work while its own lesson is still open.
   if (document.activeElement?.matches('#content input')) document.activeElement.blur()
+  // From here on, nothing may draw the old lesson any more.
+  closePaper()
   active = id
   const m = modules[id]
   if (m.parts)

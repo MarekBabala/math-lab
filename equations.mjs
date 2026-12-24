@@ -84,6 +84,12 @@ const known = {
   ':': '/',
   '²': '^2',
   '³': '^3',
+  '⁴': '^4',
+  '⁵': '^5',
+  '⁶': '^6',
+  '⁷': '^7',
+  '⁸': '^8',
+  '⁹': '^9',
   '½': '(1/2)',
   '⅓': '(1/3)',
   '⅔': '(2/3)',
@@ -92,13 +98,19 @@ const known = {
   '[': '(',
   ']': ')',
 }
+// Three digits behind the point are enough to find a number on the graph.
+export const about = (n) => String(+(Math.abs(n) < 1 ? n.toPrecision(3) : n.toFixed(3))).replace('-', '−')
 // Something that a visitor can fix.
 export class Mistake extends Error {}
 
 // Turn text into two sums, { left, right }. `letters` are the ones that may appear, and
 // `tidy` tells whether the text already looks like the sums.
 export function read(text, letters) {
-  const plain = [...text.toLowerCase().replaceAll('**', '^')].map((c) => known[c] ?? c).join(''),
+  const plain = [...text.toLowerCase().replaceAll('**', '^')]
+      .map((c) => known[c] ?? c)
+      .join('')
+      // The end of a sentence
+      .replace(/[\s.,;]+$/, ''),
     parts = plain.match(/\d+(?:[.,]\d+)?|[.,]\d+|[^\s\d]/g) ?? []
   let at = 0
   const list = letters.length < 3 ? letters.join(' and ') : 'x, y and z',
@@ -109,16 +121,27 @@ export function read(text, letters) {
       'Roots and other functions are not possible here.' +
         (letters.length === 2 ? ' For a root, use a power: y^2 = x.' : ''),
     )
+  const sides = parts.filter((part) => part === '=').length
+  if (sides > 1 && !one) throw new Mistake('Only one equation goes in each row.')
+  if (plain.match(/[a-z]{3,}/g)?.some((word) => /[^xyz]/.test(word)))
+    throw new Mistake('Words do not work here. For x², type x^2.')
   for (const part of parts)
     if (/\p{L}/u.test(part) && !letters.includes(part))
       throw new Mistake(
         `This page solves for ${list}, so ${part} does not fit.` +
           ('xyz'.includes(part) ? ' Choose more variables above.' : ''),
       )
-  const sides = parts.filter((part) => part === '=').length
   if (sides !== 1)
     throw new Mistake(sides ? 'One equals sign is enough.' : 'An equation needs an equals sign: =')
 
+  const tooHigh = () =>
+    new Mistake(
+      one
+        ? 'This page goes up to x³.'
+        : letters.length < 3
+          ? 'This page goes up to x³ and y³.'
+          : 'That makes a curved surface, and here everything is flat. For curves, choose fewer variables above.',
+    )
   function sum() {
     let total = {},
       sign = 1
@@ -185,6 +208,8 @@ export function read(text, letters) {
       const power = Number(parts[++at])
       at++
       if (!Number.isInteger(power) || power > 9) throw new Mistake('Powers have to be small whole numbers.')
+      // Nobody can wait for (x + y)^9^9.
+      if (power * Math.max(0, ...Object.keys(value).map((name) => name.length)) > 9) throw tooHigh()
       const base = value
       value = { '': whole(1) }
       for (let i = 0; i < power; i++) value = multiply(value, base)
@@ -199,16 +224,12 @@ export function read(text, letters) {
   if (at < parts.length) throw new Mistake(`What does ${parts[at]} mean here?`)
   const names = Object.keys(one ? { ...left, ...right } : gap({ left, right })),
     high = names.find((name) => (letters.length === 2 ? name && !curves.includes(name) : name.length > 1))
-  if (one && names.some((name) => name.length > 3)) throw new Mistake('This page goes up to x³.')
+  if (one ? names.some((name) => name.length > 3) : high && (letters.length > 2 || new Set(high).size < 2))
+    throw tooHigh()
   if (letters.length === 2 && high)
     throw new Mistake(
-      new Set(high).size < 2
-        ? 'This page goes up to x³ and y³.'
-        : `${letter(high)} is too much. x² and y², xy, x³ and y³ are possible here.`,
-    )
-  if (letters.length > 2 && high)
-    throw new Mistake(
-      'That makes a curved surface, and here everything is flat. For curves, choose fewer variables above.',
+      (plain.includes('(') ? `Multiplied out, this has ${letter(high)}, and that` : letter(high)) +
+        ' is too much. x² and y², xy, x³ and y³ are possible here.',
     )
   if (![left, right].some((side) => Object.keys(side).some((name) => name)))
     throw new Mistake('There is no ' + (one ? 'x' : letters.join(' or ')) + ' in it.')

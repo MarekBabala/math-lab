@@ -1,7 +1,6 @@
 // Solve two equations with x and y when at least one of them is a curve. The result is a list
 // of steps, as in solve.mjs, and no step ever moves a crossing.
-import { Fraction, whole, gcd, gap, add, multiply, part, write, curves } from './equations.mjs'
-import { about } from './solve.mjs'
+import { whole, gcd, gap, about, add, multiply, part, write, curves } from './equations.mjs'
 import { brackets, meet, most, other, over, replace, roots, single, small, toWhole, worth } from './meet.mjs'
 import { nameOf, pairKind, say as nicest, shapeOf } from './shapes.mjs'
 import { settle } from './trace.mjs'
@@ -24,8 +23,16 @@ const zero = whole(0),
   // These spaces keep it on one line.
   named = (letter, n, sign = '') => `${letter}\u00a0${n.exact ? '=' : '≈'}\u00a0${sign}${show(n)}`,
   // To undo a third, multiply by 3.
-  undo = ({ size: n }) =>
-    n.top === 1n ? `multiply by ${n.bottom}` : n.bottom === 1n ? `divide by ${n}` : 'make all numbers whole'
+  undo = ({ size: n }) => (n.top === 1n ? `multiply by ${n.bottom}` : `divide by ${n}`)
+
+// Why an equation with squares is never true
+function why(sum) {
+  if (most(sum) < 2) return ''
+  if (Object.keys(sum).every((name) => ['xx', 'yy', ''].includes(name)))
+    return ', because a square is never negative'
+  const { square } = shapeOf(sum)
+  return square ? `. It is the same as ${nicest(sum, square)}, and a square is never negative` : ''
+}
 
 // A sum with numbers in the place of letters: x² + y² becomes 3² + (−4)².
 function filled(sum, values) {
@@ -43,7 +50,10 @@ function filled(sum, values) {
         return (plain ? `${value}` : `(${value})`) + power[count]
       }),
       size = n.size.is(1) && name ? [] : [n.size]
-    text += (text ? (n.negative ? ' − ' : ' + ') : n.negative ? '−' : '') + [...size, ...factors].join('·')
+    // Nobody writes −0 + 1.
+    if (!text && n.is(-1) && values[name]?.zero) text = '0'
+    else
+      text += (text ? (n.negative ? ' − ' : ' + ') : n.negative ? '−' : '') + [...size, ...factors].join('·')
   }
   return text || '0'
 }
@@ -208,10 +218,7 @@ function tell(sums, answers, { u = 'y', to = 0, name, cancel, search }) {
       },
       lay(sides, (name) => [...where(slot, name), ...where(keep, name)]),
     )
-    return (
-      kind === 'never' &&
-      `${says[slot]} is never true${most(rest) > 1 ? ', because a square is never negative' : ''}.`
-    )
+    return kind === 'never' && `${says[slot]} is never true${why(rest)}.`
   }
   // The side where u or u² stands alone, or −1
   const alone = (sides) =>
@@ -259,13 +266,19 @@ function tell(sums, answers, { u = 'y', to = 0, name, cancel, search }) {
           rest = key.replaceAll(u, ''),
           size = (n.size.is(1) ? '' : n.size) + (rest && part(one, rest)),
           // Behind a minus sign or a number, y + 5 needs brackets.
-          bare = count(key) === 1 && !size && !n.negative && (!k || !/^−| /.test(words))
+          bare = count(key) === 1 && !size && !n.negative && (!k || !/^−| /.test(words)),
+          // A letter needs none at all: x² + x², and x·x.
+          lone = /^[a-z]$/.test(words)
         return {
           key: old.key,
           text:
             (n.negative ? (k ? '− ' : '−') : k ? '+ ' : '') +
             size +
-            (bare ? words : `(${words})${power[count(key)]}`),
+            (lone
+              ? (rest ? '·' : '') + words + power[count(key)]
+              : bare
+                ? words
+                : `(${words})${power[count(key)]}`),
           holds: Object.keys(swap({ [key]: n })),
           from: [...(size ? old.from : []), ...refs(on, last[on][side])],
           tone: on,
@@ -333,7 +346,7 @@ function tell(sums, answers, { u = 'y', to = 0, name, cancel, search }) {
         todo = [
           typed.some(({ text }) => text.includes('(')) && 'work out the brackets',
           pure ? 'bring all numbers to the other side' : 'bring everything to one side',
-          !by.is(1) && undo(by),
+          !by.is(1) && (pure || by.top === 1n || by.bottom === 1n ? undo(by) : 'make all numbers whole'),
         ].filter(Boolean)
       says[to] = size < 2 ? named(v, known[0]) : equation(sides)
       line(
@@ -404,13 +417,15 @@ function tell(sums, answers, { u = 'y', to = 0, name, cancel, search }) {
           text: c.zero
             ? `Every part has ${v === 'x' ? 'an x' : 'a y'}, so take it out.` +
               (factors.length > 2 ? ' Then split what is left.' : '')
-            : size > 2
-              ? `Try small numbers: ${named(v, known.find(({ exact }) => exact) ?? known[0])} makes it 0, so split off its bracket. Go on with what is left.`
-              : !a.is(1)
-                ? 'Multiply the brackets out, and you get the same again.'
-                : known.length > 1
-                  ? `Look for two numbers with the product ${c} and the sum ${b}. They are ${m} and ${n}.`
-                  : `Which number, taken twice, has the product ${c} and the sum ${b}? It is ${m}.`,
+            : size > 2 && !known.length
+              ? 'It is a power of one bracket. Multiply it out, and you get the same again.'
+              : size > 2
+                ? `Try small numbers: ${named(v, known.find(({ exact }) => exact) ?? known[0])} makes it 0, so split off its bracket. Go on with what is left.`
+                : !a.is(1)
+                  ? 'Multiply the brackets out, and you get the same again.'
+                  : known.length > 1
+                    ? `Look for two numbers with the product ${c} and the sum ${b}. They are ${m} and ${n}.`
+                    : `Which number, taken twice, has the product ${c} and the sum ${b}? It is ${m}.`,
         },
         [
           factors
@@ -501,10 +516,13 @@ function tell(sums, answers, { u = 'y', to = 0, name, cancel, search }) {
         return !squared ? all : `${all} ${boxes(n).length ? `gives ${result(n)}` : 'is never true'}`
       },
       begin = `Put ${known.length > 1 ? 'each ' + v : named(v, known[0])} into ${equation(sides)}`,
-      texts = [full, brief].map((way) => `${begin}: ${list(known.map(way), 'and')}.`)
+      texts = [full, brief].map((way) => `${begin}: ${list(known.map(way), 'and')}.`),
+      free = !sides.some((side) => Object.keys(side).some((name) => name.includes(v)))
     push({
       title: 'Now ' + u,
-      text: texts.find((text) => text.length < 130) ?? `${begin}, and the ${u} that belongs to it comes out.`,
+      text: free
+        ? `There is no ${v} in equation ${on + 1}. It says ${result(known.find((n) => boxes(n).length) ?? known[0]) || 'no ' + u} for every ${v}.`
+        : (texts.find((text) => text.length < 130) ?? `${begin}, and the ${u} that belongs to it comes out.`),
       again: { on, letter: v },
       found: answers.map((_, i) => [i, u, '']),
     })
@@ -516,6 +534,7 @@ function tell(sums, answers, { u = 'y', to = 0, name, cancel, search }) {
       push({
         title: 'Find the crossings',
         text: 'There is no short way by hand. So the computer follows both curves and closes in on every crossing.',
+        ...search,
         found: answers.flatMap((_, i) => ['x', 'y'].map((letter) => [i, letter, ''])),
         close: 'xy',
       })
@@ -541,19 +560,24 @@ export const inWords = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'sev
 // The check at the end
 function prove(sums, answers) {
   const exact = answers.every(({ x, y }) => x.exact && y.exact),
-    touch = answers.some(({ touch }) => touch) ? ' Where the curves only touch, two answers became one.' : ''
-  if (answers.length > 1 || !exact)
-    return [
-      ['It fits', 'Both fit'][answers.length - 1] ?? `All ${inWords[answers.length]} fit`,
-      `Put ${answers.length > 1 ? 'every pair' : 'both numbers'} into both equations. Both sides are equal ` +
-        (answers.length > 1 ? 'each time' : 'there') +
-        (exact ? '.' : ', except for the rounding.') +
-        touch,
-    ]
-  const [{ x, y }] = answers,
-    values = { x: x.exact, y: y.exact },
-    [a, b] = sums.map(({ left, right }) => `${filled(left, values)} = ${filled(right, values)}`)
-  return ['It fits', `Put ${named('x', x)} and ${named('y', y)} in: ${a} and ${b}. Both are true.` + touch]
+    many = answers.length > 1,
+    touch = answers.some(({ touch }) => touch) ? ' Where the curves only touch, two answers became one.' : '',
+    title = ['It fits', 'Both fit'][answers.length - 1] ?? `All ${inWords[answers.length]} fit`
+  if (!many && exact) {
+    const [{ x, y }] = answers,
+      values = { x: x.exact, y: y.exact },
+      [a, b] = sums.map(({ left, right }) => `${filled(left, values)} = ${filled(right, values)}`),
+      text = `Put ${named('x', x)} and ${named('y', y)} in: ${a} and ${b}. Both are true.` + touch
+    // Long numbers would not leave enough room.
+    if (text.length < 150) return [title, text]
+  }
+  return [
+    title,
+    `Put ${many ? 'every pair' : 'both numbers'} into both equations. Both sides are equal ` +
+      (many ? 'each time' : 'there') +
+      (exact ? '.' : ', except for the rounding.') +
+      touch,
+  ]
 }
 
 // Short films with small numbers are the best ones, and x² is easier than x⁴.
@@ -575,31 +599,49 @@ export function solvePair(sums) {
     texts = sums.map(({ left, right }) => equation([left, right])),
     empty = kinds.indexOf('never'),
     free = kinds.indexOf('all'),
-    { answers, same: shared } = empty < 0 && free < 0 ? meet(...first) : { answers: [] }
-  let film, verdict
+    found = empty < 0 && free < 0 ? meet(...first) : { answers: [] },
+    // x² + y² = 0 is only one point. When both equations have it, it is an answer.
+    { kind, h, k } = found.same ? shapeOf(found.same) : {},
+    dot = kind === 'point' && [h, k].map((n) => ({ value: Number(n), exact: n })),
+    shared = !dot && found.same,
+    answers = dot ? [...found.answers, { x: dot[0], y: dot[1] }] : found.answers
+  let film, verdict, state
   if (empty >= 0)
     verdict = [
       'No point fits',
-      `${texts[empty]} is never true` +
-        (most(first[empty]) > 1 ? ', because a square is never negative.' : '.') +
-        ' So this equation has no point at all.',
+      `${texts[empty]} is never true${why(first[empty])}. So this equation has no point at all.`,
     ]
-  else if (free >= 0)
+  else if (free >= 0) {
+    state = 'Endless solutions'
     verdict = [
       'More than one point fits',
       'The letters of an equation cancel out, and what is left is always true. So this equation does not help to find the answer.',
     ]
-  else if (shared)
-    verdict = first.every((sum) => same(small(sum), small(shared)))
-      ? [
-          'Every point of the curve fits',
-          'Both equations belong to the same curve. Every point on it fits both.',
-        ]
-      : [
-          'More than one point fits',
-          `Both equations contain the same ${nameOf(shapeOf(shared))}. Every point on it fits both.`,
-        ]
-  else {
+  } else if (shared && first.every((sum) => same(small(sum), small(shared)))) {
+    state = 'The same curve twice'
+    verdict = [
+      'Every point of the curve fits',
+      'Both equations belong to the same curve. Every point on it fits both.',
+    ]
+  } else if (shared) {
+    const name = nameOf(shapeOf(shared)),
+      more = answers.map(({ x, y }) => `(${[x, y].map((n) => (n.exact ? '' : '≈') + show(n)).join(', ')})`)
+    state = `They share a ${name}`
+    verdict = [
+      'More than one point fits',
+      `Both equations contain the same ${name}, and every point of it fits both.` +
+        (more.length > 1
+          ? ` The points ${list(more, 'and')} fit as well.`
+          : more.length
+            ? ` The point ${more[0]} fits as well.`
+            : ''),
+    ]
+  } else if (dot) {
+    film = tell(sums, answers, {
+      search: { title: 'Only one point', text: 'A sum of squares is 0 only where every square is 0.' },
+    })
+    verdict = prove(sums, answers)
+  } else {
     const short = [
       ...ways(first),
       ...cancels(first).flatMap((cancel) =>
@@ -608,11 +650,11 @@ export function solvePair(sums) {
           : ways(first.with(cancel.slot, cancel.rest)).map((way) => ({ ...way, cancel })),
       ),
     ]
-    film = (answers.length < 5 ? short : [])
+    film = short
       .map((way) => tell(sums, answers, way))
       .filter(({ steps }) => steps.length < 11 && steps.every(({ now }) => now.every((sum) => most(sum) < 5)))
       .sort((a, b) => price(a) - price(b))[0]
-    film ??= tell(sums, answers, { search: true })
+    film ??= tell(sums, answers, { search: {} })
     verdict = answers.length
       ? prove(sums, answers)
       : [
@@ -620,12 +662,16 @@ export function solvePair(sums) {
           `${film.reason} So the ${a === b ? `two ${a.replace(/$| of/, 's$&')}` : `${a} and the ${b}`} never meet.`,
         ]
   }
-  film ??= tell(sums, [], { search: true })
+  film ??= tell(sums, [], { search: {} })
   const [start, ...states] = settle([first, ...film.steps.map(({ now }) => now)], answers)
   return {
     shapes,
     kind: pairKind(shapes),
-    answers,
+    answers: shared ? [] : answers,
+    // Crossings away from the curve that both equations share
+    also: shared ? answers : [],
+    // What the drawing says when there are too many crossings to count
+    state,
     result: shared || free >= 0 ? 'many' : (['none', 'one'][answers.length] ?? 'some'),
     verdict,
     first: {

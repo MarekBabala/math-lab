@@ -67,7 +67,7 @@ const intro = {
   ],
   circle: [
     'A circle and a line',
-    'x² + y² = 25 is a circle, and its radius is <span class="math">√25 = 5</span>. Drag it, or type your own. Every crossing fits both equations.',
+    'An equation like <span class="math">x² + y² = 25</span> is a circle, and its radius is <span class="math">√25 = 5</span>. Drag the circle, or type your own. Every crossing fits both equations.',
   ],
   circles: [
     'Two circles',
@@ -324,7 +324,10 @@ function showNumbers(at) {
     }
     // Two pale copies follow the number, so that it seems to flow.
     flight.els ??= [0, 1, 2].map(() => {
-      const el = document.createElement('b')
+      const el = document.createElement('b'),
+        row = flight.to.closest('.equation') ?? flight.from.closest('.equation')
+      // A long line has smaller numbers.
+      if (row) el.style.fontSize = getComputedStyle(row).fontSize
       el.textContent = flight.text
       el.style.color = flight.color
       return el
@@ -380,7 +383,8 @@ export function shine(at) {
 
 export function solverCode(s) {
   const { texts } = current(s),
-    { letters, sums, result, shapes } = solve(texts),
+    // The film knows the solution already.
+    { letters, sums, result, shapes } = film?.texts === texts.join() ? film : solve(texts),
     number = (n) => (n.bottom === 1n ? String(n.top) : `sp.Rational(${n.top}, ${n.bottom})`),
     side = (sum) =>
       [...(letters.length < 2 ? powers : letters.length < 3 ? curves : letters), '']
@@ -423,24 +427,30 @@ ${sums.map((sum, i) => '    ' + (shapes[i].kind === 'never' ? equal(sum).replace
 print("Equations:", equations)
 ${
   result === 'many'
-    ? 'print("Answers:", sp.solve(equations, [x, y], dict=True))'
+    ? `answers = sp.solve(equations, [x, y], dict=True)
+print("Answers:", answers)`
     : `first, second = [e.lhs - e.rhs for e in equations]
 
 def numbers(letter, other):
-    # Without the other letter, one equation is left. Every answer is in it.
+    # One letter goes, and every answer stays.
     rest = sp.resultant(first, second, other)
     if not rest.has(letter):
         return []
-    roots = sp.Poly(sp.sqf_part(rest), letter).nroots(n=15, maxsteps=200)
-    return [sp.re(r) for r in roots if abs(sp.im(r)) < 1e-9]
+    rest = sp.Poly(sp.sqf_part(rest), letter)
+    roots = rest.nroots(n=15, maxsteps=200)
+    return [sp.re(r) for r in roots
+            if abs(sp.im(r)) < 1e-9]
 
-count = 0
-for a in numbers(x, y):
-    for b in numbers(y, x):
-        if all(abs(e.subs({x: a, y: b})) < 1e-6 for e in (first, second)):
-            print("x ≈", round(float(a), 4), "  y ≈", round(float(b), 4))
-            count += 1
-print("Crossings:", count)`
+def fits(a, b):
+    return all(abs(e.subs({x: a, y: b})) < 1e-6
+               for e in (first, second))
+
+pairs = [(round(float(a), 4), round(float(b), 4))
+         for a in numbers(x, y)
+         for b in numbers(y, x) if fits(a, b)]
+for a, b in pairs:
+    print("x ≈", a, "  y ≈", b)
+print("Crossings:", len(pairs))`
 }`
   return `import sympy as sp
 ${letters.join(', ')} = sp.symbols("${letters.join(' ')}")
