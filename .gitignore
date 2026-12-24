@@ -3,3 +3,10 @@ __pycache__/
 .venv/
 .pytest_cache/
 .DS_Store
+
+node_modules/
+.astro/
+dist/
+.env
+*.log
+.sites-runtime/

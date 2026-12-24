@@ -1,0 +1,26 @@
+import { defineConfig } from 'astro/config'
+import { copyFileSync, mkdirSync } from 'node:fs'
+
+// The public repository serves main at its root. Keep the editable files
+// together and let Astro bundle Workshop.astro into a single HTML page.
+const assets = '.astro/public'
+mkdirSync(assets, { recursive: true })
+for (const file of ['python-worker.js', 'FONT-LICENSES.txt', '.nojekyll']) {
+  copyFileSync(file, assets + '/' + file)
+}
+export default defineConfig({
+  output: 'static',
+  publicDir: assets,
+  build: { inlineStylesheets: 'always' },
+  vite: { build: { assetsInlineLimit: 1000000 } },
+  devToolbar: { enabled: false },
+  integrations: [{
+    name: 'math-lab',
+    hooks: {
+      'astro:config:setup': ({ injectRoute }) => {
+        injectRoute({ pattern: '/', entrypoint: './Workshop.astro' })
+      },
+      'astro:build:done': () => copyFileSync('dist/index.html', 'index.html')
+    }
+  }]
+})

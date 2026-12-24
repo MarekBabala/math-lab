@@ -1,0 +1,62 @@
+---
+import Icon from './Icon.astro'
+---
+<section id="tri-lab" aria-label="The Magic of Triangles">
+  <div class="tri-tabs" role="group" aria-label="Triangle properties">
+    {['Angle sum','Area','Balance point'].map((label,i)=><button data-lesson={i} aria-pressed={i===0}><Icon name={['angle','area','balance'][i]} size={21}/>{label}</button>)}
+  </div>
+  <div class="tri-layout">
+    <div class="drawing dotted" id="drawing">
+      <div class="draw-tools">
+        <button id="create-shape" class="tool"><Icon name="draw" size={16}/><span>Draw triangle</span></button>
+        <div class="tool select-wrap"><label for="choose-shape">Presets</label><Icon name="down" size={15}/>
+          <select id="choose-shape" aria-label="Choose a triangle preset"><option disabled selected value="">Presets</option>
+            {['Scalene','Right','Equilateral','Isosceles','Obtuse'].map((p,i)=><option value={i}>{p}</option>)}
+          </select>
+        </div>
+        <button class="tool sq" id="show-grid" title="Toggle grid" aria-label="Show grid" aria-pressed="true"><Icon name="grid" size={17}/></button>
+        <button class="tool sq" id="reset-shape" title="Reset triangle" aria-label="Reset triangle"><Icon name="reset" size={18}/></button>
+      </div>
+      <svg id="paper" viewBox="0 0 600 360" aria-label="Interactive triangle. Move corners by dragging or with arrow keys." role="group">
+        <defs><linearGradient id="wash" x1="0" y1="0" x2=".4" y2="1"><stop stop-color="#a395ff" stop-opacity=".44"/><stop offset="1" stop-color="#b6adff" stop-opacity=".23"/></linearGradient></defs>
+        <g id="figure"></g>
+        {['A','B','C'].map((v,i)=><g class="handle" data-corner={i} role="button" tabindex="0" aria-label={'Move vertex '+v}>
+          <circle r="24" fill="transparent"/><circle r="14" class="halo" /><circle r="9" stroke="white" stroke-width="3.5" class="pin"/>
+        </g>)}
+      </svg>
+      <div class="draw-bottom"><span id="kind"></span><span id="action-tip" role="status"></span></div>
+    </div>
+    <div class="inspector">
+      <h2 id="concept">Interior angles</h2>
+      <div id="result"></div>
+      <p id="explanation"></p>
+      <div class="playback">
+        <div class="timeline" hidden>
+          <button class="rewind" aria-label="Return to drawing" title="Return to drawing"><Icon name="reset" size={16}/></button>
+          <input id="time" type="range" min="0" max="1000" value="0" aria-label="Proof progress"/>
+        </div>
+        <button id="animate" class="primary"><Icon name="play" size={17}/><Icon name="pause" size={17}/><span>Play proof</span></button>
+      </div>
+    </div>
+  </div>
+  <div class="mission">
+    <svg class="instruments" width="117" height="81" viewBox="0 0 117 81" fill="none" aria-hidden="true">
+      <ellipse cx="57" cy="72" rx="49" ry="4" fill="#d7d0ff"/>
+      <g stroke="#5945cb" stroke-linejoin="round" stroke-width="1.65">
+        <g transform="rotate(-9 53 46)">
+          <path fill="#9c8bf9" d="M24 14v53q0 2 2 2h68q4 0 1-3L27 12q-3-3-3 2Z"/>
+          <path fill="#d2caff" d="M21 12v52q0 2 2 2h67q4 0 1-3L24 10q-3-3-3 2Z"/>
+          <path fill="#f7f5ff" d="M33 32v22h29Z"/><path fill="#b4a3fc" d="M33 32v22h4V35Z"/>
+          <path stroke-width="1.4" d="M28 60v6m6-4v4m6-4v4m6-6v6m6-4v4m6-4v4m6-6v6m6-4v4m6-4v4"/>
+        </g>
+        <g transform="rotate(36 72 40)"><path fill="#ffd071" d="M66 9h12v52l-6 13-6-13Z"/><path fill="#ffac45" d="M73 9h5v52l-5-1Z"/>
+        <path fill="#fff3dc" d="m66 61 6 13 6-13-3-2-3 2-3-2Z"/><path d="m70 70 2 4 2-4Z" fill="#5945cb"/>
+        <path fill="#ff998c" d="M66 12V7q0-3 3-3h6q3 0 3 3v5Z"/><path fill="white" d="M66 12h12v5H66Z"/></g>
+        <path stroke-linecap="round" d="M10 36h10m-5-5v10m79-8h10m-5-5v10M60 10h5m-2.5-2.5v5"/>
+      </g>
+    </svg>
+    <div><div id="mission-label">Try it yourself</div><div id="task"></div><p id="hint" hidden></p></div>
+    <div class="challenge-actions"><button id="hint-btn"><Icon name="bulb" size={18}/><span>Hint</span></button>
+    <button id="new-task" class="tool">Next challenge <Icon name="next" size={16}/></button></div>
+  </div>
+</section>

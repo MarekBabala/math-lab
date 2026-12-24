@@ -1,0 +1,65 @@
+---
+import Icon from './Icon.astro'
+import Triangles from './Triangles.astro'
+import './styles.css'
+import './lab.css'
+const labs = [['algebra','Algebra'],['monge','Geometry'],['triangles','Triangles'],['pythagoras','Pythagorean theorem'],['trig','Trigonometry'],['calculus','Calculus'],['spatial','3D mathematics']]
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Math-Lab · The Magic of Triangles</title>
+<meta name="description" content="Draw a triangle, see why its angles add up to 180°, cut it into a rectangle and find its balance point. Explore math with live graphs and real Python."/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 31 29H1Z' fill='%23654cf6'/%3E%3Cpath d='M16 2 15 18 31 29Z' fill='%239691ff'/%3E%3C/svg%3E"/>
+</head>
+<body>
+<div class="app">
+  <button id="shade" aria-label="Close menu"></button>
+  <aside class="sidebar">
+    <a href="#triangles" data-module="triangles" class="brand" aria-label="Math-Lab home">
+      <svg viewBox="0 0 42 40" width="38" height="37" aria-hidden="true">
+        <path fill="#634df6" d="M18 4Q21-1 24 4L40 33Q42 37 37 37H5Q0 37 2 33Z"/>
+        <path fill="#9281ff" d="M21 2Q23 2 24 4L40 33Q41 35 39 36L21 25Z"/>
+        <path fill="#4533c3" d="M21 23 39.3 36Q39 37 36 37H6Q4 37 3 36Z"/>
+        <path fill="white" d="M21 14 28.4 28H13.6Z"/>
+      </svg>
+      <strong>Math<span>Lab</span></strong>
+    </a>
+    <div class="navheading">Explore</div>
+    <nav id="nav" aria-label="Math subjects">
+      {labs.map(([id,label])=><a href={'#'+id} class="nav-button" data-module={id}><Icon name={id}/>{label}</a>)}
+    </nav>
+    <div class="navheading separated">Tools</div>
+    <a href="#python" data-module="python" class="nav-button"><Icon name="code"/>Python workspace</a>
+    <div class="sidebar-bottom">
+      <button class="nav-button" id="help"><Icon name="help" />How to use</button>
+    </div>
+  </aside>
+  <div class="main">
+    <main>
+      <header>
+        <button id="menu" aria-label="Open menu"><Icon name="menu"/></button>
+        <div class="breadcrumb"><Icon name="home" size={17}/>Workshop <Icon name="right" size={14}/> <strong id="crumb">Triangles</strong></div>
+        <button class="tool view-python" id="triangle-python"><Icon name="code" size={19}/>Python proof</button>
+        <button class="tool" id="reset" hidden><Icon name="reset" size={17}/>Reset</button>
+      </header>
+      <div class="intro">
+        <h1 id="heading">The Magic of Triangles</h1>
+        <p id="description">Drag a corner or draw your own triangle to discover what stays the same.</p>
+      </div>
+      <Triangles />
+      <div id="content" hidden></div>
+    </main>
+  </div>
+</div>
+<dialog id="guide"><form method="dialog"><button aria-label="Close instructions" class="tool"><Icon name="close" size={17}/></button></form>
+<h2>Explore MathLab</h2>
+<p>Choose a subject on the left. Move the points or change a slider, then predict what will happen next.</p>
+<h3>Draw and play</h3><p>In Triangles, drag a corner or select it and use the arrow keys. Hold Shift for larger steps. Choose Draw triangle and place three corners on the board. Switch views to keep exploring that shape.</p>
+<h3>Follow the proof</h3><p>Play, pause or scrub through the animation. Moving a corner returns to the drawing. Use the circular arrow to reset the triangle.</p>
+<h3>Try Python</h3><p>Choose Python proof to open the area calculation for your current drawing. Run it, change a coordinate, then run it again. The first run downloads Python and SymPy.</p>
+</dialog>
+<template id="plotTemplate"><div class="board"><div class="board-header"><div><h2 id="board-title"></h2><p id="board-subtitle"></p></div><span id="board-tag" class="graph-tag">LIVE VIEW</span></div><div class="canvas-wrap"><canvas id="graph" aria-label="Interactive mathematical visualization"></canvas></div><div class="board-footer" id="legend"></div></div></template>
+<script>import './app.js'</script>
+</body></html>

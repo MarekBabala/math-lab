@@ -1,0 +1,21 @@
+{
+  "name": "math-lab",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.15.1 <27"
+  },
+  "scripts": {
+    "dev": "astro dev --ignore-lock",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node --test triangle.test.mjs",
+    "test:python": "python -m unittest discover -s . -v"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.2.0",
+    "@fontsource-variable/manrope": "^5.2.0",
+    "astro": "7.5.3"
+  }
+}
