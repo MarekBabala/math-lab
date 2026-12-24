@@ -10,12 +10,15 @@ use std::ops::Range;
 /// Red, green and blue from 0 to 255.
 type Color = [f32; 3];
 
-const PAPER: Color = [248.0, 250.0, 252.0];
+const PAPER: Color = [255.0; 3];
+/// The colors of A, B and C in every lesson.
 const SPHERES: [Color; 3] = [
-    [22.0, 114.0, 221.0],
-    [18.0, 169.0, 155.0],
-    [237.0, 152.0, 64.0],
+    [250.0, 135.0, 59.0],
+    [8.0, 181.0, 161.0],
+    [119.0, 87.0, 250.0],
 ];
+/// The color that a ball takes on where no light reaches it.
+const SHADOW: Color = [60.0, 50.0, 120.0];
 /// The light comes from this direction (x, y, z).
 const LIGHT: [f64; 3] = [0.35, -0.4, 0.8];
 
@@ -29,23 +32,17 @@ struct Glass {
 }
 
 const FLOOR: Glass = Glass {
-    fill: [214.0, 226.0, 236.0],
-    alpha: 0.5,
-    ink: [175.0, 193.0, 211.0],
-    ink_alpha: 0.6,
+    fill: [220.0, 215.0, 250.0],
+    alpha: 0.45,
+    ink: [185.0, 180.0, 216.0],
+    ink_alpha: 0.7,
     line_width: 1.0,
 };
-const UPPER: Glass = Glass {
-    fill: [28.0, 182.0, 171.0],
+/// Both tangent planes.
+const TANGENT: Glass = Glass {
+    fill: [91.0, 155.0, 240.0],
     alpha: 0.15,
-    ink: [19.0, 155.0, 145.0],
-    ink_alpha: 1.0,
-    line_width: 0.45,
-};
-const LOWER: Glass = Glass {
-    fill: [76.0, 140.0, 229.0],
-    alpha: 0.15,
-    ink: [75.0, 128.0, 202.0],
+    ink: [90.0, 143.0, 219.0],
     ink_alpha: 1.0,
     line_width: 0.45,
 };
@@ -77,7 +74,8 @@ pub struct Camera {
     pub density: f64,
 }
 
-/// The rectangle of floor to draw, with a grid line every `step` units.
+/// The rectangle of floor to draw, with a grid line every `step` units. A step
+/// of 0 leaves the grid out.
 pub struct Floor {
     pub x: [f64; 2],
     pub y: [f64; 2],
@@ -400,12 +398,12 @@ impl Scene {
         let plane = |equation, look| Plane::new(equation, &view, camera, floor, look);
         let mut planes = Vec::with_capacity(3);
         planes.extend(plane([0.0; 3], &FLOOR).map(|glass| Plane {
-            grid: Some(floor.step),
+            grid: (floor.step > 0.0).then_some(floor.step),
             ..glass
         }));
         if let Some(radius) = radius {
-            planes.extend(plane(tangent(radius, 1.0), &UPPER));
-            planes.extend(plane(tangent(radius, -1.0), &LOWER));
+            planes.extend(plane(tangent(radius, 1.0), &TANGENT));
+            planes.extend(plane(tangent(radius, -1.0), &TANGENT));
         }
         let mut spheres = Vec::with_capacity(3);
         for (&[x, y, radius], color) in circles.as_chunks().0.iter().zip(SPHERES) {
@@ -517,10 +515,18 @@ impl Scene {
             let square = sphere.radius * sphere.radius - across * across - down * down;
             let out = most(square, 0.25).sqrt();
             let facing = (across * right - down * up - out * away) / sphere.radius;
-            let shade = 0.62 + 0.38 * most(facing, 0.0);
-            red[k] = 30.0 + (sphere.color[0] - 30.0) * shade;
-            green[k] = 30.0 + (sphere.color[1] - 30.0) * shade;
-            blue[k] = 30.0 + (sphere.color[2] - 30.0) * shade;
+            let facing = most(facing, 0.0);
+            let dark = 0.3 * (1.0 - facing);
+            // Multiplying four times leaves a small bright spot where the ball
+            // faces the light.
+            let spot = facing * facing;
+            let spot = spot * spot;
+            let spot = spot * spot;
+            let shine = 0.45 * spot * spot;
+            for (c, channel) in [&mut *red, &mut *green, &mut *blue].into_iter().enumerate() {
+                let color = sphere.color[c] + (SHADOW[c] - sphere.color[c]) * dark;
+                channel[k] = color + (255.0 - color) * shine;
+            }
             bulge[k] = out;
             depth[k] = sphere.depth - out * self.pixel;
             // Near the outline this is the distance to it in pixels.
@@ -731,7 +737,7 @@ mod tests {
                 let after = glass[j * 700 + i].to_le_bytes();
                 for k in 0..3 {
                     let tinted =
-                        before[k] as f32 + (UPPER.fill[k] - before[k] as f32) * UPPER.alpha;
+                        before[k] as f32 + (TANGENT.fill[k] - before[k] as f32) * TANGENT.alpha;
                     assert!(
                         (after[k] as f32 - tinted).abs() < 1.6,
                         "no glass over pixel {i}, {j}"

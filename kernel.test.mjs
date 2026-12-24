@@ -37,8 +37,8 @@ test('the tangent plane lies over every part of the largest ball', () => {
     for (let i = 0; i < width; i++) {
       if (Math.hypot(i + 0.5 - right, j + 0.5 - (height / 2 - up)) > r * scale - 2) continue
       const pixel = 4 * (j * width + i)
-      ;[28, 182, 171].forEach((teal, k) => {
-        const tinted = bare[pixel + k] + (teal - bare[pixel + k]) * 0.15
+      ;[91, 155, 240].forEach((blue, k) => {
+        const tinted = bare[pixel + k] + (blue - bare[pixel + k]) * 0.15
         assert.ok(Math.abs(glass[pixel + k] - tinted) < 1.6, 'no glass over pixel ' + i + ', ' + j)
       })
       checked++

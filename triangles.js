@@ -19,6 +19,7 @@ import {
   swing,
 } from './geometry.mjs'
 import { proofCode } from './triangle-python.js'
+import { ink, purple, marks as colors, words as textColors, fillTrack } from './paper.js'
 
 const $ = (selector) => document.querySelector(selector)
 const board = $('#paper'),
@@ -51,11 +52,7 @@ const presets = [
     [216, 105],
   ],
 ]
-const PI = Math.PI,
-  purple = '#6546ed',
-  ink = '#252342'
-const colors = ['#fa873b', '#08b5a1', '#7757fa']
-const textColors = ['#cf5509', '#008979', '#6343dc']
+const PI = Math.PI
 const name = (i) => 'ABC'[i]
 const f = (x) => Number(x.toFixed(2))
 const clamp = (a, x, b) => Math.max(a, Math.min(b, x))
@@ -252,8 +249,7 @@ function angleScene(c, d) {
     }
   })
   const normal = axis + ((Math.sin(c[2].bisector - axis) > 0 ? -1 : 1) * PI) / 2
-  if (t > 0.82)
-    scene += fade(slide(t, 0.82, 0.98), label(safe(hop(C, normal, 35), 36), '180°', ink, 28, 800))
+  if (t > 0.82) scene += fade(slide(t, 0.82, 0.98), label(safe(hop(C, normal, 35), 36), '180°', ink, 28, 800))
   return scene
 }
 // Turn the longest side until it is horizontal, then spin both smaller pieces
@@ -438,8 +434,9 @@ function controls() {
         : 'Play proof'
   $('.timeline').hidden = !(playing || t > 0)
   $('#time').value = Math.round(t * 1000)
+  fillTrack($('#time'))
   $('#animate').disabled = !!draft
-  $('#triangle-python').disabled = !!draft
+  $('#open-python').disabled = !!draft
   $('#create-shape span').textContent = draft ? 'Cancel' : 'Draw triangle'
   board.classList.toggle('placing', !!draft)
 }

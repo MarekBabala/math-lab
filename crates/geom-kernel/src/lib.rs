@@ -25,7 +25,8 @@ impl Painter {
     ///
     /// * `camera`: yaw and pitch in radians, pixels per unit, the x and y in the
     ///   middle of the picture, and screen pixels per CSS pixel.
-    /// * `floor`: lowest and highest x, lowest and highest y, and the grid step.
+    /// * `floor`: lowest and highest x, lowest and highest y, and the grid step,
+    ///   which is 0 for a floor without a grid.
     /// * `circles`: x, y and radius of each sphere.
     /// * `radius`: a, b and c of R(x, y) = ax + by + c, or an empty list to leave
     ///   out the tangent planes.

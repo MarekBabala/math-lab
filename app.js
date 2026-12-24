@@ -1,70 +1,80 @@
 import { triangles, leaveTriangles, triangleProgram } from './triangles.js'
 import { loadPainter } from './kernel.js'
+import {
+  ink,
+  purple,
+  gray,
+  marks,
+  words,
+  ctx,
+  W,
+  H,
+  view,
+  openPaper,
+  closePaper,
+  sharpen,
+  showGrid,
+  gridShown,
+  margins,
+  clear,
+  setView,
+  sheet,
+  gap,
+  spread,
+  dots,
+  axis,
+  number,
+  ticks,
+  writeNumbers,
+  at,
+  corners,
+  line,
+  path,
+  curve,
+  disc,
+  dot,
+  text,
+  tag,
+  handle,
+  fillTrack,
+} from './paper.js'
+
 const $ = (q) => document.querySelector(q)
 const modules = {
   triangles: {
-    name: 'Triangles',
     heading: 'The Magic of Triangles',
     description: 'Drag a corner or draw your own triangle to discover what stays the same.',
   },
   algebra: {
-    name: 'Algebra',
-    icon: 'ƒ',
-    sub: 'Equations & roots',
     heading: 'Quadratic explorer',
     description: 'Explore how changing coefficients transforms a parabola and its roots.',
-    badge: 'Beginner friendly',
   },
   monge: {
-    name: 'Geometry',
-    icon: '◉',
-    sub: 'Monge’s theorem',
-    heading: "Monge's three-circle theorem",
+    heading: 'Monge’s three-circle theorem',
     description: 'Construct common tangents and discover why three special points lie on one line.',
-    badge: 'Visual proof',
   },
   pythagoras: {
-    name: 'Pythagorean theorem',
-    icon: '△',
-    sub: 'Right triangles & proof',
     heading: 'Pythagorean theorem',
     description:
       'Build a right triangle, compare the areas of its squares, and discover a visual proof of a² + b² = c².',
-    badge: 'Visual proof',
   },
   trig: {
-    name: 'Trigonometry',
-    icon: '∿',
-    sub: 'Waves & unit circle',
     heading: 'Trigonometry explorer',
     description: 'Connect circular motion to sine waves, amplitude, frequency and phase.',
-    badge: 'Interactive experiment',
   },
   calculus: {
-    name: 'Calculus',
-    icon: '∫',
-    sub: 'Derivatives & area',
     heading: 'Calculus explorer',
     description: 'See the slope of a tangent and how rectangles approximate an integral.',
-    badge: 'Interactive experiment',
   },
   spatial: {
-    name: '3D mathematics',
-    icon: '◇',
-    sub: 'Spheres & tangent planes',
     heading: 'Monge’s theorem in 3D',
     description:
       'Explore the classical proof: three spheres, two tangent planes, and their line of intersection.',
-    badge: 'Spatial geometry',
   },
   python: {
-    name: 'Python workspace',
-    icon: '>_',
-    sub: 'Run real Python',
     heading: 'Python workspace',
     description:
       'Experiment with real Python, symbolic mathematics, numerical arrays and plotting inside your browser.',
-    badge: 'Browser runtime',
   },
 }
 const initial = {
@@ -77,43 +87,41 @@ const initial = {
       { x: 3, y: -1.4, r: 2.2 },
     ],
   },
-  pythagoras: { a: 3, b: 4, step: 2, challenge: 0, answered: false },
+  pythagoras: { a: 3, b: 4, step: 2, challenge: 0 },
   trig: { amp: 1, freq: 1, phase: 0, angle: 45, play: false },
   calculus: { x: 1.5, n: 8, area: true, tangent: true },
   spatial: { yaw: 30, pitch: 27, zoom: 1, planes: true, line: true },
   python: { example: 'algebra' },
 }
 const copy = (o) => JSON.parse(JSON.stringify(o))
+const clamp = (low, x, high) => Math.max(low, Math.min(high, x))
 let state = copy(initial),
   active = 'algebra',
-  canvas,
-  ctx,
-  W,
-  H,
-  view,
-  resizeObserver,
   frame,
+  rest,
   worker,
   working = false,
   runOutput = '',
   pythonCode = '',
   lastPlot = '',
   lastStatus = '',
-  drag = null,
-  paintScene
-const colors = ['#1672dd', '#12a99b', '#ed9840'],
-  fmt = (n, d = 2) => (Number.isFinite(n) ? (Math.abs(n) < 1e-8 ? '0' : String(+n.toFixed(d))) : '—')
+  paintScene,
+  // The handles of the open lesson, and the start time of its animation.
+  grips = [],
+  began = 0
+const fmt = (n, d = 2) => (Number.isFinite(n) ? (Math.abs(n) < 1e-8 ? '0' : String(+n.toFixed(d))) : '—')
+// The same number with a proper minus sign, for people instead of Python.
+const show = (n, d) => fmt(n, d).replace('-', '−')
 const safe = (s) =>
   String(s).replace(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   )
+
 function selectModule(id, updateHash = true) {
   if (!Object.hasOwn(modules, id)) id = 'triangles'
   if (active === 'trig') state.trig.play = false
   if (active === 'triangles') leaveTriangles()
-  cancelAnimationFrame(frame)
-  resizeObserver?.disconnect()
   active = id
   const m = modules[id]
   document.title = 'Math-Lab · ' + m.heading
@@ -123,19 +131,21 @@ function selectModule(id, updateHash = true) {
     if (current) el.setAttribute('aria-current', 'page')
     else el.removeAttribute('aria-current')
   })
-  $('#crumb').textContent = m.name
   $('#heading').textContent = m.heading
   $('#description').textContent = m.description
-  $('#reset').disabled = id === 'python' && working
+  $('#open-python').hidden = id === 'python'
+  $('#open-python').disabled = false
+  $('#open-python span').textContent = id === 'triangles' ? 'Python proof' : 'Open in Python'
   $('.sidebar').classList.remove('open')
-  $('#tri-lab').hidden = $('#triangle-python').hidden = id !== 'triangles'
-  $('#content').hidden = $('#reset').hidden = id === 'triangles'
-  if (id === 'triangles') $('#content').replaceChildren()
+  $('#tri-lab').hidden = id !== 'triangles'
+  $('#content').hidden = id === 'triangles'
+  $('#content').replaceChildren()
   if (updateHash && location.hash !== '#' + id) history.pushState(null, '', '#' + id)
   render()
   window.scrollTo(0, 0)
 }
 $('#shade').onclick = () => $('.sidebar').classList.remove('open')
+$('#menu').onclick = () => $('.sidebar').classList.toggle('open')
 $('#help').onclick = () => {
   $('.sidebar').classList.remove('open')
   $('#guide').showModal()
@@ -143,148 +153,91 @@ $('#help').onclick = () => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') $('#shade').click()
 })
-$('#triangle-python').onclick = () => {
-  if (working) {
-    selectModule('python')
-    return
+function openPython() {
+  if (!working) {
+    runOutput = lastPlot = lastStatus = ''
+    pythonCode = active === 'triangles' ? triangleProgram() : $('#snippet').textContent
+    state.python.example = active === 'spatial' ? 'monge' : active
   }
-  state.python.example = 'triangles'
-  pythonCode = triangleProgram()
-  runOutput = lastPlot = lastStatus = ''
   selectModule('python')
 }
+$('#open-python').onclick = openPython
 document.addEventListener('click', (e) => {
-  let b = e.target.closest('[data-module]')
-  if (b) {
+  const link = e.target.closest('[data-module]')
+  if (link) {
     e.preventDefault()
-    selectModule(b.dataset.module)
+    selectModule(link.dataset.module)
+  } else if (e.target.closest('[data-python]')) openPython()
+  else if (e.target.closest('[data-fullscreen]')) {
+    if (document.fullscreenElement) document.exitFullscreen()
+    // A browser may refuse. Then the page stays as it is.
+    else
+      e.target
+        .closest('.tri-layout')
+        .requestFullscreen()
+        .catch(() => {})
   }
 })
-$('#menu').onclick = () => $('.sidebar').classList.toggle('open')
-$('#reset').onclick = () => {
-  if (active === 'python') {
-    pythonCode = ''
-    runOutput = ''
-    lastPlot = ''
-    lastStatus = ''
-    state.python = copy(initial.python)
-  } else state[active] = copy(initial[active])
-  cancelAnimationFrame(frame)
-  render()
-}
+document.documentElement.classList.toggle('no-fullscreen', !document.fullscreenEnabled)
+document.addEventListener('fullscreenchange', () =>
+  document
+    .querySelectorAll('[data-fullscreen]')
+    .forEach((b) => b.setAttribute('aria-pressed', !!document.fullscreenElement)),
+)
 window.addEventListener('hashchange', () => selectModule(location.hash.slice(1), false))
-function slider(id, label, min, max, step, val, unit = '') {
-  return (
-    '<div class="param"><div class="param-top"><label for="' +
-    id +
-    '">' +
-    label +
-    '</label><output id="' +
-    id +
-    '-val" for="' +
-    id +
-    '">' +
-    fmt(val) +
-    unit +
-    '</output></div><input type="range" id="' +
-    id +
-    '" min="' +
-    min +
-    '" max="' +
-    max +
-    '" step="' +
-    step +
-    '" value="' +
-    val +
-    '"><div class="scales"><span>' +
-    min +
-    unit +
-    '</span><span>' +
-    max +
-    unit +
-    '</span></div></div>'
-  )
-}
-function check(id, label, checked) {
-  return (
-    '<label class="checkbox"><input id="' +
-    id +
-    '" type="checkbox" ' +
-    (checked ? 'checked' : '') +
-    '> ' +
-    label +
-    '</label>'
-  )
-}
-function key(label, color, dot = false) {
-  return (
-    '<span class="key"><i class="swatch ' +
-    (dot ? 'dot' : '') +
-    '" style="--swatch:' +
-    color +
-    '"></i>' +
-    label +
-    '</span>'
-  )
-}
-function metric(label, value) {
-  return '<div class="metric"><span>' + label + '</span><strong>' + value + '</strong></div>'
-}
-function codeCard(code) {
-  return (
-    '<div class="code-panel"><div class="code-head"><h2>Behind the math</h2><span class="chip">PYTHON</span></div><pre id="snippet">' +
-    safe(code) +
-    '</pre><div class="python-actions"><span>Try the equivalent code in your browser.</span><button class="outline small" id="try-python">Open in Python</button></div></div>'
-  )
-}
-function shell(title, subtitle, legend, controls, insight, code, tag = 'LIVE VIEW') {
-  $('#content').innerHTML =
-    '<div class="experiment"><div id="plot"></div><section class="panel" id="controls">' +
-    controls +
-    '</section></div><div class="bottom-grid"><section class="insight" id="insight">' +
-    insight +
-    '</section>' +
-    codeCard(code) +
-    '</div>'
-  $('#plot').append($('#plotTemplate').content.cloneNode(true))
-  $('#board-title').textContent = title
-  $('#board-subtitle').textContent = subtitle
-  $('#board-tag').textContent = tag
-  $('#legend').innerHTML = legend
-  $('#try-python').onclick = () => {
-    if (working) {
-      selectModule('python')
-      return
-    }
-    runOutput = lastPlot = lastStatus = ''
-    pythonCode = $('#snippet').textContent
-    state.python.example = active === 'spatial' ? 'monge' : active
-    selectModule('python')
+
+// Small pieces of the page.
+const icon = (name) => $('#icons').content.querySelector('[data-icon=' + name + ']').innerHTML
+const slider = (id, label, min, max, step, value, unit = '', color = '') =>
+  `<div class="param" ${color && `style="--t:${color}"`}><label for="${id}">${label}</label>
+  <output id="${id}-val" for="${id}">${show(value)}${unit}</output>
+  <input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}"></div>`
+const key = (label, color) => `<span class="key" style="--t:${color}">${label}</span>`
+const layer = (id, label, color, on) =>
+  `<label class="tool layer" style="--t:${color}"><input id="${id}" type="checkbox" ${on ? 'checked' : ''}>${label}</label>`
+const formulaBox = (html, length) => `<div class="formula" style="--n:${length}">${html}</div>`
+const measures = (...items) =>
+  `<div class="measures">${items.map(([label, value, color]) => `<div style="--n:${value.length}"><span>${label}</span><b style="color:${color}">${value}</b></div>`).join('')}</div>`
+const facts = (...rows) =>
+  `<dl class="facts">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`
+
+function shell({ layers = '', panel, tip, picture, insight, actions = '' }) {
+  $('#content').replaceChildren($('#lesson').content.cloneNode(true))
+  $('#layers').innerHTML = layers
+  $('#panel').innerHTML = panel
+  $('#tip').textContent = tip
+  $('#insight').innerHTML = insight
+  $('#ask-actions').innerHTML = actions
+  $('#graph').setAttribute('aria-label', picture)
+  $('#grid').setAttribute('aria-pressed', gridShown())
+  $('#grid').onclick = () => {
+    showGrid(!gridShown())
+    $('#grid').setAttribute('aria-pressed', gridShown())
   }
-  canvas = $('#graph')
-  ctx = canvas.getContext('2d')
-  resizeObserver?.disconnect()
-  resizeObserver = new ResizeObserver(resize)
-  resizeObserver.observe(canvas)
-  resize()
+  $('#reset').onclick = () => {
+    state[active] = copy(initial[active])
+    render()
+  }
+  document.querySelectorAll('#panel [type=range]').forEach(fillTrack)
+  openPaper($('#graph'), draw)
 }
-function resize() {
-  if (!canvas || !canvas.isConnected) return
-  let dpr = Math.min(window.devicePixelRatio || 1, 2),
-    rect = canvas.getBoundingClientRect()
-  W = rect.width
-  H = rect.height
-  if (!W || !H) return
-  canvas.width = Math.round(W * dpr)
-  canvas.height = Math.round(H * dpr)
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  draw()
+// The challenge strip turns green as soon as the drawing answers its question.
+function ask(question, answer) {
+  $('#content .mission').classList.toggle('solved', !!answer)
+  const say = (el, words) => el.textContent === words || (el.textContent = words)
+  say($('#ask-label'), answer ? 'You got it!' : 'Try it yourself')
+  say($('#ask'), answer || question)
+}
+document.addEventListener('input', (e) => e.target.type === 'range' && fillTrack(e.target))
+function setSlider(id, value, unit = '', d) {
+  $('#' + id).value = value
+  $('#' + id + '-val').textContent = show(value, d) + unit
+  fillTrack($('#' + id))
 }
 function bindSlider(id, object, prop, update, unit = '') {
-  let input = $('#' + id)
-  input.addEventListener('input', () => {
-    object[prop] = +input.value
-    $('#' + id + '-val').textContent = fmt(object[prop]) + unit
+  $('#' + id).addEventListener('input', (e) => {
+    object[prop] = +e.target.value
+    $('#' + id + '-val').textContent = show(object[prop]) + unit
     update()
   })
 }
@@ -294,119 +247,36 @@ function bindCheck(id, object, prop, update) {
     update()
   }
 }
-function base(xmin, xmax, ymin, ymax, { equal = false } = {}) {
-  ctx.clearRect(0, 0, W, H)
-  ctx.fillStyle = '#f8fafc'
-  ctx.fillRect(0, 0, W, H)
-  const pad = { l: 44, r: 18, t: 20, b: 30 },
-    pw = W - pad.l - pad.r,
-    ph = H - pad.t - pad.b
-  if (equal) {
-    const scale = Math.min(pw / (xmax - xmin), ph / (ymax - ymin))
-    const xc = (xmin + xmax) / 2,
-      yc = (ymin + ymax) / 2
-    xmin = xc - pw / (2 * scale)
-    xmax = xc + pw / (2 * scale)
-    ymin = yc - ph / (2 * scale)
-    ymax = yc + ph / (2 * scale)
+const stepper = (steps) =>
+  `<ol class="steps" aria-label="Proof steps">${steps.map(([title], i) => `<li><button data-step="${i + 1}" aria-label="Step ${i + 1}: ${title}">${i + 1}</button></li>`).join('')}</ol>
+  <div aria-live="polite"><h2 id="step-title"></h2><p class="explanation" id="step-text"></p></div>`
+const stepButtons = () =>
+  `<div class="pair"><button class="tool" id="prev">Previous</button><button class="primary" id="next"></button></div>`
+function bindSteps(s, steps, update) {
+  const go = (step) => {
+    s.step = step
+    began = performance.now()
+    update()
   }
-  const sx = (x) => pad.l + ((x - xmin) / (xmax - xmin)) * pw,
-    sy = (y) => pad.t + ((ymax - y) / (ymax - ymin)) * ph
-  view = {
-    xmin,
-    xmax,
-    ymin,
-    ymax,
-    sx,
-    sy,
-    ix: (x) => xmin + ((x - pad.l) / pw) * (xmax - xmin),
-    iy: (y) => ymax - ((y - pad.t) / ph) * (ymax - ymin),
-    pad,
-    pw,
-    ph,
-  }
-  let span = (xmax - xmin) / Math.max(4, pw / 75),
-    pow10 = 10 ** Math.floor(Math.log10(span)),
-    step = [1, 2, 5, 10].map((k) => k * pow10).find((k) => k >= span) || pow10
-  const ys = (ymax - ymin) / Math.max(4, ph / 52),
-    py = 10 ** Math.floor(Math.log10(ys)),
-    ystep = equal ? step : [1, 2, 5, 10].map((k) => k * py).find((k) => k >= ys) || py
-  ctx.font = '11px system-ui'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'top'
-  for (let x = Math.ceil(xmin / step) * step; x <= xmax + 0.00001; x += step) {
-    let p = sx(x)
-    linePx(p, pad.t, p, H - pad.b, Math.abs(x) < 1e-8 ? '#8295aa' : '#e0e7ef', Math.abs(x) < 1e-8 ? 1.4 : 1)
-    ctx.fillStyle = '#75869a'
-    ctx.fillText(fmt(x), p, H - pad.b + 6)
-  }
-  ctx.textAlign = 'right'
-  ctx.textBaseline = 'middle'
-  for (let y = Math.ceil(ymin / ystep) * ystep; y <= ymax + 0.00001; y += ystep) {
-    let p = sy(y)
-    linePx(pad.l, p, W - pad.r, p, Math.abs(y) < 1e-8 ? '#8295aa' : '#e0e7ef', Math.abs(y) < 1e-8 ? 1.4 : 1)
-    ctx.fillStyle = '#75869a'
-    ctx.fillText(fmt(y), pad.l - 7, p)
-  }
-  ctx.fillStyle = '#607589'
-  ctx.textAlign = 'right'
-  ctx.textBaseline = 'top'
-  ctx.fillText('x', W - 5, H - 18)
-  ctx.textAlign = 'left'
-  ctx.fillText('y', 8, 5)
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(pad.l, pad.t, pw, ph)
-  ctx.clip()
+  document.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => go(+b.dataset.step)))
+  $('#prev').onclick = () => go(s.step - 1)
+  $('#next').onclick = () => go(Math.min(steps.length, s.step + 1))
 }
-function end() {
-  ctx.restore()
+function showStep(s, steps, last) {
+  $('#step-title').textContent = steps[s.step - 1][0]
+  $('#step-text').innerHTML = steps[s.step - 1][1]
+  document.querySelectorAll('[data-step]').forEach((b) => {
+    const step = +b.dataset.step
+    b.classList.toggle('done', step < s.step)
+    if (step === s.step) b.setAttribute('aria-current', 'step')
+    else b.removeAttribute('aria-current')
+  })
+  const end = s.step === steps.length
+  $('#prev').disabled = s.step === 1
+  $('#next').disabled = end && !last
+  $('#next').innerHTML = end && last ? icon('reset') + last : 'Next step' + icon('next')
 }
-function linePx(x1, y1, x2, y2, color, width = 1, dash = []) {
-  ctx.beginPath()
-  ctx.strokeStyle = color
-  ctx.lineWidth = width
-  ctx.setLineDash(dash)
-  ctx.moveTo(x1, y1)
-  ctx.lineTo(x2, y2)
-  ctx.stroke()
-  ctx.setLineDash([])
-}
-function line(a, b, color, width = 1, dash = []) {
-  linePx(view.sx(a.x), view.sy(a.y), view.sx(b.x), view.sy(b.y), color, width, dash)
-}
-function point(x, y, color, label = '', radius = 5, offset = [9, -12]) {
-  let px = view.sx(x),
-    py = view.sy(y)
-  ctx.beginPath()
-  ctx.fillStyle = color
-  ctx.arc(px, py, radius, 0, 2 * Math.PI)
-  ctx.fill()
-  ctx.strokeStyle = '#fff'
-  ctx.lineWidth = 2
-  ctx.stroke()
-  if (label) {
-    ctx.font = 'bold 12px system-ui'
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = color
-    ctx.fillText(label, px + offset[0], py + offset[1])
-  }
-}
-function curve(fn, xmin, xmax, color, width = 3, dash = []) {
-  ctx.beginPath()
-  ctx.strokeStyle = color
-  ctx.lineWidth = width
-  ctx.setLineDash(dash)
-  for (let i = 0; i <= 600; i++) {
-    let x = xmin + ((xmax - xmin) * i) / 600,
-      y = fn(x)
-    if (i === 0) ctx.moveTo(view.sx(x), view.sy(y))
-    else ctx.lineTo(view.sx(x), view.sy(y))
-  }
-  ctx.stroke()
-  ctx.setLineDash([])
-}
+
 function roots(s) {
   let { a, b, c } = s
   if (Math.abs(a) < 1e-9) return Math.abs(b) < 1e-9 ? [] : [-c / b]
@@ -439,76 +309,98 @@ function algebraCode(s) {
   )
 }
 function algebra() {
-  let s = state.algebra
-  let controls =
-    '<div class="panel-title"><h2>Coefficients</h2><span class="chip">ax² + bx + c</span></div>' +
-    slider('a', 'a · Curvature', -3, 3, 0.25, s.a) +
-    slider('b', 'b · Linear term', -6, 6, 0.25, s.b) +
-    slider('c', 'c · Constant', -8, 8, 0.25, s.c) +
-    '<hr class="divider">' +
-    check('roots', 'Show real roots', s.roots) +
-    check('vertex', 'Show vertex', s.vertex) +
-    '<hr class="divider"><div class="formula" id="formula"></div><div class="metrics" id="metrics"></div><div id="result-note"></div>'
-  shell(
-    'Function plot',
-    'Cartesian coordinates · x and y',
-    key('Function', '#1672dd') + key('Real roots', '#12a99b', true) + key('Vertex', '#ed9840', true),
-    controls,
-    '<h2>What to look for</h2><p>The coefficient <b>a</b> changes curvature and opening direction, <b>b</b> shifts the vertex, and <b>c</b> determines the y-intercept. The discriminant Δ = b² − 4ac tells you how many real roots a quadratic has.</p><div class="callout">Challenge: change the sliders until the graph has exactly one real root. What happens to the discriminant?</div>',
-    algebraCode(s),
-  )
+  const s = state.algebra
+  shell({
+    layers:
+      key('Function', purple) +
+      layer('roots', 'Real roots', marks[1], s.roots) +
+      layer('vertex', 'Vertex', marks[0], s.vertex),
+    panel:
+      '<h2>Coefficients</h2><div class="result" id="numbers"></div><div class="params">' +
+      slider('a', 'a · Curvature', -3, 3, 0.25, s.a) +
+      slider('b', 'b · Linear term', -6, 6, 0.25, s.b) +
+      slider('c', 'c · Constant', -8, 8, 0.25, s.c) +
+      '</div>',
+    tip: 'Drag the orange vertex or use the sliders',
+    picture: 'Graph of the parabola with its real roots and its vertex.',
+    insight:
+      '<h2>What to look for</h2><p>The coefficient <b>a</b> changes curvature and opening direction, <b>b</b> shifts the vertex, and <b>c</b> determines the y-intercept. The discriminant <span class="math">Δ = b² − 4ac</span> tells you how many real roots a quadratic has.</p>',
+  })
+  grips = [
+    handle('Move the vertex', marks[0], (x, y) => {
+      // Keep the curvature and find the b and c that put the vertex there.
+      const quarter = (v, most) => clamp(-most, Math.round(v * 4) / 4, most)
+      s.b = quarter(-2 * s.a * x, 6)
+      s.c = quarter(y + (s.b * s.b) / (4 * s.a), 8)
+      setSlider('b', s.b)
+      setSlider('c', s.c)
+      updateAlgebra()
+    }),
+  ]
   ;['a', 'b', 'c'].forEach((k) => bindSlider(k, s, k, updateAlgebra))
   bindCheck('roots', s, 'roots', updateAlgebra)
   bindCheck('vertex', s, 'vertex', updateAlgebra)
   updateAlgebra()
 }
 function updateAlgebra() {
-  let s = state.algebra,
+  const s = state.algebra,
     d = s.b * s.b - 4 * s.a * s.c,
     r = roots(s),
-    vx = s.a ? -s.b / (2 * s.a) : NaN,
-    vy = s.a ? s.a * vx * vx + s.b * vx + s.c : NaN
-  $('#formula').textContent = formula(s)
-  $('#metrics').innerHTML =
-    metric('Discriminant', s.a ? fmt(d) : 'N/A') +
-    metric('Real roots', s.a === 0 && s.b === 0 && s.c === 0 ? 'All x' : r.length) +
-    metric('Vertex', s.a ? '(' + fmt(vx) + ', ' + fmt(vy) + ')' : 'N/A') +
-    metric('y-intercept', fmt(s.c))
-  $('#result-note').innerHTML =
-    '<div class="callout">' +
-    (s.a === 0
-      ? s.b
-        ? 'Linear equation'
-        : s.c
-          ? 'Constant: no roots'
-          : 'Identity: every x is a root'
-      : d < 0
-        ? 'No real roots'
-        : d === 0
-          ? 'One repeated real root'
-          : 'Roots: ' + r.map((x) => fmt(x)).join(', ')) +
-    '</div>'
-  $('#snippet').textContent = algebraCode(s)
+    vx = -s.b / (2 * s.a),
+    everywhere = !s.a && !s.b && !s.c,
+    equation = formula(s)
+  $('#numbers').innerHTML =
+    formulaBox(equation, equation.length) +
+    measures(
+      ['Real roots', everywhere ? 'All x' : r.map((x) => show(x)).join(', ') || 'None', words[1]],
+      ['Vertex', s.a ? '(' + show(vx) + ', ' + show(s.a * vx * vx + s.b * vx + s.c) + ')' : 'None', words[0]],
+    ) +
+    facts(['Discriminant', s.a ? show(d) : 'N/A'], ['y-intercept', show(s.c)])
+  $('#state').textContent = !s.a
+    ? s.b
+      ? 'Linear equation'
+      : s.c
+        ? 'Constant: no roots'
+        : 'Identity: every x is a root'
+    : d < 0
+      ? 'No real roots'
+      : d === 0
+        ? 'One repeated real root'
+        : 'Two real roots'
+  ask(
+    'Change the sliders until the graph has exactly one real root. What happens to the discriminant?',
+    s.a && d === 0 && 'The discriminant is 0, and the parabola only touches the x-axis.',
+  )
+  showCode(algebraCode(s))
   draw()
 }
 function drawAlgebra() {
-  let s = state.algebra,
+  const s = state.algebra,
     r = roots(s),
-    v = s.a ? -s.b / (2 * s.a) : 0
-  let xmax = Math.min(40, Math.max(6, ...r.map(Math.abs), Math.abs(v) + 2)),
-    xmin = -xmax
-  let f = (x) => s.a * x * x + s.b * x + s.c
-  let ymin = Math.min(-8, f(v) - 2, s.c - 2),
-    ymax = Math.max(12, f(v) + 2, s.c + 2)
-  base(xmin, xmax, ymin, ymax)
-  curve(f, xmin, xmax, '#1672dd')
-  if (s.roots) r.forEach((x) => point(x, 0, '#12a99b', 'x = ' + fmt(x)))
-  if (s.vertex && s.a) {
-    line({ x: v, y: ymin }, { x: v, y: ymax }, '#e9a14b', 1.5, [5, 4])
-    point(v, f(v), '#d88827', 'V (' + fmt(v) + ', ' + fmt(f(v)) + ')')
+    v = s.a ? -s.b / (2 * s.a) : 0,
+    f = (x) => s.a * x * x + s.b * x + s.c,
+    reach = Math.min(40, Math.max(6, ...r.map(Math.abs), Math.abs(v) + 2))
+  sheet([-reach, reach], [Math.min(-8, f(v) - 2, s.c - 2), Math.max(12, f(v) + 2, s.c + 2)])
+  const vertex = s.vertex && s.a
+  if (vertex) line(at(v, view.iy(0)), at(v, view.iy(H)), marks[0], 1.6, { dash: [6, 6] })
+  curve(f, view.ix(0), view.ix(W), purple)
+  const up = s.a >= 0 ? 1 : -1
+  if (s.roots)
+    r.forEach((x, i) => {
+      const [px, py] = at(x, 0),
+        value = 'x = ' + show(x)
+      dot([px, py], marks[1])
+      if (s.a && r.length === 1) tag(value, px, py - up * 34, words[1])
+      else if (i || !s.a) tag(value, px + 10, py + up * 26, words[1], 'left')
+      else tag(value, px - 10, py + up * 26, words[1], 'right')
+    })
+  grips[0](vertex ? at(v, f(v)) : null)
+  if (vertex) {
+    const [px, py] = at(v, f(v))
+    tag('(' + show(v) + ', ' + show(f(v)) + ')', px, py + up * 34, words[0])
   }
-  end()
 }
+
 const pairs = [
     [0, 1],
     [0, 2],
@@ -545,7 +437,7 @@ const proof = [
   ],
   [
     'Find the three intersections',
-    'For circles centered at A and B with radii rₐ and rᵦ, the external center is H = (rₐB − rᵦA)/(rₐ − rᵦ).',
+    'For circles centered at A and B with radii r<sub>A</sub> and r<sub>B</sub>, the external center is <span class="math">H = (r<sub>A</sub>B − r<sub>B</sub>A)/(r<sub>A</sub> − r<sub>B</sub>)</span>.',
   ],
   [
     'Observe collinearity',
@@ -553,7 +445,7 @@ const proof = [
   ],
   [
     'Why the theorem is true',
-    'If the centers are not collinear, there is a unique affine function R(x,y) with R(A)=rₐ, R(B)=rᵦ, R(C)=r꜀. At every external center H, R(H)=0. Since R is nonconstant, R=0 is a single straight line. If the centers are collinear, their external centers are on the same center line.',
+    'If the centers are not collinear, there is a unique affine function R(x, y) with <span class="math">R(A) = r<sub>A</sub></span>, <span class="math">R(B) = r<sub>B</sub></span>, <span class="math">R(C) = r<sub>C</sub></span>. At every external center H, <span class="math">R(H) = 0</span>. Since R is nonconstant, <span class="math">R = 0</span> is a single straight line. If the centers are collinear, their external centers are on the same center line.',
   ],
 ]
 function mongeCode() {
@@ -567,172 +459,116 @@ function mongeCode() {
   )
 }
 function monge() {
-  let s = state.monge
-  let controls =
-    '<h2>Proof steps</h2><div class="steps">' +
-    proof
-      .map(
-        (_, i) =>
-          '<button class="step" data-step="' +
-          (i + 1) +
-          '" aria-label="Proof step ' +
-          (i + 1) +
-          '">' +
-          (i + 1) +
-          '</button>',
-      )
-      .join('') +
-    '</div><div class="proof-title" id="proof-title"></div><p class="proof-text" id="proof-text"></p><div class="actions"><button class="outline small" id="prev">Previous</button><button class="primary small" id="next">Next step</button></div><hr class="divider"><h2>Circle radii</h2>' +
-    s.circles
-      .map((c, i) => slider('r' + i, 'Circle ' + names[i] + ' radius', 0.3, 2.8, 0.1, c.r))
-      .join('') +
-    '<div class="hint">Drag circles by their centers. The proof is clearest with different-sized, non-overlapping circles.</div><div id="monge-note"></div>'
-  shell(
-    'Geometric construction',
-    'Drag the circles to experiment',
-    key('Circle A', colors[0]) +
-      key('Circle B', colors[1]) +
-      key('Circle C', colors[2]) +
-      key('Monge line', '#884dd1'),
-    controls,
-    '<h2>The theorem</h2><p>For three circles with pairwise common external tangents and distinct radii, the three external centers of similitude are collinear. The numerical measurement illustrates the result; the affine-function argument at step 5 proves it.</p><div class="actions"><button class="outline small" data-module="spatial">Explore the 3D proof</button></div>',
-    mongeCode(),
+  const s = state.monge
+  shell({
+    panel:
+      stepper(proof) +
+      '<div class="params"><h3>Circle radii</h3>' +
+      s.circles
+        .map((c, i) => slider('r' + i, 'Circle ' + names[i] + ' radius', 0.3, 2.8, 0.1, c.r, '', words[i]))
+        .join('') +
+      '</div><p class="note" id="monge-note"></p>' +
+      stepButtons(),
+    tip: 'Drag the circles to experiment',
+    picture: 'Three circles A, B and C with their common tangents.',
+    insight:
+      '<h2>The theorem</h2><p>For three circles with pairwise common external tangents and distinct radii, the three external centers of similitude are collinear. The numerical measurement illustrates the result; the affine-function argument at step 5 proves it.</p>',
+    actions: `<button class="tool" data-module="spatial">${icon('spatial')}Explore the 3D proof</button>`,
+  })
+  grips = s.circles.map((c, i) =>
+    handle('Move circle ' + names[i], marks[i], (x, y) => {
+      c.x = clamp(-12, +x.toFixed(2), 12)
+      c.y = clamp(-12, +y.toFixed(2), 12)
+      updateMonge()
+    }),
   )
   s.circles.forEach((c, i) => bindSlider('r' + i, c, 'r', updateMonge))
-  document.querySelectorAll('[data-step]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        s.step = +b.dataset.step
-        updateMonge()
-      }),
-  )
-  $('#prev').onclick = () => {
-    s.step = Math.max(1, s.step - 1)
-    updateMonge()
-  }
-  $('#next').onclick = () => {
-    s.step = Math.min(5, s.step + 1)
-    updateMonge()
-  }
-  canvas.style.cursor = 'grab'
-  canvas.onpointerdown = (e) => {
-    let rect = canvas.getBoundingClientRect(),
-      x = e.clientX - rect.left,
-      y = e.clientY - rect.top
-    let i = s.circles.findIndex(
-      (c) =>
-        Math.hypot(view.sx(c.x) - x, view.sy(c.y) - y) <
-        Math.max(22, Math.abs(view.sx(c.x + c.r) - view.sx(c.x))),
-    )
-    if (i >= 0) {
-      drag = { i, x, y, ix: view.ix, iy: view.iy, startX: s.circles[i].x, startY: s.circles[i].y }
-      canvas.setPointerCapture(e.pointerId)
-      canvas.style.cursor = 'grabbing'
-    }
-  }
-  canvas.onpointermove = (e) => {
-    if (!drag) return
-    let rect = canvas.getBoundingClientRect(),
-      x = e.clientX - rect.left,
-      y = e.clientY - rect.top,
-      c = s.circles[drag.i]
-    c.x = Math.max(-12, Math.min(12, drag.startX + drag.ix(x) - drag.ix(drag.x)))
-    c.y = Math.max(-12, Math.min(12, drag.startY + drag.iy(y) - drag.iy(drag.y)))
-    updateMonge()
-  }
-  canvas.onpointerup = canvas.onpointercancel = () => {
-    drag = null
-    canvas.style.cursor = 'grab'
-    draw()
-  }
+  bindSteps(s, proof, updateMonge)
   updateMonge()
 }
 function updateMonge() {
-  let s = state.monge,
-    g = geometry()
-  $('#proof-title').textContent = proof[s.step - 1][0]
-  $('#proof-text').textContent = proof[s.step - 1][1]
-  document.querySelectorAll('[data-step]').forEach((b) => {
-    b.classList.toggle('active', +b.dataset.step === s.step)
-    b.classList.toggle('done', +b.dataset.step < s.step)
-  })
-  $('#prev').disabled = s.step === 1
-  $('#next').disabled = s.step === 5
-  let message = g.nested
+  const s = state.monge,
+    g = geometry(),
+    parallel = g.hs.some((h) => !h)
+  showStep(s, proof)
+  $('#monge-note').classList.toggle('warn', g.nested || parallel)
+  $('#monge-note').textContent = g.nested
     ? 'One circle is inside or internally tangent to another; the two common external tangents may not exist.'
-    : g.hs.some((h) => !h)
+    : parallel
       ? 'Equal radii give parallel external tangents (no finite intersection).'
       : s.step >= 4
         ? 'Distance from third center to Monge line: ' +
-          (g.resid === null ? 'undefined (coincident centers)' : g.resid.toExponential(2)) +
+          (g.resid === null ? 'undefined (coincident centers)' : fmt(g.resid, 6)) +
           (g.overlap ? ' · Circles overlap, but external tangents remain possible.' : '')
-        : 'Try the next step to reveal more of the construction.'
-  $('#monge-note').innerHTML =
-    '<div class="callout ' + (g.nested || g.hs.some((h) => !h) ? 'warn' : '') + '">' + message + '</div>'
-  $('#snippet').textContent = mongeCode()
+        : 'The proof is clearest with different-sized, non-overlapping circles.'
+  $('#state').textContent = g.nested
+    ? 'One circle inside another'
+    : parallel
+      ? 'Equal radii'
+      : g.overlap
+        ? 'Overlapping circles'
+        : 'Separate circles'
+  ask(
+    'What happens to the tangents when two circles have the same size?',
+    parallel && !g.nested && 'They run parallel. They never meet, so there is no third point.',
+  )
+  showCode(mongeCode())
   draw()
 }
-function extended(p, q, color, width, dash = []) {
-  let dx = q.x - p.x,
-    dy = q.y - p.y,
-    len = Math.hypot(dx, dy)
-  if (len < 1e-9) return
-  let L = 4 * Math.max(view.xmax - view.xmin, view.ymax - view.ymin),
-    ux = dx / len,
-    uy = dy / len
-  line({ x: p.x - L * ux, y: p.y - L * uy }, { x: p.x + L * ux, y: p.y + L * uy }, color, width, dash)
-}
 function drawMonge() {
-  let s = state.monge,
+  const s = state.monge,
     { cs, hs, nested } = geometry(),
-    points = cs.flatMap((c) => [
-      { x: c.x - c.r, y: c.y - c.r },
-      { x: c.x + c.r, y: c.y + c.r },
-    ])
-  if (s.step >= 3) points.push(...hs.filter((h) => h && Math.abs(h.x) < 100 && Math.abs(h.y) < 100))
-  let xs = points.map((p) => p.x),
-    ys = points.map((p) => p.y)
-  base(Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...ys) - 1, Math.max(...ys) + 1, { equal: true })
+    far = s.step >= 3 ? hs.filter((h) => h && Math.abs(h.x) < 100 && Math.abs(h.y) < 100) : [],
+    xs = [...cs.flatMap((c) => [c.x - c.r, c.x + c.r]), ...far.map((h) => h.x)],
+    ys = [...cs.flatMap((c) => [c.y - c.r, c.y + c.r]), ...far.map((h) => h.y)]
+  sheet([Math.min(...xs), Math.max(...xs)], [Math.min(...ys), Math.max(...ys)], { equal: true, axes: false })
+  // Run a line through two points past the edges of the paper.
+  const through = (p, q, color, width, dash) => {
+    const [x, y] = at(p.x, p.y),
+      [X, Y] = at(q.x, q.y),
+      k = (3 * (W + H)) / Math.hypot(X - x, Y - y)
+    if (Number.isFinite(k))
+      line([x - k * (X - x), y - k * (Y - y)], [x + k * (X - x), y + k * (Y - y)], color, width, { dash })
+  }
   if (s.step >= 2)
     pairs.forEach(([i, j], k) => {
-      let a = cs[i],
+      const a = cs[i],
         b = cs[j],
-        dx = b.x - a.x,
-        dy = b.y - a.y,
+        [dx, dy] = [b.x - a.x, b.y - a.y],
         len = Math.hypot(dx, dy),
-        kval = (a.r - b.r) / len
-      if (!Number.isFinite(kval) || Math.abs(kval) >= 1) return
-      let ux = dx / len,
-        uy = dy / len,
-        p = Math.sqrt(1 - kval * kval)
-      for (let sign of [-1, 1]) {
-        let nx = kval * ux - sign * p * uy,
-          ny = kval * uy + sign * p * ux
-        let p1 = { x: a.x + a.r * nx, y: a.y + a.r * ny },
-          p2 = { x: b.x + b.r * nx, y: b.y + b.r * ny }
-        extended(p1, p2, ['#647fa5', '#8aa99a', '#bb8f65'][k], 1.4, [5, 4])
+        tilt = (a.r - b.r) / len
+      if (!(Math.abs(tilt) < 1)) return
+      const p = Math.sqrt(1 - tilt * tilt)
+      for (const sign of [-1, 1]) {
+        const nx = (tilt * dx - sign * p * dy) / len,
+          ny = (tilt * dy + sign * p * dx) / len
+        through(
+          { x: a.x + a.r * nx, y: a.y + a.r * ny },
+          { x: b.x + b.r * nx, y: b.y + b.r * ny },
+          ['#a89a5a', '#c07f9d', '#6f93cf'][k],
+          1.7,
+          [7, 6],
+        )
       }
     })
-  if (s.step >= 4 && !nested && hs.every(Boolean)) extended(hs[0], hs[1], '#884dd1', 2.7)
+  if (s.step >= 4 && !nested && hs.every(Boolean)) through(hs[0], hs[1], ink, 3.5)
   cs.forEach((c, i) => {
-    let px = view.sx(c.x),
-      py = view.sy(c.y),
-      r = Math.abs(view.sx(c.x + c.r) - px)
-    ctx.beginPath()
-    ctx.arc(px, py, r, 0, 2 * Math.PI)
-    ctx.fillStyle = colors[i] + '24'
-    ctx.fill()
-    ctx.strokeStyle = colors[i]
-    ctx.lineWidth = 2.5
-    ctx.stroke()
-    point(c.x, c.y, colors[i], names[i], 4, [8, 11])
+    const [x, y] = at(c.x, c.y),
+      r = view.sx(c.x + c.r) - x
+    disc([x, y], r, marks[i] + '2b', marks[i], 3)
+    grips[i]([x, y], 2 * r)
+    text(names[i], x, y - (r > 46 ? 32 : r + 18), { size: 21, weight: 780 })
   })
   if (s.step >= 3)
     hs.forEach((h, i) => {
-      if (h) point(h.x, h.y, '#884dd1', 'H' + ['AB', 'AC', 'BC'][i], 5, [9, -12])
+      if (!h) return
+      const [x, y] = at(h.x, h.y)
+      dot([x, y], ink)
+      text('H', x + 15, y - 15, { size: 19, weight: 780, align: 'left' })
+      text(['AB', 'AC', 'BC'][i], x + 30, y - 10, { size: 13, align: 'left' })
     })
-  end()
 }
+
 const pythSteps = [
   [
     'Build a right triangle',
@@ -748,7 +584,7 @@ const pythSteps = [
   ],
   [
     'Same area, different arrangement',
-    'The same four triangles fit in a second square of side a + b, leaving two squares of sides a and b. Both outer areas are (a + b)²; each contains triangles totaling 2ab. Subtract that same area from each arrangement: c² = a² + b².',
+    'The same four triangles fit in a second square of side a + b, leaving two squares of sides a and b. Both outer areas are <span class="math">(a + b)²</span>; each contains triangles totaling 2ab. Subtract that same area from each arrangement: <span class="math">c² = a² + b²</span>.',
   ],
 ]
 const pythChallenges = [
@@ -768,406 +604,200 @@ function pythagorasCode(s) {
   )
 }
 function pythagoras() {
-  let s = state.pythagoras
-  let controls =
-    '<h2>Triangle dimensions</h2>' +
-    slider('pa', 'Leg a', 1, 15, 0.25, s.a) +
-    slider('pb', 'Leg b', 1, 15, 0.25, s.b) +
-    '<div class="presets"><button class="outline small" data-triple="3,4">3–4–5</button><button class="outline small" data-triple="5,12">5–12–13</button><button class="outline small" data-triple="6,8">6–8–10</button></div><hr class="divider"><h2>Proof steps</h2><div class="steps">' +
-    pythSteps
-      .map(
-        (_, i) =>
-          '<button class="step" data-pyth-step="' +
-          (i + 1) +
-          '" aria-label="Pythagorean proof step ' +
-          (i + 1) +
-          '">' +
-          (i + 1) +
-          '</button>',
-      )
-      .join('') +
-    '</div><div class="proof-title" id="pyth-title"></div><p class="proof-text" id="pyth-text"></p><div class="actions"><button class="outline small" id="pyth-prev">Previous</button><button class="primary small" id="pyth-next">Next step</button></div><hr class="divider"><div class="formula" id="pyth-formula"></div><div class="metrics" id="pyth-metrics"></div>'
-  // The challenge deliberately asks the learner to solve a new triangle independently.
-  let insight =
-    '<h2>Try it yourself</h2><p id="pyth-question"></p><form id="pyth-quiz" class="quiz-form"><label for="pyth-answer">Hypotenuse c</label><input id="pyth-answer" type="number" min="0" step="any" required placeholder="Enter your answer"><div class="actions"><button type="submit" class="primary small">Check answer</button><button type="button" id="pyth-new" class="outline small">New triangle</button></div></form><div id="pyth-feedback" role="status"></div><div class="callout">The theorem applies to right triangles only. The visual equality of the squares illustrates the theorem; the rearrangement proves it for every positive a and b.</div>'
-  shell(
-    'The geometry of a right triangle',
-    'Adjust the legs or drag the blue and teal endpoints',
-    key('a²', '#1672dd') + key('b²', '#12a99b') + key('c²', '#884dd1') + key('Right triangle', '#ed9840'),
-    controls,
-    insight,
-    pythagorasCode(s),
-  )
+  const s = state.pythagoras
+  shell({
+    layers: ['3,4,5', '5,12,13', '6,8,10']
+      .map((t) => `<button class="tool" data-triple="${t}">${t.replaceAll(',', '–')}</button>`)
+      .join(''),
+    panel:
+      stepper(pythSteps) +
+      '<div class="result" id="numbers"></div><div class="params">' +
+      slider('pa', 'Leg a', 1, 15, 0.25, s.a, '', words[0]) +
+      slider('pb', 'Leg b', 1, 15, 0.25, s.b, '', words[1]) +
+      '</div>' +
+      stepButtons(),
+    tip: '',
+    picture: 'A right triangle with a square on each side.',
+    insight:
+      '<h2>What the pictures prove</h2><p>The theorem applies to right triangles only. The visual equality of the squares illustrates the theorem; the rearrangement proves it for every positive a and b.</p>',
+    actions:
+      '<form id="quiz" class="quiz"><label for="answer">Hypotenuse c</label><input id="answer" type="number" min="0" step="any" required placeholder="Your answer"><button class="primary">Check answer</button><button type="button" id="new-triangle" class="tool">New triangle</button></form>',
+  })
+  const resize = (leg, value) => {
+    s[leg] = clamp(1, Math.round(value * 4) / 4, 15)
+    setSlider('p' + leg, s[leg])
+    updatePythagoras()
+  }
+  grips = [
+    handle('Move endpoint A', marks[0], (x) => resize('a', x)),
+    handle('Move endpoint B', marks[1], (x, y) => resize('b', y)),
+  ]
   bindSlider('pa', s, 'a', updatePythagoras)
   bindSlider('pb', s, 'b', updatePythagoras)
+  bindSteps(s, pythSteps, updatePythagoras)
   document.querySelectorAll('[data-triple]').forEach(
     (b) =>
       (b.onclick = () => {
-        ;[s.a, s.b] = b.dataset.triple.split(',').map(Number)
-        syncPyth()
-        updatePythagoras()
+        const [first, second] = b.dataset.triple.split(',')
+        resize('a', first)
+        resize('b', second)
       }),
   )
-  document.querySelectorAll('[data-pyth-step]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        s.step = +b.dataset.pythStep
-        updatePythagoras()
-      }),
-  )
-  $('#pyth-prev').onclick = () => {
-    s.step = Math.max(1, s.step - 1)
-    updatePythagoras()
+  const quiz = () => {
+    const q = pythChallenges[s.challenge]
+    ask(`A right triangle has legs of ${q.a} and ${q.b} units. How long is its hypotenuse?`)
+    $('#answer').value = ''
   }
-  $('#pyth-next').onclick = () => {
-    s.step = Math.min(4, s.step + 1)
-    updatePythagoras()
-  }
-  function quiz() {
-    let q = pythChallenges[s.challenge]
-    $('#pyth-question').textContent =
-      'A right triangle has legs of ' + q.a + ' and ' + q.b + ' units. How long is its hypotenuse?'
-    $('#pyth-answer').value = ''
-    $('#pyth-feedback').innerHTML = ''
-    s.answered = false
-  }
-  $('#pyth-quiz').onsubmit = (e) => {
+  $('#quiz').onsubmit = (e) => {
     e.preventDefault()
-    let q = pythChallenges[s.challenge],
-      value = +$('#pyth-answer').value,
-      correct = Math.abs(q.c - value) < 0.001
-    s.answered = correct
-    $('#pyth-feedback').innerHTML =
-      '<div class="callout ' +
-      (correct ? '' : 'warn') +
-      '">' +
-      (correct
-        ? 'Correct! √(' + q.a + '² + ' + q.b + '²) = ' + q.c + '.'
-        : 'Not quite. First square the legs and add them; then take the square root.') +
-      '</div>'
+    const q = pythChallenges[s.challenge]
+    if (Math.abs(q.c - $('#answer').value) < 0.001) ask('', `Correct! √(${q.a}² + ${q.b}²) = ${q.c}.`)
+    else
+      ask(`Not quite for ${q.a} and ${q.b}. First square the legs and add them; then take the square root.`)
   }
-  $('#pyth-new').onclick = () => {
+  $('#new-triangle').onclick = () => {
     s.challenge = (s.challenge + 1) % pythChallenges.length
     quiz()
   }
   quiz()
-  let move = null
-  canvas.onpointerdown = (e) => {
-    if (s.step > 2) return
-    let rect = canvas.getBoundingClientRect(),
-      px = e.clientX - rect.left,
-      py = e.clientY - rect.top
-    let aDist = Math.hypot(px - view.sx(s.a), py - view.sy(0)),
-      bDist = Math.hypot(px - view.sx(0), py - view.sy(s.b))
-    if (Math.min(aDist, bDist) < 26) {
-      let leg = aDist < bDist ? 'a' : 'b'
-      move = { leg, ix: view.ix, iy: view.iy }
-      canvas.setPointerCapture(e.pointerId)
-      canvas.style.cursor = 'grabbing'
-    }
-  }
-  canvas.onpointermove = (e) => {
-    if (!move) return
-    let r = canvas.getBoundingClientRect(),
-      v = move.leg === 'a' ? move.ix(e.clientX - r.left) : move.iy(e.clientY - r.top)
-    s[move.leg] = Math.max(1, Math.min(15, Math.round(v * 4) / 4))
-    syncPyth()
-    updatePythagoras()
-  }
-  canvas.onpointerup = canvas.onpointercancel = () => {
-    move = null
-    canvas.style.cursor = s.step <= 2 ? 'grab' : 'default'
-    draw()
-  }
+  began = 0
   updatePythagoras()
 }
-function syncPyth() {
-  let s = state.pythagoras
-  $('#pa').value = s.a
-  $('#pb').value = s.b
-  $('#pa-val').textContent = fmt(s.a)
-  $('#pb-val').textContent = fmt(s.b)
-}
 function updatePythagoras() {
-  let s = state.pythagoras,
-    c = Math.hypot(s.a, s.b)
-  $('#pyth-title').textContent = pythSteps[s.step - 1][0]
-  $('#pyth-text').textContent = pythSteps[s.step - 1][1]
-  document.querySelectorAll('[data-pyth-step]').forEach((b) => {
-    b.classList.toggle('active', +b.dataset.pythStep === s.step)
-    b.classList.toggle('done', +b.dataset.pythStep < s.step)
-  })
-  $('#pyth-prev').disabled = s.step === 1
-  $('#pyth-next').disabled = s.step === 4
-  $('#pyth-formula').textContent = fmt(s.a * s.a, 4) + ' + ' + fmt(s.b * s.b, 4) + ' = ' + fmt(c * c, 4)
-  $('#pyth-metrics').innerHTML =
-    metric('Hypotenuse c', fmt(c, 4)) +
-    metric('Right angle', '90°') +
-    metric('a² + b²', fmt(s.a * s.a + s.b * s.b, 4)) +
-    metric('c²', fmt(c * c, 4))
-  $('#board-title').textContent =
-    s.step <= 2 ? 'The geometry of a right triangle' : 'Area rearrangement proof'
-  $('#board-subtitle').textContent =
-    s.step <= 2
-      ? 'Adjust the legs or drag the endpoints'
-      : 'Identical outer squares and identical triangles'
-  $('#snippet').textContent = pythagorasCode(s)
-  if (canvas) canvas.style.cursor = s.step <= 2 ? 'grab' : 'default'
+  const s = state.pythagoras,
+    { a, b } = s,
+    c = Math.hypot(a, b),
+    squares = [a * a, b * b, c * c].map((v) => show(v, 4))
+  showStep(s, pythSteps, 'Replay')
+  $('#numbers').innerHTML =
+    formulaBox(
+      `<span style="color:${words[0]}">${squares[0]}</span> + <span style="color:${words[1]}">${squares[1]}</span> = <span style="color:${words[2]}">${squares[2]}</span>`,
+      squares.join('').length + 6,
+    ) + `<div class="area-total">Hypotenuse c <strong>${show(c, 4)}</strong></div>`
+  $('#state').textContent = Number.isInteger(c) ? 'Whole-number sides' : 'Right triangle'
+  $('#tip').textContent =
+    s.step <= 2 ? 'Drag A or B · 1 grid space = 1 unit' : 'Identical outer squares and identical triangles'
+  showCode(pythagorasCode(s))
   draw()
 }
-function drawPythagoras() {
-  let s = state.pythagoras,
-    { a, b, step } = s,
-    c = Math.hypot(a, b)
-  function polygon(points, fill, stroke, width = 2) {
-    ctx.beginPath()
-    points.forEach((p, i) =>
-      i ? ctx.lineTo(view.sx(p[0]), view.sy(p[1])) : ctx.moveTo(view.sx(p[0]), view.sy(p[1])),
-    )
-    ctx.closePath()
-    ctx.fillStyle = fill
-    ctx.fill()
-    ctx.strokeStyle = stroke
-    ctx.lineWidth = width
-    ctx.stroke()
-  }
-  function label(x, y, t, color = '#29425f', font = 'bold 14px system-ui') {
-    ctx.fillStyle = color
-    ctx.font = font
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(t, view.sx(x), view.sy(y))
-  }
-  if (step <= 2) {
-    let pad = Math.max(a, b) * 0.15
-    const xs = step === 2 ? [-b - pad, a + b + pad] : [-pad, a + pad],
-      ys = step === 2 ? [-a - pad, a + b + pad] : [-pad, b + pad]
-    base(xs[0], xs[1], ys[0], ys[1], { equal: true })
-    if (step === 2) {
-      polygon(
-        [
-          [0, 0],
-          [a, 0],
-          [a, -a],
-          [0, -a],
-        ],
-        '#1672dd20',
-        '#1672dd',
-      )
-      polygon(
-        [
-          [0, 0],
-          [0, b],
-          [-b, b],
-          [-b, 0],
-        ],
-        '#12a99b20',
-        '#12a99b',
-      )
-      polygon(
-        [
-          [a, 0],
-          [0, b],
-          [b, a + b],
-          [a + b, a],
-        ],
-        '#884dd124',
-        '#884dd1',
-      )
-      label(a / 2, -a / 2, 'a² = ' + fmt(a * a), '#1766dc')
-      label(-b / 2, b / 2, 'b² = ' + fmt(b * b), '#0b817a')
-      label((a + b) / 2, (a + b) / 2, 'c² = ' + fmt(c * c), '#884dd1')
-    }
-    polygon(
-      [
-        [0, 0],
-        [a, 0],
-        [0, b],
-      ],
-      '#ed984022',
-      '#d68b37',
-      2.4,
-    )
-    let sq = Math.min(a, b) * 0.14
-    line({ x: sq, y: 0 }, { x: sq, y: sq }, '#6b7f95', 1.5)
-    line({ x: sq, y: sq }, { x: 0, y: sq }, '#6b7f95', 1.5)
-    label(a / 2, Math.min(a, b) * 0.13, 'a = ' + fmt(a), '#1766dc')
-    label(Math.min(a, b) * 0.13, b / 2, 'b = ' + fmt(b), '#0b817a')
-    label(a / 2 + Math.min(a, b) * 0.12, b / 2 + Math.min(a, b) * 0.12, 'c = ' + fmt(c, 3), '#884dd1')
-    point(0, 0, '#64748b', '', 4)
-    point(a, 0, '#1672dd', 'A', 6, [9, 12])
-    point(0, b, '#12a99b', 'B', 6, [10, -11])
-    end()
-    return
-  }
-  // Two congruent containers, each with the same four triangles.
-  ctx.clearRect(0, 0, W, H)
-  ctx.fillStyle = '#f8fafc'
-  ctx.fillRect(0, 0, W, H)
-  let total = a + b,
-    gap = 26,
-    both = step === 4,
-    side = Math.min(H - 92, both ? (W - gap - 52) / 2 : W - 80)
-  let left = both ? (W - 2 * side - gap) / 2 : (W - side) / 2,
-    top = (H - side) / 2 + 5
-  function arrange(x0, y0, kind) {
-    const K = side / total,
-      sx = (x) => x0 + x * K,
-      sy = (y) => y0 + side - y * K
-    function shape(pts, fill, stroke) {
-      ctx.beginPath()
-      pts.forEach((p, i) => (i ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1]))))
-      ctx.closePath()
-      ctx.fillStyle = fill
-      ctx.fill()
-      ctx.strokeStyle = stroke
-      ctx.lineWidth = 1.8
-      ctx.stroke()
-    }
-    function txt(x, y, t, color = '#42556d', size = 13) {
-      ctx.fillStyle = color
-      ctx.font = 'bold ' + size + 'px system-ui'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(t, sx(x), sy(y))
-    }
-    let tri = '#ed98403f',
-      edge = '#c78434'
-    shape(
-      [
-        [0, 0],
-        [total, 0],
-        [total, total],
-        [0, total],
-      ],
-      '#fff',
-      '#627891',
-    )
-    if (kind === 1) {
-      shape(
-        [
-          [0, 0],
-          [a, 0],
-          [0, b],
-        ],
-        tri,
-        edge,
-      )
-      shape(
-        [
-          [total, 0],
-          [total, a],
-          [a, 0],
-        ],
-        tri,
-        edge,
-      )
-      shape(
-        [
-          [total, total],
-          [b, total],
-          [total, a],
-        ],
-        tri,
-        edge,
-      )
-      shape(
-        [
-          [0, total],
-          [0, b],
-          [b, total],
-        ],
-        tri,
-        edge,
-      )
-      shape(
-        [
-          [a, 0],
-          [total, a],
-          [b, total],
-          [0, b],
-        ],
-        '#884dd126',
-        '#884dd1',
-      )
-      txt(total / 2, total / 2, 'c² = ' + fmt(c * c), '#884dd1', side < 150 ? 10 : 14)
-    } else {
-      shape(
-        [
-          [0, 0],
-          [a, 0],
-          [a, a],
-          [0, a],
-        ],
-        '#1672dd24',
-        '#1672dd',
-      )
-      shape(
-        [
-          [a, a],
-          [total, a],
-          [total, total],
-          [a, total],
-        ],
-        '#12a99b24',
-        '#12a99b',
-      )
-      shape(
-        [
-          [0, a],
-          [a, a],
-          [0, total],
-        ],
-        tri,
-        edge,
-      )
-      shape(
-        [
-          [a, a],
-          [a, total],
-          [0, total],
-        ],
-        tri,
-        edge,
-      )
-      shape(
-        [
-          [a, 0],
-          [total, 0],
-          [a, a],
-        ],
-        tri,
-        edge,
-      )
-      shape(
-        [
-          [total, 0],
-          [total, a],
-          [a, a],
-        ],
-        tri,
-        edge,
-      )
-      txt(a / 2, a / 2, 'a² = ' + fmt(a * a), '#1766dc', side < 150 ? 9 : 13)
-      txt(a + b / 2, a + b / 2, 'b² = ' + fmt(b * b), '#0b817a', side < 150 ? 9 : 13)
-    }
-    ctx.fillStyle = '#344a62'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 13px system-ui'
-    ctx.fillText(kind === 1 ? 'One square: c²' : 'Two squares: a² + b²', x0 + side / 2, y0 - 17)
-    ctx.font = '12px system-ui'
-    ctx.fillStyle = '#64748b'
-    ctx.fillText('a + b = ' + fmt(total), x0 + side / 2, y0 + side + 20)
-  }
-  arrange(left, top, 1)
-  if (both) {
-    arrange(left + side + gap, top, 2)
-    ctx.fillStyle = '#884dd1'
-    ctx.font = 'bold 22px system-ui'
-    ctx.textAlign = 'center'
-    ctx.fillText('=', left + side + gap / 2, top + side / 2)
-  }
+// How far along an animation is between two moments, eased at both ends.
+const ease = (t, from, to) => {
+  const s = clamp(0, (t - from) / (to - from), 1)
+  return s * s * (3 - 2 * s)
 }
+function drawPythagoras() {
+  const { a, b, step } = state.pythagoras,
+    c = Math.hypot(a, b),
+    cell = (k) => (k > 11 ? 1 : 5)
+  if (step > 2) {
+    grips.forEach((place) => place(null))
+    return drawRearrangement(a, b, c, step === 4)
+  }
+  const both = step === 2
+  // Without the squares, the letter B needs a little room above the triangle.
+  sheet(both ? [-b, a + b] : [0, a], both ? [-a, a + b] : [0, b * 1.12], { equal: true, axes: false, cell })
+  const shape = (list, ...style) => path(corners(...list), ...style)
+  const size = (n) => view.sx(n) - view.sx(0)
+  if (both) {
+    const squares = [
+      [0, 0, a, 0, a, -a, 0, -a],
+      [0, 0, 0, b, -b, b, -b, 0],
+      [a, 0, 0, b, b, a + b, a + b, a],
+    ]
+    squares.forEach((list, i) => shape(list, marks[i], 2.5, { fill: marks[i] + '2b' }))
+    // A label that does not fit inside its small square moves next to it.
+    const area = (n, i, inside, outside, align) => {
+      const fits = size(Math.sqrt(n)) > 62
+      const [x, y] = fits ? inside : outside
+      text('abc'[i] + '² = ' + show(n), x, y, { size: 20, color: words[i], align: fits ? 'center' : align })
+    }
+    const low = at(a / 2, -a),
+      left = at(-b, b / 2)
+    area(a * a, 0, at(a / 2, -a / 2), [low[0], low[1] + 18], 'center')
+    area(b * b, 1, at(-b / 2, b / 2), [left[0] - 10, left[1]], 'right')
+    area(c * c, 2, at((a + b) / 2, (a + b) / 2))
+  }
+  shape([0, 0, a, 0, 0, b], null, 0, { fill: '#a395ff4d' })
+  const corner = Math.min(a, b) * 0.13
+  shape([corner, 0, corner, corner, 0, corner], '#8f8aa8', 1.8)
+  shape([0, 0, a, 0], marks[0], 5)
+  shape([0, 0, 0, b], marks[1], 5)
+  shape([a, 0, 0, b], marks[2], 5)
+  // Every length lies on its side. Next to a short side there is room only
+  // while there are no squares.
+  const measure = (i, n, x, y, dx, dy, align) => {
+    const value = 'abc'[i] + ' = ' + show(n, 3),
+      [px, py] = at(x, y)
+    if (size(n) > 130) tag(value, px, py, words[i])
+    else if (!both) tag(value, px + dx, py + dy, words[i], align)
+  }
+  measure(0, a, a / 2, 0, 0, 28, 'center')
+  measure(1, b, 0, b * 0.3, -14, 0, 'right')
+  measure(2, c, a / 2, b / 2, 14, -14, 'left')
+  grips[0](at(a, 0))
+  grips[1](at(0, b))
+  const [Ax, Ay] = at(a, 0),
+    [Bx, By] = at(0, b)
+  text('A', Ax + 30, Ay + 6, { size: 21, weight: 780 })
+  text('B', Bx - 6, By - 30, { size: 21, weight: 780 })
+}
+// Two equal outer squares hold the same four triangles. Sliding three of them
+// turns the empty square c² into the empty squares a² and b².
+function drawRearrangement(a, b, c, both) {
+  const { side, top, bottom } = margins,
+    total = a + b,
+    room = H - top - bottom - 72,
+    size = Math.min(room, both ? (W - 2 * side) * 0.46 : W - 2 * side),
+    k = size / total,
+    gap = k * Math.ceil(44 / k),
+    x0 = both ? (W - gap) / 2 - size : (W - size) / 2,
+    y0 = top + 36 + (room + size) / 2
+  clear()
+  setView(
+    (x) => x0 + x * k,
+    (y) => y0 - y * k,
+    (px) => (px - x0) / k,
+    (py) => (y0 - py) / k,
+  )
+  dots(k > 11 ? 1 : 5, k > 11 ? 1 : 5)
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const t = still ? 1 : clamp(0, (performance.now() - began - 350) / 2100, 1)
+  if (both && t < 1) {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(draw)
+  }
+  const label = size < 190 ? 13 : 20
+  const arrange = (shift, t) => {
+    const shape = (list, color, fill, dx = 0, dy = 0) =>
+      path(corners(...list.map((v, i) => v + (i % 2 ? dy : shift + dx))), color, 2.4, { fill })
+    shape([0, 0, total, 0, total, total, 0, total], '#a9a6c4', '#fff')
+    const middle = shift + total / 2,
+      name = (n, i, x, y) => text('abc'[i] + '² = ' + show(n), ...at(x, y), { size: label, color: words[i] })
+    if (t < 1) shape([a, 0, total, a, b, total, 0, b], marks[2], marks[2] + '2b')
+    ctx.globalAlpha = ease(t, 0.85, 1)
+    shape([0, 0, a, 0, a, a, 0, a], marks[0], '#ffe9da')
+    shape([a, a, total, a, total, total, a, total], marks[1], '#d6f3ef')
+    ctx.globalAlpha = 1
+    const piece = (list, dx, dy) => shape(list, purple, '#d9d1ffd9', dx, dy)
+    piece([total, 0, total, a, a, 0])
+    piece([0, 0, a, 0, 0, b], 0, a * ease(t, 0, 0.35))
+    piece([total, total, b, total, total, a], -b * ease(t, 0.25, 0.6))
+    piece([0, total, 0, b, b, total], a * ease(t, 0.5, 0.85), -b * ease(t, 0.5, 0.85))
+    if (t === 0) name(c * c, 2, middle, total / 2)
+    if (t === 1) {
+      name(a * a, 0, shift + a / 2, a / 2)
+      name(b * b, 1, shift + a + b / 2, a + b / 2)
+    }
+    const [mx, my] = at(middle, total)
+    text(t ? 'Two squares: a² + b²' : 'One square: c²', mx, my - 24, { size: size < 190 ? 14 : 17 })
+    text('a + b = ' + show(total), mx, y0 + 24, { size: 14, weight: 600, color: gray })
+  }
+  arrange(0, 0)
+  if (!both) return
+  arrange(total + gap / k, t)
+  text('=', x0 + size + gap / 2, y0 - size / 2, { size: 30, weight: 760 })
+}
+
 function trigCode(s) {
   return (
     'import numpy as np\nA, f, phase = ' +
@@ -1176,127 +806,161 @@ function trigCode(s) {
   )
 }
 function trig() {
-  let s = state.trig
-  shell(
-    'Sine and cosine',
-    'Radians · phase angle',
-    key('Sine', '#1672dd') + key('Cosine', '#12a99b') + key('Sample point', '#ed9840', true),
-    '<h2>Wave parameters</h2>' +
+  const s = state.trig
+  shell({
+    layers: key('Sine', purple) + key('Cosine', marks[1]) + key('Sample point', marks[0]),
+    panel:
+      '<h2>Wave parameters</h2><div class="result" id="numbers"></div><div class="params">' +
       slider('amp', 'Amplitude', 0.25, 3, 0.25, s.amp) +
       slider('freq', 'Frequency', 0.5, 3, 0.25, s.freq) +
       slider('phase', 'Phase shift', -180, 180, 15, s.phase, '°') +
-      slider('angle', 'Sample angle', 0, 360, 1, s.angle, '°') +
-      '<button id="animate" class="primary" style="width:100%">▶ Animate angle</button><hr class="divider"><div class="formula small-formula" id="formula"></div><div class="metrics" id="metrics"></div>',
-    '<h2>Why sine waves repeat</h2><p>A rotating point on a circle has coordinates (cos θ, sin θ). Changing amplitude scales the wave, frequency controls how fast it repeats, and phase moves it left or right.</p><div class="callout">Challenge: set the amplitude to 2. How does the highest point change?</div><div class="unit-wrap"><canvas id="unit" width="420" height="210" aria-label="Unit circle showing the effective phase angle"></canvas></div>',
-    trigCode(s),
-  )
+      slider('angle', 'Sample angle', 0, 360, 1, s.angle, '°', words[0]) +
+      `</div><button id="spin" class="primary play">${icon('play')}${icon('pause')}<span>Animate angle</span></button>`,
+    tip: 'Drag an orange point',
+    picture: 'A point on a circle, and the sine and cosine waves it draws.',
+    insight:
+      '<h2>Why sine waves repeat</h2><p>A rotating point on a circle has coordinates (cos θ, sin θ). Changing amplitude scales the wave, frequency controls how fast it repeats, and phase moves it left or right.</p>',
+  })
+  const sample = (angle) => {
+    s.angle = clamp(0, angle, 360)
+    updateTrig()
+  }
+  grips = [
+    handle(
+      'Turn the point on the circle',
+      marks[0],
+      (x, y) => {
+        // Turn by the shortest way from where the point is now.
+        const now = s.freq * s.angle + s.phase,
+          turn = (Math.atan2(y * grips.unit, (x - grips.middle) * grips.scale) * 180) / Math.PI - now
+        sample(s.angle + ((((turn % 360) + 540) % 360) - 180) / s.freq)
+      },
+      0.1,
+    ),
+    handle('Move the point on the wave', marks[0], (x) => sample((x * 180) / Math.PI), Math.PI / 36),
+  ]
   ;['amp', 'freq', 'phase', 'angle'].forEach((k) =>
     bindSlider(k, s, k, updateTrig, ['phase', 'angle'].includes(k) ? '°' : ''),
   )
-  $('#animate').onclick = () => {
+  $('#spin').onclick = () => {
     s.play = !s.play
-    $('#animate').textContent = s.play ? 'Ⅱ Pause animation' : '▶ Animate angle'
-    if (s.play) {
-      let last = performance.now()
-      function loop(now) {
-        if (!s.play || active !== 'trig') return
-        s.angle = (s.angle + (now - last) * 0.045) % 360
-        last = now
-        $('#angle').value = s.angle
-        $('#angle-val').textContent = fmt(s.angle, 0) + '°'
-        updateTrig()
-        frame = requestAnimationFrame(loop)
-      }
+    updateTrig()
+    let last = performance.now()
+    const loop = (now) => {
+      if (!s.play || active !== 'trig') return
+      s.angle = (s.angle + (now - last) * 0.045) % 360
+      last = now
+      updateTrig()
       frame = requestAnimationFrame(loop)
     }
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(loop)
   }
   updateTrig()
 }
 function updateTrig() {
-  let s = state.trig,
-    theta = ((s.freq * s.angle + s.phase) * Math.PI) / 180
-  $('#formula').textContent =
-    'y = ' +
-    fmt(s.amp) +
-    ' sin(' +
-    fmt(s.freq) +
-    'x ' +
-    (s.phase < 0 ? '− ' : '+ ') +
-    Math.abs(s.phase) +
-    '°)'
-  $('#metrics').innerHTML =
-    metric('Period', fmt((2 * Math.PI) / s.freq) + ' rad') +
-    metric('Sine at θ', fmt(s.amp * Math.sin(theta))) +
-    metric('Cosine at θ', fmt(s.amp * Math.cos(theta))) +
-    metric('Angle', fmt(s.angle, 0) + '°')
-  $('#snippet').textContent = trigCode(s)
+  const s = state.trig,
+    theta = ((s.freq * s.angle + s.phase) * Math.PI) / 180,
+    times = (n) => (n === 1 ? '' : fmt(n)),
+    wave = `y = ${times(s.amp)}${s.amp === 1 ? '' : ' '}sin(${times(s.freq)}x${s.phase ? (s.phase < 0 ? ' − ' : ' + ') + Math.abs(s.phase) + '°' : ''})`
+  setSlider('angle', s.angle, '°', 0)
+  $('#spin').classList.toggle('playing', s.play)
+  $('#spin span').textContent = s.play ? 'Pause animation' : 'Animate angle'
+  $('#numbers').innerHTML =
+    formulaBox(wave, wave.length) +
+    measures(
+      ['Sine at θ', show(s.amp * Math.sin(theta)), words[2]],
+      ['Cosine at θ', show(s.amp * Math.cos(theta)), words[1]],
+    ) +
+    facts(['Period', fmt((2 * Math.PI) / s.freq) + ' rad'])
+  $('#state').textContent = 'Effective angle ' + show((s.freq * s.angle + s.phase) % 360, 0) + '°'
+  ask(
+    'Set the amplitude to 2. How does the highest point change?',
+    s.amp === 2 && 'The highest point is now at 2. The amplitude is the height of the wave.',
+  )
+  showCode(trigCode(s))
   draw()
-  drawUnitCircle()
 }
 function drawTrig() {
-  let s = state.trig,
-    k = (s.phase * Math.PI) / 180,
-    theta = (s.angle * Math.PI) / 180
-  const f = (x) => s.amp * Math.sin(s.freq * x + k),
-    g = (x) => s.amp * Math.cos(s.freq * x + k)
-  base(0, 2 * Math.PI, -s.amp * 1.4, s.amp * 1.4)
-  curve(f, 0, 2 * Math.PI, '#1672dd', 3)
-  curve(g, 0, 2 * Math.PI, '#12a99b', 2, [6, 4])
-  line({ x: theta, y: view.ymin }, { x: theta, y: view.ymax }, '#ed9840', 1.5, [5, 4])
-  point(theta, f(theta), '#d88827', 'sin = ' + fmt(f(theta)))
-  end()
-}
-function drawUnitCircle() {
-  let el = $('#unit')
-  if (!el) return
-  let c = el.getContext('2d'),
-    w = el.width,
-    h = el.height,
-    ox = 110,
-    oy = 105,
-    r = 75,
-    s = state.trig,
-    t = ((s.freq * s.angle + s.phase) * Math.PI) / 180,
-    px = ox + r * Math.cos(t),
-    py = oy - r * Math.sin(t)
-  c.clearRect(0, 0, w, h)
-  c.fillStyle = '#f4f7fb'
-  c.fillRect(0, 0, w, h)
-  function l(x, y, X, Y, col, width = 1) {
-    c.beginPath()
-    c.strokeStyle = col
-    c.lineWidth = width
-    c.moveTo(x, y)
-    c.lineTo(X, Y)
-    c.stroke()
+  const s = state.trig,
+    { top, bottom } = margins,
+    side = W < 560 ? 18 : 32,
+    phase = (s.phase * Math.PI) / 180,
+    theta = (s.angle * Math.PI) / 180,
+    turn = (((s.freq * theta + phase) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI),
+    f = (x) => s.amp * Math.sin(s.freq * x + phase),
+    g = (x) => s.amp * Math.cos(s.freq * x + phase)
+  // The circle and the wave share one scale and one axis. A larger amplitude
+  // draws both larger, but gently, so the largest still fits.
+  const most = Math.min(0.23 * W, (H - top - bottom) / 2 - 8),
+    r = most * (s.amp / 3) ** 0.3,
+    unit = r / s.amp,
+    x0 = side + 2 * most + (W < 560 ? 26 : 44),
+    scale = (W - side - x0) / (2 * Math.PI),
+    cell = (scale * Math.PI) / 4,
+    cx = x0 - cell * Math.round((x0 - side - most) / cell),
+    cy = top + (H - top - bottom) / 2
+  setView(
+    (x) => x0 + x * scale,
+    (y) => cy - y * unit,
+    (px) => (px - x0) / scale,
+    (py) => (cy - py) / unit,
+  )
+  grips.unit = unit
+  grips.scale = scale
+  grips.middle = view.ix(cx)
+  clear()
+  const row = gap(unit)
+  dots(Math.PI / (scale > 72 ? 8 : 4), row)
+  axis([0, cy], [W, cy])
+  for (const x of [cx, x0]) axis([x, cy - r - 16], [x, cy + r + 16])
+  // Below the waves, where no curve can cross them.
+  ;['0', 'π/2', 'π', '3π/2', '2π'].forEach((label, i) =>
+    number(label, view.sx((i * Math.PI) / 2), cy + r + 30),
+  )
+  for (const [y, label] of ticks(spread(row, unit), -s.amp, s.amp))
+    if (y) number(label, x0 - 9, view.sy(y), 'right')
+  disc([cx, cy], r, '#a395ff1f', '#a9a6c4', 2)
+  const point = [cx + r * Math.cos(turn), cy - r * Math.sin(turn)],
+    wave = at(theta, f(theta))
+  // The angle, as a wedge like the ones in Triangles.
+  const wedge = Math.min(34, r * 0.32)
+  ctx.beginPath()
+  ctx.moveTo(cx, cy)
+  ctx.arc(cx, cy, wedge, 0, -turn, true)
+  ctx.fillStyle = marks[0] + '3d'
+  ctx.fill()
+  ctx.beginPath()
+  ctx.arc(cx, cy, wedge, 0, -turn, true)
+  ctx.strokeStyle = marks[0]
+  ctx.lineWidth = 3
+  ctx.stroke()
+  line([cx, cy], point, ink, 2.4)
+  line([cx, cy], [point[0], cy], marks[1], 4.5)
+  line([point[0], cy], point, purple, 4.5)
+  curve(g, 0, 2 * Math.PI, marks[1], 2.6, [8, 7])
+  curve(f, 0, 2 * Math.PI, purple, 4)
+  line(point, wave, marks[0], 1.8, { dash: [6, 6] })
+  line(at(theta, 0), wave, purple, 4.5)
+  if (r > 70) {
+    const right = Math.cos(turn) >= 0 ? 1 : -1,
+      above = Math.sin(turn) >= 0 ? 1 : -1
+    if (Math.abs(Math.cos(turn)) > 0.3)
+      text('cos', (cx + point[0]) / 2, cy + above * 16, { size: 15, color: words[1] })
+    // Inside the triangle when it is wide enough there, else next to it.
+    const side = Math.abs(point[0] - cx) > 76 ? -right : right
+    if (Math.abs(Math.sin(turn)) > 0.25)
+      text('sin', point[0] + side * 9, (cy + point[1]) / 2, {
+        size: 15,
+        color: words[2],
+        align: side > 0 ? 'left' : 'right',
+      })
   }
-  l(20, oy, 200, oy, '#a3b4c6')
-  l(ox, 15, ox, 195, '#a3b4c6')
-  c.strokeStyle = '#8298b3'
-  c.lineWidth = 1.5
-  c.beginPath()
-  c.arc(ox, oy, r, 0, 7)
-  c.stroke()
-  l(ox, oy, px, oy, '#12a99b', 3)
-  l(px, oy, px, py, '#1672dd', 3)
-  l(ox, oy, px, py, '#ed9840', 2)
-  c.fillStyle = '#ed9840'
-  c.beginPath()
-  c.arc(px, py, 5, 0, 7)
-  c.fill()
-  c.font = 'bold 14px system-ui'
-  c.fillStyle = '#29425f'
-  c.fillText('Unit circle', 220, 50)
-  c.font = '13px system-ui'
-  c.fillStyle = '#64748b'
-  c.fillText('Effective angle', 220, 75)
-  c.fillStyle = '#29425f'
-  c.fillText(fmt((s.freq * s.angle + s.phase) % 360) + '°', 220, 94)
-  c.fillStyle = '#12a99b'
-  c.fillText('cos = ' + fmt(Math.cos(t)), 220, 126)
-  c.fillStyle = '#1672dd'
-  c.fillText('sin = ' + fmt(Math.sin(t)), 220, 148)
+  grips[0](point)
+  grips[1](wave)
+  tag('θ = ' + show(s.angle, 0) + '°', wave[0], cy + (f(theta) < -1e-9 ? -30 : 30), words[0])
 }
+
 function calculusCode(s) {
   return (
     'import sympy as sp\nx = sp.symbols("x")\nf = x**2\nprint("Derivative:", sp.diff(f, x))\nprint("Slope at x = ' +
@@ -1309,20 +973,34 @@ function calculusCode(s) {
   )
 }
 function calculus() {
-  let s = state.calculus
-  shell(
-    'Derivative and integral',
-    'f(x) = x²',
-    key('Function', '#1672dd') + key('Tangent', '#ed9840') + key('Midpoint rectangles', '#12a99b'),
-    '<h2>Calculus controls</h2>' +
-      slider('cx', 'Tangent position x', -2, 3, 0.1, s.x) +
-      slider('n', 'Number of rectangles', 1, 50, 1, s.n) +
-      check('tangent', 'Show tangent line', s.tangent) +
-      check('area', 'Show integral approximation', s.area) +
-      '<hr class="divider"><div class="formula">f′(x) = 2x</div><div id="metrics" class="metrics"></div>',
-    '<h2>Two fundamental ideas</h2><p>A derivative tells how quickly a function changes at a point. An integral measures accumulated change or area. Here the exact area under x² from 0 to 2 is 8/3. Midpoint rectangles approximate that area.</p><div class="callout">Challenge: increase the rectangles from 1 to 50 and compare the estimate with the exact result.</div>',
-    calculusCode(s),
-  )
+  const s = state.calculus
+  shell({
+    layers:
+      key('Function', purple) +
+      layer('tangent', 'Tangent', marks[0], s.tangent) +
+      layer('area', 'Midpoint rectangles', marks[1], s.area),
+    panel:
+      '<h2>Derivative and integral</h2><div class="result" id="numbers"></div><div class="params">' +
+      slider('cx', 'Tangent position x', -2, 3, 0.1, s.x, '', words[0]) +
+      slider('n', 'Number of rectangles', 1, 50, 1, s.n, '', words[1]) +
+      '</div>',
+    tip: 'Drag the orange point along the curve',
+    picture: 'Graph of x squared with a tangent line, and rectangles under the curve from 0 to 2.',
+    insight:
+      '<h2>Two fundamental ideas</h2><p>A derivative tells how quickly a function changes at a point. An integral measures accumulated change or area. Here the exact area under x² from 0 to 2 is 8/3. Midpoint rectangles approximate that area.</p>',
+  })
+  grips = [
+    handle(
+      'Move the tangent point',
+      marks[0],
+      (x) => {
+        s.x = +clamp(-2, x, 3).toFixed(1)
+        setSlider('cx', s.x)
+        updateCalculus()
+      },
+      0.1,
+    ),
+  ]
   bindSlider('cx', s, 'x', updateCalculus)
   bindSlider('n', s, 'n', updateCalculus)
   bindCheck('area', s, 'area', updateCalculus)
@@ -1334,42 +1012,48 @@ function integral(s) {
   return Array.from({ length: s.n }, (_, i) => ((i + 0.5) * dx) ** 2 * dx).reduce((a, b) => a + b, 0)
 }
 function updateCalculus() {
-  let s = state.calculus,
-    a = integral(s)
-  $('#metrics').innerHTML =
-    metric('Tangent slope', fmt(2 * s.x)) +
-    metric('Exact area', '8/3') +
-    metric('Midpoint sum', fmt(a, 5)) +
-    metric('Absolute error', fmt(Math.abs(8 / 3 - a), 5))
-  $('#snippet').textContent = calculusCode(s)
+  const s = state.calculus,
+    sum = integral(s),
+    error = fmt(Math.abs(8 / 3 - sum), 5)
+  $('#numbers').innerHTML =
+    formulaBox('f′(x) = 2x', 10) +
+    measures(['Tangent slope', show(2 * s.x), words[0]], ['Midpoint sum', fmt(sum, 5), words[1]]) +
+    facts(['Exact area', '8/3'], ['Absolute error', error])
+  $('#state').textContent = 'f(x) = x²'
+  ask(
+    'Increase the rectangles from 1 to 50 and compare the estimate with the exact result.',
+    s.n === 50 && 'With 50 rectangles the estimate misses 8/3 by only ' + error + '.',
+  )
+  showCode(calculusCode(s))
   draw()
 }
 function drawCalculus() {
-  let s = state.calculus
-  base(-3.2, 3.5, -2, 12.5)
+  const s = state.calculus
+  sheet([-2.4, 3.4], [-0.8, 9.8])
   if (s.area) {
-    let dx = 2 / s.n
+    const dx = 2 / s.n
     for (let i = 0; i < s.n; i++) {
-      let x = i * dx,
-        y = ((i + 0.5) * dx) ** 2
-      ctx.fillStyle = '#12a99b29'
-      ctx.strokeStyle = '#12a99b'
-      ctx.lineWidth = 0.8
-      let px = view.sx(x),
-        py = view.sy(y),
-        w = view.sx(x + dx) - px,
-        h = view.sy(0) - py
-      ctx.fillRect(px, py, w, h)
-      ctx.strokeRect(px, py, w, h)
+      const [left, right, y] = [i * dx, (i + 1) * dx, ((i + 0.5) * dx) ** 2]
+      path(corners(left, 0, right, 0, right, y, left, y), marks[1], 1.2, { fill: marks[1] + '33' })
     }
   }
-  curve((x) => x * x, -3.2, 3.5, '#1672dd')
-  if (s.tangent) {
-    curve((x) => 2 * s.x * (x - s.x) + s.x * s.x, -3.2, 3.5, '#ed9840', 2)
-    point(s.x, s.x * s.x, '#d88827', 'Slope = ' + fmt(2 * s.x))
-  }
-  end()
+  curve((x) => x * x, view.ix(0), view.ix(W), purple)
+  grips[0](s.tangent ? at(s.x, s.x * s.x) : null)
+  if (!s.tangent) return
+  const tangent = (x) => 2 * s.x * (x - s.x) + s.x * s.x
+  line(at(view.ix(0), tangent(view.ix(0))), at(view.ix(W), tangent(view.ix(W))), marks[0], 2.8)
+  // The space inside the curve is always free.
+  const [px, py] = at(s.x, s.x * s.x),
+    side = Math.sign(s.x)
+  tag(
+    'Slope = ' + show(2 * s.x),
+    px - side * 24,
+    py - (side ? 26 : 36),
+    words[0],
+    ['left', 'center', 'right'][side + 1],
+  )
 }
+
 function affine(cs) {
   let [A, B, C] = cs,
     dx1 = B.x - A.x,
@@ -1387,52 +1071,59 @@ function affine(cs) {
   return { a, b, c, g }
 }
 function spatial() {
-  let s = state.spatial
-  shell(
-    'Spatial construction',
-    'Rotate the model with the sliders or drag to orbit',
-    key('Spheres', '#1672dd', true) +
-      key('Tangent planes', '#12a99b') +
-      key('Intersection line', '#884dd1'),
-    '<h2>Camera & layers</h2>' +
+  const s = state.spatial
+  shell({
+    layers:
+      layer('planes', 'Tangent planes', '#5b9bf0', s.planes) +
+      layer('line', 'Intersection line', ink, s.line),
+    panel:
+      '<h2>Camera</h2><div class="result" id="numbers"></div><div class="params">' +
       slider('yaw', 'Rotation', -180, 180, 1, s.yaw, '°') +
       slider('pitch', 'Elevation', 5, 80, 1, s.pitch, '°') +
       slider('zoom', 'Zoom', 0.6, 1.8, 0.05, s.zoom) +
-      check('planes', 'Show tangent planes', s.planes) +
-      check('line', 'Show intersection line', s.line) +
-      '<hr class="divider"><div id="spatial-note"></div><button class="outline small" style="width:100%;margin-top:14px" id="default-geometry">Use default circle geometry</button>',
-    '<h2>From 3D geometry to a 2D line</h2><p>Replace the three circles with spheres whose centers lie in the xy-plane. When the affine radius gradient is shorter than 1, the two planes z = ±R(x,y)/√(1 − |∇R|²) are tangent to all three spheres. Their common intersection lies in z = 0, on R = 0. Each pair’s external center therefore lies on that same line.</p><div class="callout">This 3D construction requires the displayed nondegeneracy condition. The 2D affine proof is more general.</div>',
-    mongeCode(),
-    '3D PROJECTION',
-  )
-  ;['yaw', 'pitch', 'zoom'].forEach((k) => bindSlider(k, s, k, updateSpatial, k === 'zoom' ? '' : '°'))
+      '</div><button class="tool" id="default-geometry">Use default circle geometry</button>',
+    tip: 'Drag to orbit',
+    picture: 'Three spheres on a floor with two tangent planes that meet in a line.',
+    insight:
+      '<h2>From 3D geometry to a 2D line</h2><p>Replace the three circles with spheres whose centers lie in the xy-plane. When the affine radius gradient is shorter than 1, the two planes <span class="math">z = ±R(x, y)/√(1 − |∇R|²)</span> are tangent to all three spheres. Their common intersection lies in z = 0, on R = 0. Each pair’s external center therefore lies on that same line.</p><p>This 3D construction requires the displayed nondegeneracy condition. The 2D affine proof is more general.</p>',
+    actions: `<button class="tool" data-module="monge">${icon('monge')}Open the 2D proof</button>`,
+  })
+  grips = []
+  // Every pixel of this picture is computed. While it moves, fewer pixels keep it
+  // smooth. As soon as it rests, it is sharp again.
+  const turn = () => {
+    sharpen(1.5e6)
+    updateSpatial()
+    clearTimeout(rest)
+    rest = setTimeout(() => {
+      sharpen()
+      draw()
+    }, 150)
+  }
+  ;['yaw', 'pitch', 'zoom'].forEach((k) => bindSlider(k, s, k, turn, k === 'zoom' ? '' : '°'))
   bindCheck('planes', s, 'planes', updateSpatial)
   bindCheck('line', s, 'line', updateSpatial)
   $('#default-geometry').onclick = () => {
     state.monge = copy(initial.monge)
     updateSpatial()
   }
-  canvas.style.cursor = 'grab'
+  const canvas = $('#graph')
+  canvas.classList.add('orbit')
   let start = null
   canvas.onpointerdown = (e) => {
+    if (e.button || !e.isPrimary) return
     start = { x: e.clientX, y: e.clientY, yaw: s.yaw, pitch: s.pitch }
     canvas.setPointerCapture(e.pointerId)
-    canvas.style.cursor = 'grabbing'
   }
   canvas.onpointermove = (e) => {
     if (!start) return
     s.yaw = ((start.yaw + (e.clientX - start.x) * 0.5 + 540) % 360) - 180
-    s.pitch = Math.max(5, Math.min(80, start.pitch + (e.clientY - start.y) * 0.4))
-    ;['yaw', 'pitch'].forEach((k) => {
-      $('#' + k).value = s[k]
-      $('#' + k + '-val').textContent = fmt(s[k], 0) + '°'
-    })
-    updateSpatial()
+    s.pitch = clamp(5, start.pitch + (e.clientY - start.y) * 0.4, 80)
+    setSlider('yaw', s.yaw, '°', 0)
+    setSlider('pitch', s.pitch, '°', 0)
+    turn()
   }
-  canvas.onpointerup = canvas.onpointercancel = () => {
-    start = null
-    canvas.style.cursor = 'grab'
-  }
+  canvas.onlostpointercapture = () => (start = null)
   updateSpatial()
   // JavaScript has drawn the view. Rust takes over as soon as it has loaded.
   if (!paintScene)
@@ -1442,23 +1133,26 @@ function spatial() {
     })
 }
 function updateSpatial() {
-  let a = affine(state.monge.circles)
-  $('#spatial-note').innerHTML =
-    a && a.g < 1 - 1e-8 && a.g > 1e-8
-      ? '<div class="formula small-formula">R = ' +
-        fmt(a.a, 3) +
-        'x ' +
-        (a.b < 0 ? '− ' : '+ ') +
-        fmt(Math.abs(a.b), 3) +
-        'y ' +
-        (a.c < 0 ? '− ' : '+ ') +
-        fmt(Math.abs(a.c), 3) +
-        '</div><div class="metrics">' +
-        metric('|∇R|', fmt(a.g, 4)) +
-        metric('Tangent planes', 'Valid') +
-        '</div><div class="callout">The purple line is where both planes intersect.</div>'
-      : '<div class="callout warn">These circle settings do not give two distinct intersecting tangent planes in this particular 3D construction. Reset circle geometry or use the more general 2D proof.</div>'
-  $('#snippet').textContent = mongeCode()
+  const s = state.spatial,
+    a = affine(state.monge.circles),
+    signed = (v) => (v < 0 ? ' − ' : ' + ') + fmt(Math.abs(v), 3)
+  if (a && a.g < 1 - 1e-8 && a.g > 1e-8) {
+    const r = 'R = ' + show(a.a, 3) + 'x' + signed(a.b) + 'y' + signed(a.c)
+    $('#numbers').innerHTML =
+      formulaBox(r, r.length) +
+      facts(['|∇R|', fmt(a.g, 4)], ['Tangent planes', 'Valid']) +
+      '<p class="note">The dark line is where both planes intersect.</p>'
+  } else
+    $('#numbers').innerHTML =
+      '<p class="note warn">These circle settings do not give two distinct intersecting tangent planes in this particular 3D construction. Reset circle geometry or use the more general 2D proof.</p>'
+  $('#state').textContent = 'xy-plane · orthographic projection'
+  $('#default-geometry').hidden =
+    JSON.stringify(state.monge.circles) === JSON.stringify(initial.monge.circles)
+  ask(
+    'What do the spheres look like from almost straight above?',
+    s.pitch >= 78 && 'Like the three circles of the 2D proof, with the same line beside them.',
+  )
+  showCode(mongeCode())
   draw()
 }
 function drawSpatial() {
@@ -1466,8 +1160,7 @@ function drawSpatial() {
     cs = state.monge.circles,
     a = affine(cs),
     good = a && a.g < 1 - 1e-8 && a.g > 1e-8
-  ctx.clearRect(0, 0, W, H)
-  ctx.fillStyle = '#f8fafc'
+  ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, W, H)
   let xmin = Math.min(...cs.map((c) => c.x - c.r)) - 2,
     xmax = Math.max(...cs.map((c) => c.x + c.r)) + 2,
@@ -1488,8 +1181,8 @@ function drawSpatial() {
     pitch = (s.pitch * Math.PI) / 180,
     sc =
       Math.min(
-        W / (Math.max(xmax - xmin, ymax - ymin) * 1.5),
-        H / (Math.max(xmax - xmin, ymax - ymin) * 1.2),
+        W / (Math.max(xmax - xmin, ymax - ymin) * 1.32),
+        H / (Math.max(xmax - xmin, ymax - ymin) * 1.12),
       ) * s.zoom
   function pr(p) {
     let x = p[0] - cx,
@@ -1503,35 +1196,22 @@ function drawSpatial() {
       v * Math.cos(pitch) - z * Math.sin(pitch),
     ]
   }
-  function poly(points, color, stroke, width = 1) {
-    let pp = points.map(pr)
-    ctx.beginPath()
-    pp.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])))
-    ctx.closePath()
-    if (color) {
-      ctx.fillStyle = color
-      ctx.fill()
-    }
-    if (stroke) {
-      ctx.strokeStyle = stroke
-      ctx.lineWidth = width
-      ctx.stroke()
-    }
-  }
-  function edge(a, b, color, width = 1) {
-    let p = pr(a),
-      q = pr(b)
-    linePx(p[0], p[1], q[0], q[1], color, width)
-  }
+  const poly = (points, fill, stroke, width = 1) =>
+    path(
+      points.map((p) => pr(p)),
+      stroke,
+      width,
+      { fill, close: true },
+    )
   let step = Math.max(1, Math.ceil(Math.max(xmax - xmin, ymax - ymin) / 15))
   // Rust measures depth at every pixel. The labels below use the same camera.
   if (paintScene)
     try {
-      const dpr = canvas.width / W
+      const density = ctx.canvas.width / W
       paintScene(
         ctx,
-        [yaw, pitch, sc * dpr, cx, cy, dpr],
-        [xmin, xmax, ymin, ymax, step],
+        [yaw, pitch, sc * density, cx, cy, density],
+        [xmin, xmax, ymin, ymax, gridShown() ? step : 0],
         cs.flatMap((c) => [c.x, c.y, c.r]),
         good && s.planes ? [a.a, a.b, a.c] : [],
       )
@@ -1552,7 +1232,7 @@ function drawSpatial() {
         let z = (x, y) => (sign * (a.a * x + a.b * y + a.c)) / den
         // Every ball touches this plane from the same side, so the plane is in
         // front of all of them or behind all of them. It also crosses the floor
-        // at the purple line. Only Rust draws that part exactly.
+        // at the dark line. Only Rust draws that part exactly.
         let front = sign * Math.sin(pitch) + slope * Math.cos(pitch) > 0
         addFace(
           front ? 2 : -2,
@@ -1562,8 +1242,8 @@ function drawSpatial() {
             [xmax, ymax, z(xmax, ymax)],
             [xmin, ymax, z(xmin, ymax)],
           ],
-          sign > 0 ? '#1cb6ab26' : '#4c8ce526',
-          sign > 0 ? '#139b91' : '#4b80ca',
+          '#5b9bf026',
+          '#5a8fdb',
         )
       }
     }
@@ -1576,9 +1256,9 @@ function drawSpatial() {
         ]
       }
       let rgb = [
-        [22, 114, 221],
-        [18, 169, 155],
-        [237, 152, 64],
+        [250, 135, 59],
+        [8, 181, 161],
+        [119, 87, 250],
       ][i]
       for (let k = 0; k < 18; k++)
         for (let j = 0; j < 28; j++) {
@@ -1591,8 +1271,12 @@ function drawSpatial() {
               Math.sin((t + t2) / 2) * Math.sin((p + p2) / 2),
               Math.cos((t + t2) / 2),
             ],
-            shade = 0.62 + 0.38 * Math.max(0, normal[0] * 0.35 - normal[1] * 0.4 + normal[2] * 0.8)
-          let fill = 'rgb(' + rgb.map((v) => Math.round(v * shade + 30 * (1 - shade))).join(',') + ')'
+            facing = Math.max(0, normal[0] * 0.35 - normal[1] * 0.4 + normal[2] * 0.8)
+          const color = rgb.map((v, k) => {
+            const lit = v + ([60, 50, 120][k] - v) * 0.3 * (1 - facing)
+            return Math.round(lit + (255 - lit) * 0.45 * facing ** 16)
+          })
+          const fill = 'rgb(' + color + ')'
           addFace(k < 9 ? 1 : -1, [sphere(t, p), sphere(t, p2), sphere(t2, p2), sphere(t2, p)], fill, fill)
         }
     })
@@ -1607,44 +1291,37 @@ function drawSpatial() {
         [xmax, ymax, 0],
         [xmin, ymax, 0],
       ],
-      '#d6e2ec80',
-      '#afc1d399',
+      '#dcd7fa73',
+      '#b9b4d8b3',
     )
-    for (let x = Math.ceil(xmin); x < xmax; x += step) edge([x, ymin, 0], [x, ymax, 0], '#afc1d399')
-    for (let y = Math.ceil(ymin); y < ymax; y += step) edge([xmin, y, 0], [xmax, y, 0], '#afc1d399')
+    const edge = (a, b) => line(pr(a), pr(b), '#b9b4d8b3', 1)
+    if (gridShown()) {
+      for (let x = Math.ceil(xmin); x < xmax; x += step) edge([x, ymin, 0], [x, ymax, 0])
+      for (let y = Math.ceil(ymin); y < ymax; y += step) edge([xmin, y, 0], [xmax, y, 0])
+    }
     show(faces.filter((f) => f.layer > 0))
   }
   if (good && s.line) {
-    let p = [(-a.c * a.a) / (a.g * a.g), (-a.c * a.b) / (a.g * a.g), 0],
+    let p = [(-a.c * a.a) / (a.g * a.g), (-a.c * a.b) / (a.g * a.g)],
       ux = -a.b / a.g,
       uy = a.a / a.g,
-      L = Math.max(xmax - xmin, ymax - ymin) * 1.1
-    edge([p[0] - ux * L, p[1] - uy * L, 0], [p[0] + ux * L, p[1] + uy * L, 0], '#884dd1', 3)
-    let hs = pairs.map(([i, j]) => center(cs[i], cs[j]))
-    hs.forEach((h, i) => {
+      L = Math.max(xmax - xmin, ymax - ymin) * 4
+    line(pr([p[0] - ux * L, p[1] - uy * L, 0]), pr([p[0] + ux * L, p[1] + uy * L, 0]), ink, 3.5)
+    pairs.forEach(([i, j], k) => {
+      const h = center(cs[i], cs[j])
       if (!h) return
-      let p = pr([h.x, h.y, 0])
-      if (p[0] < 5 || p[0] > W - 5 || p[1] < 5 || p[1] > H - 5) return
-      ctx.fillStyle = '#884dd1'
-      ctx.beginPath()
-      ctx.arc(p[0], p[1], 4, 0, 7)
-      ctx.fill()
-      ctx.font = 'bold 11px system-ui'
-      ctx.fillText('H' + ['AB', 'AC', 'BC'][i], p[0] + 7, p[1] - 7)
+      const [x, y] = pr([h.x, h.y, 0])
+      dot([x, y], ink)
+      text('H', x + 14, y - 15, { size: 18, weight: 780, align: 'left' })
+      text(['AB', 'AC', 'BC'][k], x + 28, y - 10, { size: 12.5, align: 'left' })
     })
   }
   cs.forEach((c, i) => {
-    let p = pr([c.x, c.y, c.r])
-    ctx.fillStyle = '#29425f'
-    ctx.font = 'bold 13px system-ui'
-    ctx.textAlign = 'center'
-    ctx.fillText(names[i], p[0], p[1] - 9)
+    const [x, y] = pr([c.x, c.y, c.r])
+    text(names[i], x, y - 18, { size: 21, weight: 780 })
   })
-  ctx.fillStyle = '#63778a'
-  ctx.font = '12px system-ui'
-  ctx.textAlign = 'left'
-  ctx.fillText('xy-plane · orthographic projection', 13, 19)
 }
+
 const examples = {
   triangles: triangleProgram,
   algebra: () => algebraCode(state.algebra),
@@ -1657,39 +1334,60 @@ const examples = {
   hello: () =>
     'print("Hello, Math-Lab!")\n\n# Change the numbers below and run again.\na = 6\nb = 3\nprint("Sum:", a + b)\nprint("Product:", a * b)\nprint("Power:", a ** b)',
 }
+// Color text, comments, keywords and numbers in Python code.
+function colorCode(code) {
+  const token =
+    /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(#.*)|\b(import|as|from|def|return|for|while|in|if|elif|else|and|or|not|print|range|sum|True|False|None)\b|\b(\d+(?:\.\d+)?)\b/g
+  let html = '',
+    end = 0
+  for (const m of code.matchAll(token)) {
+    const kind = ['string', 'comment', 'word', 'number'][m.slice(1).findIndex(Boolean)]
+    html += safe(code.slice(end, m.index)) + `<i class="${kind}">${safe(m[0])}</i>`
+    end = m.index + m[0].length
+  }
+  return html + safe(code.slice(end))
+}
+const showCode = (code) => ($('#snippet').innerHTML = colorCode(code))
 function python() {
   if (!pythonCode) pythonCode = examples[state.python.example]?.() || examples.algebra()
-  $('#content').innerHTML =
-    '<div class="python-layout"><section class="code-panel"><div class="code-head"><h2>Python editor</h2><span class="chip">EDITABLE</span></div><div style="padding:0 18px 10px"><label for="example" class="hint">Choose an example</label><select id="example" class="select"><option value="triangles">Triangles · Area proof with SymPy</option><option value="hello">Getting started · Python basics</option><option value="algebra">Algebra · SymPy</option><option value="monge">Geometry · NumPy</option><option value="pythagoras">Pythagorean theorem · SymPy</option><option value="trig">Trigonometry · NumPy</option><option value="calculus">Calculus · SymPy</option><option value="plot">Plotting · Matplotlib</option></select></div><textarea id="editor" spellcheck="false" aria-label="Python source code"></textarea><div class="python-actions"><button id="run" class="primary">▶ Run Python</button><button id="stop" class="outline small">Stop</button><span id="python-state"></span></div></section><section class="panel"><h2>Output</h2><p class="hint" style="margin:4px 0 14px">Results from the local Python runtime</p><div class="output" id="output" role="status"></div><img id="plot-image" class="plot-image hidden" alt="Matplotlib chart output"><div class="callout">The first run downloads Python and requested packages. Depending on your connection, it may take a little while. A worker runs your code locally in this browser.</div></section><section class="insight wide"><h2>Learn by changing code</h2><p>Start with the basics example, modify one line at a time, and predict the result. SymPy handles exact algebra, NumPy provides numerical arrays, and Matplotlib draws figures. The live experiments use JavaScript for instant response; the workspace lets you learn the equivalent Python code.</p></section></div>'
-  if (state.python.example === 'triangles') {
-    $('.python-layout .insight').innerHTML =
-      '<h2>Where did x go?</h2><p>The perpendicular splits the base into lengths x and b − x. Each piece is half of a rectangle. Add their areas and SymPy cancels the x terms. Try changing one point, then run the code again.</p><button class="tool" style="margin-top:12px" data-module="triangles">← Back to your triangle</button>'
+  closePaper()
+  $('#content').replaceChildren($('#workspace').content.cloneNode(true))
+  $('#insight').innerHTML =
+    state.python.example === 'triangles'
+      ? '<h2>Where did x go?</h2><p>The perpendicular splits the base into lengths x and b − x. Each piece is half of a rectangle. Add their areas and SymPy cancels the x terms. Try changing one point, then run the code again.</p><button class="tool" data-module="triangles">Back to your triangle</button>'
+      : '<h2>Learn by changing code</h2><p>Start with the basics example, modify one line at a time, and predict the result. SymPy handles exact algebra, NumPy provides numerical arrays, and Matplotlib draws figures. The live experiments use JavaScript for instant response; the workspace lets you learn the equivalent Python code.</p>'
+  // The colored copy under the text field also gives the field its height.
+  const write = (code) => {
+    pythonCode = code
+    $('#colored').innerHTML = colorCode(code) + '\n'
   }
-  $('#example').value = state.python.example
   $('#editor').value = pythonCode
-  $('#editor').oninput = (e) => (pythonCode = e.target.value)
-  $('#example').onchange = (e) => {
-    state.python.example = e.target.value
-    pythonCode = examples[e.target.value]()
-    runOutput = lastPlot = lastStatus = ''
+  write(pythonCode)
+  $('#editor').oninput = (e) => write(e.target.value)
+  $('#example').value = state.python.example
+  $('#example-name').textContent = $('#example').selectedOptions[0].text
+  const load = (example) => {
+    state.python.example = example
+    pythonCode = runOutput = lastPlot = lastStatus = ''
     python()
   }
+  $('#example').onchange = (e) => load(e.target.value)
+  $('#reset').onclick = () => load(state.python.example)
   $('#run').onclick = runPython
   $('#stop').onclick = stopPython
   showPythonResult()
 }
 function showPythonResult() {
   if (active !== 'python') return
-  $('#output').textContent = runOutput || 'Run an example to see the result here.'
+  $('#output').textContent = runOutput || (working ? '' : 'Run an example to see the result here.')
+  $('#output').classList.toggle('empty', !runOutput)
+  $('#output').classList.toggle('failed', lastStatus === 'Execution failed')
+  $('#output').setAttribute('aria-busy', working)
   $('#python-state').textContent = lastStatus || (worker ? 'Python workspace ready' : 'Runtime not loaded')
-  $('#example').disabled = working
-  $('#run').disabled = working
+  $('#example').disabled = $('#run').disabled = $('#reset').disabled = working
   $('#stop').disabled = !working
-  $('#reset').disabled = working
-  let img = $('#plot-image')
-  img.classList.toggle('hidden', !lastPlot)
-  if (lastPlot) img.src = 'data:image/png;base64,' + lastPlot
-  else img.removeAttribute('src')
+  $('#plot-image').hidden = !lastPlot
+  if (lastPlot) $('#plot-image').src = 'data:image/png;base64,' + lastPlot
 }
 function runPython() {
   if (working) return
@@ -1746,22 +1444,23 @@ function stopPython() {
   showPythonResult()
 }
 function draw() {
-  if (!ctx || !W || !H || active === 'python') return
-  ;(
-    ({
-      algebra: drawAlgebra,
-      monge: drawMonge,
-      pythagoras: drawPythagoras,
-      trig: drawTrig,
-      calculus: drawCalculus,
-      spatial: drawSpatial,
-    })[active] || (() => {})
-  )()
+  if (!W) return
+  ;({
+    algebra: drawAlgebra,
+    monge: drawMonge,
+    pythagoras: drawPythagoras,
+    trig: drawTrig,
+    calculus: drawCalculus,
+    spatial: drawSpatial,
+  })[active]()
+  writeNumbers()
 }
 function render() {
-  drag = null
-  canvas = null
-  ctx = null
+  cancelAnimationFrame(frame)
+  clearTimeout(rest)
+  closePaper()
   ;({ triangles, algebra, monge, pythagoras, trig, calculus, spatial, python })[active]()
 }
 selectModule(location.hash.slice(1) || 'triangles', false)
+// Letters drawn before the fonts are ready would keep the fallback font.
+Promise.all(['700 16px DM', '800 16px Manrope'].map((font) => document.fonts.load(font))).then(draw)
