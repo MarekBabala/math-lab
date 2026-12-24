@@ -7,7 +7,8 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Part of the site | Runs on | Files |
 | :--- | :--- | :--- |
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
-| Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`digits.mjs`](../digits.mjs) |
+| Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
+| Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`lines.js`](../lines.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry, Calculus | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
@@ -30,6 +31,18 @@ The drawing also grows with the window. On a large screen the letters, lines and
 An ordinary number in JavaScript is full after about 16 digits. In **Point**, visitors can go ten times closer a hundred times, and every step needs one more digit.
 
 So [`digits.mjs`](../digits.mjs) counts in whole numbers instead. JavaScript calls them `BigInt`, and they can be as long as you like. The place of a point is its distance from 0, counted in steps of 1/10<sup>120</sup>. ⅓ is then 10<sup>120</sup> divided by 3. Newton’s method gives √2, and a formula that John Machin found in 1706 gives π. The tests compare the first hundred digits of √2 and π with published tables.
+
+On the way there, the camera flies. Its depth is a single number: 3 means that one step on the ruler is 1/1000 long, and between two rulers the number has a fraction. The marks, their numbers, the dots of the paper and the pencil drawings in [`things.js`](../things.js) all follow from it. The drawings have their true size, if 1 is 1 cm, from a ladybug down to a proton.
+
+## Solving is a film
+
+In **Equations**, [`equations.mjs`](../equations.mjs) reads what a visitor types. It counts in fractions, so ⅓ stays ⅓ and no answer is off by a rounding error. Then it solves the equations one step at a time, like a person would on paper.
+
+[`solver.js`](../solver.js) turns these steps into a film. It works out in advance which number flies where, and when. The film has one clock, and everything on the screen depends only on the time it shows: the numbers in the air, the rows, the lines and the planes. That is why it can stop at any moment, go one step ahead, or run backwards under your hand.
+
+Every step changes the equations, but never their answer. You can see it in the graph: the lines turn, and their crossing stays where it is. [`lines.js`](../lines.js) draws that for one and two variables, and [`planes.js`](../planes.js) for three.
+
+Planes cut through each other, so none of them is completely in front. `planes.js` cuts every plane along the others and paints the parts from back to front. After **New numbers** it also looks for a side from which no plane is seen edge-on, because it would look like a line there.
 
 ## Pieces of paper
 
@@ -55,7 +68,7 @@ A new lesson gets the look, the full screen button, the challenge strip and the 
    - One returns the Python program with the numbers of the current drawing.
 3. Add an entry to `modules` at the top of [`app.js`](../app.js): the title, a sentence about the lesson, the start values and the three functions as `open`, `draw` and `code`.
 
-For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point** and **Pythagorean theorem** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
+For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations** and **Pythagorean theorem** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
 
 ## Rust in the 3D lesson
 
@@ -112,6 +125,6 @@ The first build downloads the exact compiler named in `rust-toolchain.toml` and 
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 500 equations and 1,000 systems, no step changes the answer. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
 | `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |

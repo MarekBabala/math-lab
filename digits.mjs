@@ -35,10 +35,22 @@ export function onRuler(point, k) {
 }
 // The place `tenths` of a step along ruler k, as a whole number of 1/10^(k + 1).
 const count = (point, k, tenths) => (point / power(places - k + 1)) * 100n + BigInt(tenths)
-function write(n, digits) {
+export function write(n, digits) {
+  if (n < 0n) return '−' + write(-n, digits)
   const all = String(n).padStart(digits + 1, '0')
   return digits ? all.slice(0, -digits) + '.' + all.slice(-digits) : all
 }
+// The last mark of ruler k before a place, as a whole number of steps, and how far
+// behind it the place lies, from 0 to 1.
+export function lastMark(place, k) {
+  const step = power(places - k),
+    n = place / step
+  return [n, Number(((place - n * step) * power(12)) / step) / 1e12]
+}
+// How far it is from one place to another, and a place on the way there.
+export const distance = (from, to) => Number(((to - from) * power(15)) / one) / 1e15
+export const onTheWay = (from, to, share) =>
+  from + ((to - from) * BigInt(Math.round(share * 1e12))) / power(12)
 export const address = (point, k, tenths) => write(count(point, k, tenths), k + 1)
 // The ends of ruler k.
 export const ends = (point, k) => {

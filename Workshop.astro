@@ -12,8 +12,8 @@ const sigmaIcon = 'data:image/svg+xml,' + encodeURIComponent(
   '<path fill="#ffffff" d="M11 7H29V11H17L24 20L17 29H29V33H11V29.5L18.5 20L11 10.5Z"/>' +
   '</svg>'
 )
-const labs = [['point','Point'],['algebra','Algebra'],['monge','Geometry'],['triangles','Triangles'],['pythagoras','Pythagorean theorem'],['trig','Trigonometry'],['calculus','Calculus'],['spatial','3D mathematics']]
-const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','Getting started · Python basics'],['point','Point · SymPy'],['algebra','Algebra · SymPy'],['monge','Geometry · NumPy'],['pythagoras','Pythagorean theorem · SymPy'],['trig','Trigonometry · NumPy'],['calculus','Calculus · SymPy'],['plot','Plotting · Matplotlib']]
+const labs = [['point','Point'],['equations','Equations'],['algebra','Algebra'],['monge','Geometry'],['triangles','Triangles'],['pythagoras','Pythagorean theorem'],['trig','Trigonometry'],['calculus','Calculus'],['spatial','3D mathematics']]
+const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','Getting started · Python basics'],['point','Point · SymPy'],['equations','Equations · SymPy'],['algebra','Algebra · SymPy'],['monge','Geometry · NumPy'],['pythagoras','Pythagorean theorem · SymPy'],['trig','Trigonometry · NumPy'],['calculus','Calculus · SymPy'],['plot','Plotting · Matplotlib']]
 ---
 <!doctype html>
 <html lang="en">
@@ -68,8 +68,9 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
 <h2>Explore MathLab</h2>
 <p>Choose a subject on the left. Move the points or change a slider, then predict what will happen next.</p>
 <h3>Draw and play</h3><p>Drag any point that has a colored halo, or select it and use the arrow keys. Hold Shift for larger steps. In Triangles, choose Draw triangle and place three corners on the board.</p>
+<h3>Solve equations</h3><p>In Equations, choose one, two or three variables. Drag a line, or click an equation and type your own. Press Enter or Solve it, and stop or go back whenever you like.</p>
 <h3>Solve the puzzle</h3><p>Pythagorean theorem has a second tab with five pieces of paper. Drag them into the big square. With the keyboard, select a piece and press Enter.</p>
-<h3>Follow the proof</h3><p>In Point and Triangles, play, pause or scrub through the animation. In Geometry and Pythagorean theorem, go through the numbered steps. The circular arrow takes any lesson back to its start.</p>
+<h3>Follow the proof</h3><p>In Point, Equations and Triangles, play, pause or scrub through the animation. In Geometry and Pythagorean theorem, go through the numbered steps. The circular arrow takes any lesson back to its start.</p>
 <h3>Try Python</h3><p>Every lesson opens in Python with the numbers of your current drawing. Run it, change a number, then run it again. The first run downloads Python and its math packages.</p>
 </dialog>
 
@@ -120,6 +121,6 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
   </div>
 </template>
 
-<template id="icons">{['play','pause','next','reset','spatial','monge','zoom','target','pythagoras','puzzle'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
+<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
 <script>import './app.js'</script>
 </body></html>

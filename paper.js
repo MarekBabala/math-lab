@@ -107,11 +107,11 @@ export function clear() {
   curves = []
 }
 export function setView(sx, sy, ix, iy) {
-  view = { sx, sy, ix, iy }
+  view = { sx, sy, ix, iy, scale: [sx(1) - sx(0), sy(0) - sy(1)] }
 }
 
 // Fit a range of numbers between the tools and the captions, then draw the dots.
-export function sheet([x0, x1], [y0, y1], { equal = false, axes = true, cell, room = margins } = {}) {
+export function sheet([x0, x1], [y0, y1], { equal = false, axes = true, names, cell, room = margins } = {}) {
   const { side, top, bottom } = room
   const wide = W - 2 * side,
     high = H - top - bottom
@@ -132,7 +132,11 @@ export function sheet([x0, x1], [y0, y1], { equal = false, axes = true, cell, ro
     y = equal ? x : gap(sy)
   dots(x, y)
   if (axes)
-    drawAxes(ticks(spread(x, sx), view.ix(0), view.ix(W)), ticks(spread(y, sy), view.iy(H), view.iy(0)))
+    drawAxes(
+      ticks(spread(x, sx), view.ix(0), view.ix(W)),
+      ticks(spread(y, sy), view.iy(H), view.iy(0)),
+      names,
+    )
 }
 // Glide to a new scale instead of jumping. Hold still while a handle is held.
 function glide(goal) {
@@ -181,13 +185,23 @@ export function dots(stepX, stepY) {
 export const axis = (from, to) => line(from, to, '#aeadc4', 1.5)
 // A small gray number. It is written when the rest of the drawing is finished.
 export const number = (label, x, y, align = 'center') => numbers.push([label, x, y, align])
-// Numbers sit next to the axes, or at the edge when an axis is out of sight.
-function drawAxes(xs, ys) {
+// Numbers sit next to the axes, or at the edge when an axis is out of sight. With names,
+// the axes end in arrows.
+function drawAxes(xs, ys, names) {
   const { top, bottom } = margins
   const x = Math.round(view.sx(0)) + 0.5,
     y = Math.round(view.sy(0)) + 0.5
-  axis([0, y], [W, y])
-  axis([x, 0], [x, H])
+  if (names) {
+    const [right, up] = [W - 14, top - 18]
+    arrow([0, y], [right, y])
+    arrow([x, H], [x, up])
+    text(names[0], right - 6, y - 19, { size: 20, weight: 800 })
+    text(names[1], x + 19, up + 5, { size: 20, weight: 800 })
+    covered.push([right - 6, y, 26, 24], [x, up + 5, 24, 20])
+  } else {
+    axis([0, y], [W, y])
+    axis([x, 0], [x, H])
+  }
   const row = clamp(top, y + 15, H - bottom + 12),
     column = clamp(30, x - 9, W - 10)
   for (const [v, label] of xs) if (v && view.sx(v) > 16 && view.sx(v) < W - 16) number(label, view.sx(v), row)
@@ -195,8 +209,8 @@ function drawAxes(xs, ys) {
     if (v && view.sy(v) > top - 8 && view.sy(v) < H - bottom + 8) number(label, column, view.sy(v), 'right')
   if (row === y + 15 && column === x - 9) number('0', column, row, 'right')
 }
-// Numbers come last. Where a value, a handle or a curve is in the way, the number
-// is left out.
+// Numbers come last. Where a value, a handle, a curve or another number is in the way,
+// the number is left out.
 export function writeNumbers() {
   for (const [label, x, y, align] of numbers) {
     const middle = align === 'right' ? x - 8 : x
@@ -209,8 +223,10 @@ export function writeNumbers() {
     if (
       !crossed &&
       !covered.some(([X, Y, wide, high]) => Math.abs(middle - X) < wide && Math.abs(y - Y) < high)
-    )
+    ) {
       text(label, x, y, { size: 12.5, weight: 560, color: gray, align })
+      covered.push([middle, y, 17, 12])
+    }
   }
 }
 
@@ -219,6 +235,12 @@ export function writeNumbers() {
 export const at = (x, y) => [view.sx(x), view.sy(y)]
 export const corners = (...list) => list.flatMap((x, i) => (i % 2 ? [] : [at(x, list[i + 1])]))
 export const line = (from, to, ...style) => path([from, to], ...style)
+export function arrow(from, to, color = '#9a99b3', width = 1.8) {
+  const turn = Math.atan2(to[1] - from[1], to[0] - from[0]),
+    barb = (by) => [to[0] - 10 * Math.cos(turn + by), to[1] - 10 * Math.sin(turn + by)]
+  line(from, to, color, width)
+  path([barb(0.45), to, barb(-0.45)], color, width)
+}
 export function path(points, color, width = 2, { dash = [], fill, close = !!fill } = {}) {
   ctx.beginPath()
   points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
@@ -241,6 +263,29 @@ export function curve(f, from, to, color, width = 3.5, dash) {
   points.push(at(to, f(to)))
   curves.push(points)
   path(points, color, width, { dash })
+}
+// All points with a·x + b·y = d. The result is the part of the line on the paper.
+export function straight([a, b, d], color, width = 3.5, style) {
+  const [u, v] = [a / view.scale[0], b / view.scale[1]],
+    size = Math.hypot(u, v)
+  if (size < 1e-9) return null
+  // The place on the line that is closest to the middle of the paper, and the way to go.
+  const [cx, cy] = [view.ix(W / 2), view.iy(H / 2)],
+    off = (d - a * cx - b * cy) / size,
+    middle = [W / 2 + (off * u) / size, H / 2 - (off * v) / size],
+    [dx, dy] = [v / size, u / size],
+    reach = W + H,
+    points = []
+  for (let way = -reach; way <= reach; way += 4) {
+    const [x, y] = [middle[0] + dx * way, middle[1] + dy * way]
+    if (x > -8 && x < W + 8 && y > -8 && y < H + 8) points.push([x, y])
+  }
+  if (points.length < 2) return null
+  if (color) {
+    curves.push(points)
+    path([points[0], points.at(-1)], color, width, style)
+  }
+  return [points[0], points.at(-1)]
 }
 export function disc([x, y], r, fill, stroke, width = 2.5) {
   ctx.beginPath()
@@ -271,10 +316,13 @@ export function text(string, x, y, { color = ink, size = 17, weight = 720, align
 // A value on its own slip of paper, which keeps it readable on top of lines. A
 // `spare` value is left out when it would cover another one or a handle. The result
 // tells whether it is there.
-export function tag(string, x, y, color, align = 'center', spare = false) {
-  const { top, bottom } = margins
+export function tagWidth(string) {
   ctx.font = '700 15px DM, Greek, sans-serif'
-  const w = ctx.measureText(string).width + 18
+  return ctx.measureText(string).width + 18
+}
+export function tag(string, x, y, color, align = 'center', spare = false) {
+  const { top, bottom } = margins,
+    w = tagWidth(string)
   x = clamp(8, x - w * { left: 0, center: 0.5, right: 1 }[align], W - w - 8)
   y = clamp(top - 12, y, H - bottom + 14)
   if (
@@ -302,6 +350,9 @@ export function tag(string, x, y, color, align = 'center', spare = false) {
 // The part of a slider before its thumb is colored in.
 export const fillTrack = (input) =>
   input.style.setProperty('--fill', (input.value - input.min) / (input.max - input.min))
+
+// True while a handle or a piece is in the visitor's hand
+export const holding = () => !!held
 
 // Things to drag are real buttons, so they work with a mouse, a finger and arrow
 // keys. `move` gets the numbers at the new place, and `drop` runs when the visitor
@@ -331,7 +382,7 @@ function drag(button, label, move, step, drop) {
     const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]
     if (!go) return
     e.preventDefault()
-    const by = step * (e.shiftKey ? 4 : 1)
+    const by = (step.call ? step() : step) * (e.shiftKey ? 4 : 1)
     move(view.ix(place[0]) + go[0] * by, view.iy(place[1]) + go[1] * by)
   }
   button.onkeyup = (e) => {

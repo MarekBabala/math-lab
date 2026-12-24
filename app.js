@@ -1,6 +1,10 @@
 import { triangles, leaveTriangles, triangleProgram } from './triangles.js'
-import { openZoom, drawZoom, zoomCode, openExact, drawExact, exactCode } from './point.js'
+import { openZoom, drawZoom, zoomCode } from './point.js'
+import { openExact, drawExact, exactCode } from './exact.js'
 import { puzzleStart, openPuzzle, drawPuzzle, puzzleCode } from './puzzle.js'
+import { solverStart, solverCode } from './solver.js'
+import { openLines, drawLines } from './lines.js'
+import { openPlanes, drawPlanes } from './planes.js'
 import { loadPainter } from './kernel.js'
 import {
   ink,
@@ -94,6 +98,23 @@ const modules = {
     description: 'Drag a corner or draw your own triangle to discover what stays the same.',
     open: triangles,
     code: triangleProgram,
+  },
+  equations: {
+    heading: 'Equation solver',
+    description: 'Drag the lines or type your own equations. Then watch how the numbers find the answer.',
+    start: solverStart,
+    parts: [
+      { id: '', name: '1 variable', icon: 'one', open: openLines, draw: drawLines, code: solverCode },
+      { id: 'two', name: '2 variables', icon: 'two', open: openLines, draw: drawLines, code: solverCode },
+      {
+        id: 'three',
+        name: '3 variables',
+        icon: 'three',
+        open: openPlanes,
+        draw: drawPlanes,
+        code: solverCode,
+      },
+    ],
   },
   algebra: {
     heading: 'Quadratic explorer',
@@ -202,6 +223,8 @@ function selectModule(place, updateHash = true) {
   let [id, part = ''] = place.split('/')
   if (!Object.hasOwn(modules, id)) id = 'triangles'
   if (active === 'triangles') leaveTriangles()
+  // A text field wants to finish its work while its own lesson is still open.
+  if (document.activeElement?.matches('#content input')) document.activeElement.blur()
   active = id
   const m = modules[id]
   if (m.parts)

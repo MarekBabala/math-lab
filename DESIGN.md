@@ -283,6 +283,10 @@ It starts with the main result in a tinted box, continues with two numbers side 
 
 A proof in steps starts with numbered circles: the current one is purple, finished ones are light purple. The buttons for the next step come last. A proof that runs by itself has a slider for its progress, and a purple button that plays and pauses it.
 
+### Equations
+
+An equation is a row with a thin border, in the dark shade of its line or plane. It is a text field: a small pencil on the right says so, and a click shows what the visitor typed. The numbers of a system stand in columns, so equal letters are below each other. While a row changes, it has the pale shade of its color. An answer box says "x = ?" until its number arrives.
+
 ### Challenge strip
 
 A ruler and a pencil, one question, and sometimes an answer field or a button that shows the answer. It turns mint as soon as the drawing answers the question, and then says what the visitor found out.
@@ -294,6 +298,16 @@ Dark ink with colored Python. The same card shows the example below a lesson and
 ### Focus
 
 A 3px ring in light purple, 2px away from the element. On sliders and handles it sits around the thumb, so it never covers a label.
+
+## Movement
+
+Movement shows where something comes from. A number that changes sides flies there, with two pale copies behind it. A new number drops into its place. A line or plane turns while its equation changes.
+
+- A flying number takes 0.75 seconds. A movement that a visitor starts begins at once.
+- Everything starts and ends slowly. A movement that is interrupted goes on from where it is.
+- A long movement has a slider and a button that stops it.
+- Things that pass by, such as the drawings in Point, are drawn in pencil gray. Color belongs to the math.
+- With less movement, the result is there at once. Nothing flies, turns or swells.
 
 ## Do's and Don'ts
 

@@ -26,9 +26,10 @@ A live drawing, the proof behind it and working Python sit side by side in one p
 
 ## Capabilities and Constraints
 
-- Eight lessons: Point, Algebra, Geometry (Monge's theorem), Triangles, Pythagorean theorem, Trigonometry, Calculus and 3D mathematics. A ninth page is the Python workspace.
-- A lesson with several ideas has tabs: two in Point, three in Triangles and two in Pythagorean theorem. Every tab has its own address, such as `#pythagoras/puzzle`, except those in Triangles.
+- Nine lessons: Point, Equations, Algebra, Geometry (Monge's theorem), Triangles, Pythagorean theorem, Trigonometry, Calculus and 3D mathematics. A tenth page is the Python workspace.
+- A lesson with several ideas has tabs: two in Point, three in Equations, three in Triangles and two in Pythagorean theorem. Every tab has its own address, such as `#pythagoras/puzzle`, except those in Triangles.
 - JavaScript draws the lessons, Rust paints the 3D view, and Python runs through Pyodide.
+- Equations solves straight lines and planes with one, two or three variables. Curves with x² and x³ are planned.
 - The repository is public. Pupils' or school data must never be added to it.
 - Undecided: whether the school's angle measurements become a lesson. No data file exists yet.
 
