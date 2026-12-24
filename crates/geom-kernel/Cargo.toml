@@ -1,0 +1,21 @@
+[package]
+name = "geom-kernel"
+version = "0.1.0"
+edition = "2024"
+description = "Paints Math-Lab's 3D view of Monge's theorem"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wasm-bindgen = "=0.2.130"
+
+# Leave out the tool versions so that every computer builds the same file.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O", "--strip-producers"]
+
+# kernel.js says where the compiled file is. Without this, Vite would also pack
+# a copy into the page.
+[package.metadata.wasm-pack.profile.release.wasm-bindgen]
+omit-default-module-path = true

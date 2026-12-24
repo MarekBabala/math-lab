@@ -1,5 +1,5 @@
 import { defineConfig } from 'astro/config'
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync } from 'node:fs'
 
 // The public repository serves main at its root. Keep the editable files
 // together and let Astro bundle Workshop.astro into a single HTML page.
@@ -20,7 +20,12 @@ export default defineConfig({
       'astro:config:setup': ({ injectRoute }) => {
         injectRoute({ pattern: '/', entrypoint: './Workshop.astro' })
       },
-      'astro:build:done': () => copyFileSync('dist/index.html', 'index.html')
+      'astro:build:done': () => {
+        copyFileSync('dist/index.html', 'index.html')
+        // Only the preview needs this copy. Everywhere else the file is in place.
+        const rust = 'crates/geom-kernel/pkg/geom_kernel_bg.wasm'
+        cpSync(rust, 'dist/' + rust)
+      }
     }
   }]
 })

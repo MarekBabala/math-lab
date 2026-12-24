@@ -7,6 +7,10 @@ __pycache__/
 node_modules/
 .astro/
 dist/
+target/
 .env
 *.log
 .sites-runtime/
+
+# Tools for Claude Code, installed on each computer
+.claude/

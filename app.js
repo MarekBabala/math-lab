@@ -1,4 +1,5 @@
 import { triangles, leaveTriangles, triangleProgram } from './triangles.js'
+import { loadPainter } from './kernel.js'
 const $ = (q) => document.querySelector(q)
 const modules = {
   triangles: {
@@ -98,7 +99,8 @@ let state = copy(initial),
   pythonCode = '',
   lastPlot = '',
   lastStatus = '',
-  drag = null
+  drag = null,
+  paintScene
 const colors = ['#1672dd', '#12a99b', '#ed9840'],
   fmt = (n, d = 2) => (Number.isFinite(n) ? (Math.abs(n) < 1e-8 ? '0' : String(+n.toFixed(d))) : '—')
 const safe = (s) =>
@@ -1432,6 +1434,12 @@ function spatial() {
     canvas.style.cursor = 'grab'
   }
   updateSpatial()
+  // JavaScript has drawn the view. Rust takes over as soon as it has loaded.
+  if (!paintScene)
+    loadPainter().then((painter) => {
+      paintScene = painter
+      draw()
+    })
 }
 function updateSpatial() {
   let a = affine(state.monge.circles)
@@ -1515,70 +1523,97 @@ function drawSpatial() {
       q = pr(b)
     linePx(p[0], p[1], q[0], q[1], color, width)
   }
-  poly(
-    [
-      [xmin, ymin, 0],
-      [xmax, ymin, 0],
-      [xmax, ymax, 0],
-      [xmin, ymax, 0],
-    ],
-    '#e7eef4',
-    '#b9c9d9',
-  )
   let step = Math.max(1, Math.ceil(Math.max(xmax - xmin, ymax - ymin) / 15))
-  for (let x = Math.ceil(xmin); x < xmax; x += step) edge([x, ymin, 0], [x, ymax, 0], '#c7d5e2')
-  for (let y = Math.ceil(ymin); y < ymax; y += step) edge([xmin, y, 0], [xmax, y, 0], '#c7d5e2')
-  let faces = []
-  function addFace(points, fill, stroke) {
-    faces.push({ points, fill, stroke, depth: points.reduce((d, p) => d + pr(p)[2], 0) / points.length })
-  }
-  if (good && s.planes) {
-    let den = Math.sqrt(1 - a.g * a.g)
-    for (let sign of [-1, 1]) {
-      let z = (x, y) => (sign * (a.a * x + a.b * y + a.c)) / den
-      addFace(
-        [
-          [xmin, ymin, z(xmin, ymin)],
-          [xmax, ymin, z(xmax, ymin)],
-          [xmax, ymax, z(xmax, ymax)],
-          [xmin, ymax, z(xmin, ymax)],
-        ],
-        sign > 0 ? '#1cb6ab26' : '#4c8ce526',
-        sign > 0 ? '#139b91' : '#4b80ca',
+  // Rust measures depth at every pixel. The labels below use the same camera.
+  if (paintScene)
+    try {
+      const dpr = canvas.width / W
+      paintScene(
+        ctx,
+        [yaw, pitch, sc * dpr, cx, cy, dpr],
+        [xmin, xmax, ymin, ymax, step],
+        cs.flatMap((c) => [c.x, c.y, c.r]),
+        good && s.planes ? [a.a, a.b, a.c] : [],
       )
+    } catch (error) {
+      console.error('Rust stopped, so JavaScript draws the 3D view.', error)
+      paintScene = null
     }
-  }
-  cs.forEach((c, i) => {
-    function sphere(t, p) {
-      return [
-        c.x + c.r * Math.sin(t) * Math.cos(p),
-        c.y + c.r * Math.sin(t) * Math.sin(p),
-        c.r * Math.cos(t),
-      ]
+  if (!paintScene) {
+    let faces = []
+    function addFace(layer, points, fill, stroke) {
+      let depth = points.reduce((d, p) => d + pr(p)[2], 0) / points.length
+      faces.push({ layer, points, fill, stroke, depth })
     }
-    let rgb = [
-      [22, 114, 221],
-      [18, 169, 155],
-      [237, 152, 64],
-    ][i]
-    for (let k = 0; k < 18; k++)
-      for (let j = 0; j < 28; j++) {
-        let t = (k * Math.PI) / 18,
-          t2 = ((k + 1) * Math.PI) / 18,
-          p = (j * 2 * Math.PI) / 28,
-          p2 = ((j + 1) * 2 * Math.PI) / 28
-        let normal = [
-            Math.sin((t + t2) / 2) * Math.cos((p + p2) / 2),
-            Math.sin((t + t2) / 2) * Math.sin((p + p2) / 2),
-            Math.cos((t + t2) / 2),
+    if (good && s.planes) {
+      let den = Math.sqrt(1 - a.g * a.g),
+        slope = (a.a * Math.sin(yaw) + a.b * Math.cos(yaw)) / den
+      for (let sign of [-1, 1]) {
+        let z = (x, y) => (sign * (a.a * x + a.b * y + a.c)) / den
+        // Every ball touches this plane from the same side, so the plane is in
+        // front of all of them or behind all of them. It also crosses the floor
+        // at the purple line. Only Rust draws that part exactly.
+        let front = sign * Math.sin(pitch) + slope * Math.cos(pitch) > 0
+        addFace(
+          front ? 2 : -2,
+          [
+            [xmin, ymin, z(xmin, ymin)],
+            [xmax, ymin, z(xmax, ymin)],
+            [xmax, ymax, z(xmax, ymax)],
+            [xmin, ymax, z(xmin, ymax)],
           ],
-          shade = 0.62 + 0.38 * Math.max(0, normal[0] * 0.35 - normal[1] * 0.4 + normal[2] * 0.8)
-        let fill = 'rgb(' + rgb.map((v) => Math.round(v * shade + 30 * (1 - shade))).join(',') + ')'
-        addFace([sphere(t, p), sphere(t, p2), sphere(t2, p2), sphere(t2, p)], fill, fill)
+          sign > 0 ? '#1cb6ab26' : '#4c8ce526',
+          sign > 0 ? '#139b91' : '#4b80ca',
+        )
       }
-  })
-  faces.sort((a, b) => b.depth - a.depth)
-  faces.forEach((f) => poly(f.points, f.fill, f.stroke, 0.45))
+    }
+    cs.forEach((c, i) => {
+      function sphere(t, p) {
+        return [
+          c.x + c.r * Math.sin(t) * Math.cos(p),
+          c.y + c.r * Math.sin(t) * Math.sin(p),
+          c.r * Math.cos(t),
+        ]
+      }
+      let rgb = [
+        [22, 114, 221],
+        [18, 169, 155],
+        [237, 152, 64],
+      ][i]
+      for (let k = 0; k < 18; k++)
+        for (let j = 0; j < 28; j++) {
+          let t = (k * Math.PI) / 18,
+            t2 = ((k + 1) * Math.PI) / 18,
+            p = (j * 2 * Math.PI) / 28,
+            p2 = ((j + 1) * 2 * Math.PI) / 28
+          let normal = [
+              Math.sin((t + t2) / 2) * Math.cos((p + p2) / 2),
+              Math.sin((t + t2) / 2) * Math.sin((p + p2) / 2),
+              Math.cos((t + t2) / 2),
+            ],
+            shade = 0.62 + 0.38 * Math.max(0, normal[0] * 0.35 - normal[1] * 0.4 + normal[2] * 0.8)
+          let fill = 'rgb(' + rgb.map((v) => Math.round(v * shade + 30 * (1 - shade))).join(',') + ')'
+          addFace(k < 9 ? 1 : -1, [sphere(t, p), sphere(t, p2), sphere(t2, p2), sphere(t2, p)], fill, fill)
+        }
+    })
+    faces.sort((a, b) => a.layer - b.layer || b.depth - a.depth)
+    let show = (faces) => faces.forEach((f) => poly(f.points, f.fill, f.stroke, 0.45))
+    // The glass floor lies between the lower and the upper half of every ball.
+    show(faces.filter((f) => f.layer < 0))
+    poly(
+      [
+        [xmin, ymin, 0],
+        [xmax, ymin, 0],
+        [xmax, ymax, 0],
+        [xmin, ymax, 0],
+      ],
+      '#d6e2ec80',
+      '#afc1d399',
+    )
+    for (let x = Math.ceil(xmin); x < xmax; x += step) edge([x, ymin, 0], [x, ymax, 0], '#afc1d399')
+    for (let y = Math.ceil(ymin); y < ymax; y += step) edge([xmin, y, 0], [xmax, y, 0], '#afc1d399')
+    show(faces.filter((f) => f.layer > 0))
+  }
   if (good && s.line) {
     let p = [(-a.c * a.a) / (a.g * a.g), (-a.c * a.b) / (a.g * a.g), 0],
       ux = -a.b / a.g,

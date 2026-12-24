@@ -1,0 +1,3 @@
+# SIMD instructions paint four pixels in one step.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]
