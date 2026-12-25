@@ -1013,7 +1013,7 @@ export const under = (f, from, to) =>
     : []
 
 // A white piece of paper for a text that lies on top of the drawing
-function paper(x, y, wide) {
+export function paper(x, y, wide) {
   ctx.beginPath()
   ctx.roundRect(x - 14, y - 18, wide + 28, 36, 10)
   ctx.fillStyle = '#fffffff5'
@@ -1025,9 +1025,9 @@ function paper(x, y, wide) {
 }
 // How many times closer the drawing has come, below the letter of the y-axis, and below a slip of
 // paper if there is one
-export function closer(deep, below = 0) {
+export function closer(deep, below = 0, at) {
   const times = '× ' + Math.round(10 ** deep),
-    [x, y] = [max(26, margins.side - 14), margins.top + (narrow() ? 38 : 24) + below]
+    [x, y] = at ?? [max(26, margins.side - 14), margins.top + (narrow() ? 38 : 24) + below]
   ctx.font = '800 22px DM, Greek, sans-serif'
   paper(x, y, ctx.measureText(times).width)
   text(times, x, y + 1, { size: 22, weight: 800, align: 'left' })

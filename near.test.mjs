@@ -19,9 +19,11 @@ import {
   type,
   words,
   check,
+  placed,
+  size,
 } from './test-page.mjs'
 
-const { start, openNear, drawNear, limitOf } = await import('./near.js'),
+const { start, openNear, drawNear, limitOf, continuity, look } = await import('./near.js'),
   { read, compile } = await import('./functions.mjs')
 lesson(start, { near: [openNear, drawNear] })
 const examples = Object.entries({ holes, breaks, tame, glued }).flatMap(([group, list]) =>
@@ -58,24 +60,30 @@ test('every moment of the film can be drawn, and every distance', () => {
     }
 })
 test('the page says what a textbook says', () => {
+  // A hole is removable, a jump is a jump, and heights without end are infinite.
+  const hole = (n, x) => `Both sides head for ${n}, although f(${x}) has no value: a removable discontinuity`
   for (const [example, answer, state] of [
-    ['holes 0', '= 2', 'Both sides head for 2, although f(1) has no value'],
-    ['holes 1', '= 1', 'Both sides head for 1, although f(0) has no value'],
-    ['holes 2', '= 1/2 = 0.5', 'Both sides head for 0.5, although f(0) has no value'],
-    ['holes 3', '= 1/4 = 0.25', 'Both sides head for 0.25, although f(0) has no value'],
-    ['holes 4', '= 1', 'Both sides head for 1, although f(0) has no value'],
-    ['holes 5', '= e ≈ 2.7183', 'Both sides head for e, although f(0) has no value'],
-    ['breaks 0', 'does not exist', '1 from the left, but 3 from the right: no limit'],
-    ['breaks 1', 'does not exist', '−1 from the left, but 1 from the right: no limit'],
-    ['breaks 2', '= ∞', 'The heights grow without end. No number is the limit'],
-    ['breaks 3', 'does not exist', '−∞ from the left, but ∞ from the right: no limit'],
+    ['holes 0', '= 2', hole(2, 1)],
+    ['holes 1', '= 1', hole(1, 0)],
+    ['holes 2', '= 1/2 = 0.5', hole(0.5, 0)],
+    ['holes 3', '= 1/4 = 0.25', hole(0.25, 0)],
+    ['holes 4', '= 1', hole(1, 0)],
+    ['holes 5', '= e ≈ 2.7183', hole('e', 0)],
+    ['breaks 0', 'does not exist', 'x → 1− gives 1, but x → 1+ gives 3: no limit, a jump discontinuity'],
+    ['breaks 1', 'does not exist', 'x → 0− gives −1, but x → 0+ gives 1: no limit, a jump discontinuity'],
+    ['breaks 2', '= ∞', 'The heights grow without end. No number is the limit: an infinite discontinuity'],
+    [
+      'breaks 3',
+      'does not exist',
+      'x → 0− gives −∞, but x → 0+ gives ∞: no limit, an infinite discontinuity',
+    ],
     ['breaks 4', 'does not exist', 'The heights never settle, so there is no limit'],
     ['tame 0', '= 1', 'The limit is the height that is there: f is continuous at 1'],
-    ['tame 1', '= 0', 'Both sides head for 0, although f(0) has no value'],
+    ['tame 1', '= 0', hole(0, 0)],
     ['tame 2', '= 0', 'f ends here. From the right, the heights head for 0'],
     ['tame 3', '= 0', 'f ends here. From the right, the heights head for 0'],
-    ['glued 0', '= 3/2 = 1.5', 'Both sides head for 1.5, although f(0) has no value'],
-    ['glued 1', 'does not exist', '4 from the left, but 2 from the right: no limit'],
+    ['glued 0', '= 3/2 = 1.5', hole(1.5, 0)],
+    ['glued 1', 'does not exist', 'x → 2− gives 4, but x → 2+ gives 2: no limit, a jump discontinuity'],
   ]) {
     open('near')
     choose(example)
@@ -92,7 +100,7 @@ test('the page says what a textbook says', () => {
   }
   // A limit does not care about the height at the place.
   open('near', { point: true, y0: 3, h: 0.01 })
-  assert.equal(words('#state'), 'Both sides head for 2. It does not matter that f(1) is 3')
+  assert.equal(words('#state'), 'Both sides head for 2, but f(1) is 3: a removable discontinuity')
   // One side only: x → 0 with a small plus
   choose('tame 2')
   assert.match($('#numbers').innerHTML, /Limit for x to 0 from the right.*x → 0<sup>\+<\/sup>/)
@@ -234,8 +242,13 @@ test('people can guess first, and every answer says why', () => {
     ['e^(1/x)', '0', 'no limit', ['0', '∞', 'no limit']],
     ['atan(1/x)', '0', 'no limit', ['−π/2', 'π/2', 'no limit']],
     ['cos(1/x)', '0', 'no limit', ['0', 'no limit']],
-    // Nobody can guess 0.8415.
-    ['sin(x)', '1', null, []],
+    // Nobody can guess 0.8415, but a question about continuity has answers as well.
+    [
+      'sin(x)',
+      '1',
+      'Yes',
+      ['Yes', 'No: f(1) has no value', 'No: there is no limit', 'No: f(1) is not the limit'],
+    ],
   ]) {
     open('near')
     type('#fx', text)
@@ -263,6 +276,232 @@ test('people can guess first, and every answer says why', () => {
   type('#fx', 'x³')
   for (let i = 0; i < 6; i++) $('#another').onclick()
   assert.equal(s.text, 'x³')
+})
+test('people can say if f is continuous, and every answer tells which part fails', () => {
+  const none = 'No: f(1) has no value',
+    nolimit = 'No: there is no limit',
+    apart = 'No: f(1) is not the limit'
+  // Three things have to hold: a height, a limit, and the same number. Every case has one right answer,
+  // and every other answer says what is true instead.
+  for (const [changes, right, ...reasons] of [
+    [
+      { text: 'x²' },
+      'Yes',
+      [none, 'f(1) = 1, so there is a height. Nothing is missing: both sides head for 1.'],
+      [nolimit, 'Both sides head for 1, so there is a limit. And f(1) = 1: the same.'],
+      [apart, 'f(1) = 1 and both sides head for 1: the two are the same.'],
+    ],
+    [
+      {},
+      none,
+      ['Yes', 'f(1) has no value, so f cannot be continuous at 1.'],
+      [none, 'f(1) has no value. The limit is 2, so this is a removable discontinuity.'],
+      [nolimit, 'Both sides head for 2, so there is a limit. The problem is that f(1) has no value.'],
+      [apart, 'f(1) has no value, so there is nothing to compare with the limit.'],
+    ],
+    // A jump that has a height: only the limit is missing.
+    [
+      { text: 'x + 2step(x − 1)' },
+      nolimit,
+      [
+        'Yes',
+        'There is no limit: 1 from the left, but 3 from the right. Without a limit, f cannot be continuous.',
+      ],
+      [none, 'f(1) = 3, so there is a height. There is no limit: 1 from the left, but 3 from the right.'],
+      [nolimit, 'There is no limit: 1 from the left, but 3 from the right. f(1) = 3 cannot fix that.'],
+      [apart, 'There is no limit: 1 from the left, but 3 from the right. So f(1) has nothing to match.'],
+    ],
+    // No height and no limit: both are right, so only the height is asked.
+    [
+      { text: '|x|/x', x0: 0 },
+      'No: f(0) has no value',
+      ['No: f(0) has no value', 'f(0) has no value, and f needs a height there. There is no limit either.'],
+    ],
+    [
+      { text: '1/x²', x0: 0 },
+      'No: f(0) has no value',
+      [
+        'No: f(0) has no value',
+        'f(0) has no value, and f needs a height there. No number is the limit either.',
+      ],
+    ],
+    [{ text: 'sin(1/x)', x0: 0 }, 'No: f(0) has no value'],
+    // The height of a hand
+    [
+      { point: true, y0: 3 },
+      apart,
+      ['Yes', 'f(1) = 3, but both sides head for 2. The two have to be the same.'],
+      [none, 'f(1) = 3, so there is a height. But the limit is 2.'],
+      [nolimit, 'Both sides head for 2, so there is a limit. The problem is that f(1) = 3.'],
+      [apart, 'f(1) = 3, but both sides head for 2. The two are not the same.'],
+    ],
+    [{ point: true, y0: 2 }, 'Yes'],
+    // The two pieces of the last example fit for k = 2 and not for k = 1.
+    [{ text: 'x² + (k·x − x²)·step(x − 2)', x0: 2, k: 2 }, 'Yes'],
+    [
+      { text: 'x² + (k·x − x²)·step(x − 2)', x0: 2, k: 1 },
+      'No: there is no limit',
+      [
+        'Yes',
+        'There is no limit: 4 from the left, but 2 from the right. Without a limit, f cannot be continuous.',
+      ],
+    ],
+  ]) {
+    open('near', { own: true, ...changes })
+    const chips = continuity(s),
+      where = JSON.stringify(changes)
+    assert.deepEqual(
+      chips.filter(([, , good]) => good).map(([label]) => label),
+      [right.replace('f(1)', `f(${changes.x0 ?? 1})`)],
+      where,
+    )
+    for (const [label, why] of reasons) assert.equal(chips.find(([name]) => name === label)[1], why, where)
+    for (const [label, why] of chips) assert.ok(why.length < 112, `${where}, ${label}: ${why.length} letters`)
+    assert.equal(new Set(chips.map(([label]) => label)).size, chips.length, where)
+  }
+  // At the end of a curve, there is no question about continuity.
+  for (const text of ['√x', 'ln(x)']) {
+    open('near', { own: true, text, x0: 0 })
+    assert.equal(continuity(s), null, text)
+  }
+  // It comes after the question about the limit, and with its answers to choose from.
+  const pick = (i) => $('#chips').onclick({ target: { closest: () => ({ dataset: { i } }) } }),
+    labels = () => [...$('#chips').innerHTML.matchAll(/data-i="\d">(.*?)</g)].map(([, label]) => label)
+  open('near')
+  assert.match($('#ask').textContent, /^As x → 1, what does f\(x\) head for\?$/)
+  pick(1)
+  $('#show-me').onclick()
+  assert.equal($('#ask').textContent, 'Is f continuous at 1?')
+  assert.deepEqual(labels(), [
+    'Yes',
+    'No: f(1) has no value',
+    'No: there is no limit',
+    'No: f(1) is not the limit',
+  ])
+  pick(1)
+  assert.ok(solved())
+  check('the question about continuity')
+  pick(0)
+  assert.equal($('#ask-label').textContent, 'Not quite')
+  assert.equal($('#ask').textContent, 'f(1) has no value, so f cannot be continuous at 1.')
+})
+test('the place has all its digits, and the distance ends at →', () => {
+  open('near', { own: true, text: '1/(x − 1)', x0: 1.00001 })
+  assert.equal($('#x0-text').value, '1.00001')
+  assert.match(words('#numbers'), /x → 1\.00001 f\(x\)/)
+  assert.match(words('#state'), /^f\(1\.00001\) = 100000\. But/)
+  // The film ends with x close to the place, but not at the place.
+  open('near')
+  assert.equal($('#h-text').value, '1')
+  film(1)
+  assert.equal($('#h-text').value, '→ 0')
+  type('#h-text', '0.01')
+  assert.equal($('#h-text').value, '0.01')
+  // The two sides have their signs in the table.
+  assert.equal($('#minus').innerHTML, 'x → 1<sup>−</sup>')
+  assert.equal($('#plus').innerHTML, 'x → 1<sup>+</sup>')
+})
+test('the Waves program does not say that waves agree', () => {
+  open('near', { own: true, text: 'sin(1/x)', x0: 0 })
+  const code = $('#snippet').innerHTML.replace(/<.*?>/g, '').replaceAll('&quot;', '"')
+  assert.match(code, /isinstance\(limit, sp\.AccumBounds\)/)
+  assert.ok(code.indexOf('AccumBounds') < code.indexOf('They agree.'))
+  assert.match(code, /: no limit\.\"\)\nelse:\n {4}print\(\"They agree\./)
+})
+test('nothing appears or vanishes in one step of the film', () => {
+  // Fine steps of the film: every part changes a little at a time, and the answer comes last.
+  let before = look({ ...start, t: 0.01 })
+  for (let i = 2; i <= 1200; i++) {
+    const t = i / 100,
+      now = look({ ...start, t })
+    assert.ok(Math.abs(now.keep - before.keep) < 0.12, `the points and boxes jump at ${t.toFixed(2)} s`)
+    assert.ok(Math.abs(now.goal - before.goal) < 0.12, `the limit line jumps at ${t.toFixed(2)} s`)
+    assert.ok(Math.abs(now.deep - before.deep) < 0.12, `the paper jumps at ${t.toFixed(2)} s`)
+    // The points have faded before they arrive, and the limit line is not there before they come.
+    if (!now.h) assert.equal(now.keep, 0, `${t.toFixed(2)} s: the points arrive while they are still seen`)
+    if (t < 9.5) assert.equal(now.goal, 0, `${t.toFixed(2)} s`)
+    if (t < 9.3) assert.equal(now.keep, 1, `${t.toFixed(2)} s`)
+    assert.equal(now.sure, t >= 10.3, `${t.toFixed(2)} s: the answer is there when its number has landed`)
+    before = now
+  }
+  assert.deepEqual([look({ ...start, t: 12 }).keep, look({ ...start, t: 12 }).goal], [0, 1])
+  // The panel, the table and the caption wait for the number in the slip.
+  for (const example of ['holes 0', 'breaks 0', 'breaks 2', 'tame 0']) {
+    open('near')
+    choose(example)
+    for (const t of [9.8, 10.1, 10.25]) {
+      film(t / 12)
+      assert.match(words('#numbers'), /= \?$/, `${example} at ${t} s`)
+      assert.match(
+        words('#state'),
+        /^(The closer they come|However close they come|Two points)/,
+        `${example} at ${t} s`,
+      )
+      assert.deepEqual(cells().at(-1), ['', ''], `${example} at ${t} s`)
+    }
+    film(10.4 / 12)
+    assert.doesNotMatch(words('#numbers'), /= \?$/, example)
+    assert.doesNotMatch(words('#state'), /^(The closer they come|However close they come)/, example)
+  }
+  // The handles turn into dots, and come back, while the paper starts and stops coming closer.
+  open('near')
+  const [place] = handles
+  for (const [t, hidden, faded] of [
+    [1.5, false, false],
+    [2.0, false, true],
+    [2.6, true, undefined],
+    [11.0, true, undefined],
+    [11.55, false, true],
+    [12, false, false],
+  ]) {
+    film(t / 12)
+    assert.equal(place.hidden, hidden, `at ${t} s`)
+    if (faded !== undefined)
+      assert.equal(place.style.opacity !== '' && place.style.opacity !== undefined, faded, `at ${t} s`)
+  }
+})
+test('the place has a label, and numbers and labels do not lie on each other', () => {
+  // On a small paper, the label of h stands next to the letter x.
+  const wide = ({ text, font }) => text.length * 0.56 * parseFloat(/(\d+(\.\d+)?)px/.exec(font)[1])
+  const box = (item) => {
+    const w = wide(item),
+      left = item.align === 'left' ? item.x : item.align === 'right' ? item.x - w : item.x - w / 2
+    return [left, left + w, item.y - 7, item.y + 7]
+  }
+  for (const [example, t] of [
+    ['glued 1', 0],
+    ['holes 0', 0],
+    ['breaks 1', 0],
+    ['breaks 3', 0],
+    ['tame 1', 0],
+    ['breaks 2', 0.466],
+    ['breaks 2', 0.8],
+    ['holes 0', 0.5],
+  ]) {
+    open('near')
+    size(639, 498)
+    choose(example)
+    placed.length = 0
+    film(t)
+    const here = placed.filter(({ y }) => y > 0)
+    assert.ok(
+      here.some(({ text }) => text.startsWith('x₀ = ')),
+      `${example}: the place has no label`,
+    )
+    // Numbers of the axes are gray 12.5 px, and nothing else is as small.
+    const numbers = here.filter(({ font }) => font.startsWith('560 12.5px')),
+      others = here.filter(({ font }) => !font.startsWith('560 12.5px'))
+    for (const number of numbers) {
+      const [a, b, c, d] = box(number)
+      for (const other of others) {
+        const [e, f, g, h] = box(other)
+        assert.ok(
+          b < e || f < a || d < g || h < c,
+          `${example} at ${t}: the number ${number.text} lies on ${other.text}`,
+        )
+      }
+    }
+  }
 })
 test('people can type a place and a distance', () => {
   open('near')

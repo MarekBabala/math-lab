@@ -20,6 +20,9 @@ import {
   type,
   words,
   check,
+  written,
+  placed,
+  size,
 } from './test-page.mjs'
 
 const { start, limitIn } = await import('./near.js'),
@@ -105,7 +108,7 @@ test('the page says what a textbook says', () => {
       'laws 4',
       '(f ÷ g) = f ÷ g',
       '6 ÷ 3 = 2',
-      'Area and base settle, and the base is not 0. So the height settles',
+      'Area and base settle, and the base does not head for 0. So the height settles',
     ],
     ['laws 5', 'fⁿ = (f)ⁿ', '3² = 9', 'Both sides settle, so the area settles, too'],
     ['laws 6', '(f + g) = f + g', '2 + 1 = 3', 'Both bars settle, so their sum settles, too'],
@@ -115,11 +118,12 @@ test('the page says what a textbook says', () => {
     ['lawless 3', '(f ÷ g) = f ÷ g', '0 ÷ 0 = ?', '0 ÷ 0 says nothing. Here, f ÷ g heads for 2'],
     ['lawless 4', '(f ÷ g) = f ÷ g', '0 ÷ 0 = ?', '0 ÷ 0 says nothing. Here, f ÷ g heads for 1'],
     ['lawless 5', '(f ÷ g) = f ÷ g', '5 ÷ 0 = ?', '5 ÷ 0 is no number. Here, f ÷ g runs away on both sides'],
+    // One of them has a limit, so the sum cannot have one: it would give the other one back.
     [
       'lawless 6',
       '(f + g) = f + g',
       'f has no limit',
-      'f has no limit at 0, so the rule says nothing. Here, f + g jumps',
+      'g has a limit and f has none. So f + g has none: otherwise f would have one',
     ],
     [
       'lawless 7',
@@ -365,6 +369,149 @@ test('people can guess first, and every answer says why', () => {
   for (let i = 0; i < 6; i++) $('#another').onclick()
   assert.equal(s.g, 'x³')
 })
+test('the answers and the captions fit every n, every k and every pair', () => {
+  const guess = (i) => $('#chips').onclick({ target: { closest: () => ({ dataset: { i } }) } }),
+    labels = () => [...$('#chips').innerHTML.matchAll(/data-i="\d">(.*?)</g)].map(([, label]) => label),
+    // A calculation stays on one line, with spaces that do not break.
+    says = (label) => (guess(labels().indexOf(label)), $('#ask').textContent.replaceAll('\u00a0', ' '))
+  // 3³ is 3 · 3 · 3, and not 3 times 3. (−2)³ has brackets.
+  for (const [text, x0, power, wrong, says_] of [
+    ['x', 3, 3, '9', 'That is 3 · 3. But 3³ is 3 · 3 · 3.'],
+    ['x', 2, 4, '8', 'That is 2 · 4. But 2⁴ is 2 · 2 · 2 · 2.'],
+    ['x − 4', 2, 3, '−6', 'That is −2 · 3. But (−2)³ is (−2) · (−2) · (−2).'],
+  ]) {
+    open('laws', { text, rule: 'power', power, x0, own: true })
+    assert.equal(says(wrong), says_, `${text}, n = ${power}`)
+  }
+  // The base of f³ is f², and the base of f² is f again.
+  open('laws', { text: 'x', rule: 'power', power: 3, x0: 3, own: true })
+  film(0.1)
+  assert.equal(words('#state'), 'f high, and f² for the base: the area is f³')
+  open('laws', { text: 'x', rule: 'power', power: 2, x0: 3, own: true })
+  film(0.1)
+  assert.equal(words('#state'), 'f high, and f again for the base: the area is f²')
+  // Every height is multiplied by k, however k looks.
+  for (const [k, wrong, says_] of [
+    [-2, '2', 'That adds −2. But every height is multiplied by −2.'],
+    [0.5, '4.5', 'That adds 0.5. But every height is multiplied by 0.5.'],
+    [3, '7', 'That adds 3. But every height is multiplied by 3.'],
+  ]) {
+    open('laws', { text: 'x²', rule: 'times', k, x0: 2, own: true })
+    assert.equal(says(wrong), says_, `k = ${k}`)
+  }
+  // The base of a quotient does not head for 0, and a quotient of two zeros can be any number.
+  open('laws', { text: 'x', g: 'x + 1', rule: 'quotient', x0: 2, own: true })
+  film(1)
+  assert.equal(
+    words('#state'),
+    'Area and base settle, and the base does not head for 0. So the height settles',
+  )
+  open('laws', { rule: 'quotient', text: 'x²', g: 'x', x0: 0, own: true })
+  $('#another').onclick()
+  while (!/^Both head for 0\./.test($('#ask').textContent)) $('#another').onclick()
+  $('#show-me').onclick()
+  assert.equal(
+    $('#ask').textContent.replaceAll('\u00a0', ' '),
+    'A quotient of two things that head for 0 can head for any number. Here, f shrinks just as fast as 5 · g.',
+  )
+  // A sum or a difference with exactly one limit has none. A product or a quotient says nothing.
+  for (const [rule, text, g, state] of [
+    ['sum', 'x', 'sin(1/x)', 'f has a limit and g has none. So f + g has none: otherwise g would have one'],
+    [
+      'difference',
+      'x',
+      'cos(1/x)',
+      'f has a limit and g has none. So f − g has none: otherwise g would have one',
+    ],
+    [
+      'difference',
+      'sin(1/x)',
+      'x',
+      'g has a limit and f has none. So f − g has none: otherwise f would have one',
+    ],
+    ['product', 'x', 'sin(1/x)', 'g has no limit at 0, so the rule says nothing. Here, f · g heads for 0'],
+    [
+      'quotient',
+      'sin(1/x)',
+      'x + 2',
+      'f has no limit at 0, so the rule says nothing. Here, f ÷ g never settles',
+    ],
+    // Without a limit on both sides, nothing follows.
+    [
+      'sum',
+      '1/x',
+      '1/x',
+      'f has no limit at 0, so the rule says nothing. Here, f + g runs away on both sides',
+    ],
+    // The same function twice: the difference is 0 wherever there is a height.
+    ['difference', '1/x²', '1/x²', 'f has no limit at 0, so the rule says nothing. Here, f − g heads for 0'],
+    // Different formulas for the same numbers: the computer cannot tell, and says that plainly.
+    [
+      'difference',
+      '1/x²',
+      '(1/x)²',
+      'f has no limit at 0, so the rule says nothing. Here, the numbers do not tell where f − g is heading',
+    ],
+  ]) {
+    open('laws', { text, g, rule, x0: 0, own: true })
+    film(1)
+    assert.equal(words('#state'), state, `${text} ${rule} ${g}`)
+    check(`${text} ${rule} ${g}`)
+  }
+})
+test('the gap that is left has a lens, and 0 ÷ 0 has a scale of its own', () => {
+  const badge = (text) => /^× \d+$/.test(text),
+    seen = (example, share) => {
+      open('laws')
+      choose(example)
+      written.length = 0
+      film(share)
+      return [...written]
+    }
+  // A rule with an answer: the lens comes in when the gap is only a few pixels, and goes out at the end.
+  for (const example of ['laws 0', 'laws 1', 'laws 2', 'laws 3', 'laws 4', 'laws 5']) {
+    assert.ok(!seen(example, 0.2).includes('gap'), example)
+    const late = seen(example, 0.8)
+    assert.ok(late.includes('gap') && late.some(badge), `${example}: no lens`)
+    assert.ok(!seen(example, 1).includes('gap'), example)
+  }
+  // The rules that say nothing have no gap. 0 ÷ 0 has an area and a base that are shown larger.
+  for (const example of ['lawless 6', 'lawless 7', 'lawless 5'])
+    assert.ok(!seen(example, 0.8).includes('gap'), example)
+  for (const example of ['lawless 0', 'lawless 1', 'lawless 2', 'lawless 3', 'lawless 4']) {
+    const late = seen(example, 0.8)
+    assert.ok(late.some(badge) && !late.includes('gap'), `${example}: no scale for the area`)
+    assert.ok(!seen(example, 0.1).some(badge), example)
+  }
+  // The bars of a result that has no room on a phone: nothing is added.
+  open('laws')
+  size(360, 640)
+  written.length = 0
+  film(0.8)
+  assert.ok(!written.includes('gap'))
+})
+test('long numbers stay on the paper', () => {
+  const wide = ({ text, font }) => text.length * 0.56 * parseFloat(/(\d+(\.\d+)?)px/.exec(font)[1])
+  for (const rule of ['product', 'quotient', 'sum', 'power']) {
+    open('laws', {
+      text: '(x³ − 8)/(x − 2) + sin(x)/x',
+      g: 'e^(−x²) + 3x + 1/(x − 2)',
+      rule,
+      x0: 2,
+      own: true,
+    })
+    size(639, 498)
+    for (const share of [0.5, 0.8, 1]) {
+      placed.length = 0
+      film(share)
+      for (const item of placed) {
+        const w = wide(item),
+          left = item.align === 'left' ? item.x : item.align === 'right' ? item.x - w : item.x - w / 2
+        assert.ok(left + w <= 639, `${rule} at ${share}: "${item.text}" ends at ${Math.round(left + w)}`)
+      }
+    }
+  }
+})
 test('people can type every number and both functions', () => {
   open('laws')
   for (const [id, text, key, value] of [
@@ -490,8 +637,10 @@ test('the program has the same functions and the same place', () => {
     [{ rule: 'power', power: 3 }, 'result = f ** 3'],
     [{ rule: 'times', k: 2.5 }, 'k = 2.5', 'result = k * f'],
     [{ text: 'a·x', g: 'b + k·x', a: 2, k: 3 }, 'a, b, k = 2, 1, 3', 'f = a*x', 'g = b + k*x'],
-    [{ text: '√x', x0: 0 }, 'return sp.limit(part, x, x0, "+")'],
+    [{ text: '√x', x0: 0 }, 'found = sp.limit(part, x, x0, "+")'],
     [{ x0: Math.PI / 2 }, 'x0 = sp.pi/2 '],
+    // Waves that never settle are no limit, even if both sides show the same waves.
+    [{ text: 'sin(1/x)', x0: 0 }, 'isinstance(found, sp.AccumBounds)', 'no limit, it swings between'],
     // Without a height, there is no row and no limit.
     [{ text: 'ln(x)', x0: 1 }, 'for h in [0.1, 0.01, 0.001]:'],
     [{ g: '0', rule: 'quotient' }, 'print("f / g has no heights next to x0'],

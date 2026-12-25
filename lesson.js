@@ -21,7 +21,8 @@ export const slider = (id, label, min, max, step, value, unit = '', mark) =>
 export const key = (label, color) => `<span class="key" style="--t:${color}">${label}</span>`
 export const layer = (id, label, color, on) =>
   `<label class="tool layer" style="--t:${color}"><input id="${id}" type="checkbox" ${on ? 'checked' : ''}>${label}</label>`
-export const formulaBox = (html, length) => `<div class="formula" style="--n:${length}">${html}</div>`
+export const formulaBox = (html, length, kind = '') =>
+  `<div class="formula${kind && ' ' + kind}" style="--n:${length}">${html}</div>`
 export const measures = (...items) =>
   `<div class="measures">${items.map(([label, value, color]) => `<div style="--n:${value.length}"><span>${label}</span><b style="color:${color}">${value}</b></div>`).join('')}</div>`
 export const facts = (...rows) =>
