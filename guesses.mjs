@@ -629,3 +629,13 @@ export const bracket = (A, { pair, nice }) => {
     ],
   }
 }
+
+// Answers to choose from for the lesson Circle, a bank for each tab, so that several people can add to them at the
+// same time. A question looks its answers up by its own name.
+export const unroll = {}
+
+// Around: 2πr
+export const around = {}
+
+// Inside: πr²
+export const inside = {}

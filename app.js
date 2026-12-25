@@ -12,6 +12,10 @@ import { openFar, drawFar, farCode } from './far.js'
 import { openBoard, drawBoard, boardCode } from './board.js'
 import { start as calculusStart } from './calculus.js'
 import { start as functionsStart, openMove, drawMove, moveCode } from './move.js'
+import { start as circleStart } from './pie.js'
+import { start as unrollStart, openUnroll, drawUnroll, unrollCode } from './unroll.js'
+import { start as aroundStart, openAround, drawAround, aroundCode } from './around.js'
+import { start as insideStart, openInside, drawInside, insideCode } from './inside.js'
 import { openSlope, drawSlope, slopeCode } from './slope.js'
 import { openSums, drawSums, sumsCode } from './sums.js'
 import { openSoFar, drawSoFar, soFarCode } from './sofar.js'
@@ -172,6 +176,31 @@ const modules = {
         open: openPuzzle,
         draw: drawPuzzle,
         code: puzzleCode,
+      },
+    ],
+  },
+  circle: {
+    heading: 'The circle, unrolled',
+    description:
+      'Cut a circle into slices and unroll it. See where π comes from, and why the circle is 2πr around and πr² inside.',
+    start: { ...circleStart, ...unrollStart, ...aroundStart, ...insideStart },
+    parts: [
+      { id: '', name: 'The number π', icon: 'unroll', open: openUnroll, draw: drawUnroll, code: unrollCode },
+      {
+        id: 'around',
+        name: 'Around: 2πr',
+        icon: 'around',
+        open: openAround,
+        draw: drawAround,
+        code: aroundCode,
+      },
+      {
+        id: 'inside',
+        name: 'Inside: πr²',
+        icon: 'inside',
+        open: openInside,
+        draw: drawInside,
+        code: insideCode,
       },
     ],
   },

@@ -108,8 +108,8 @@ export function known(s, key = 'text') {
     own = settle(tree, Object.fromEntries(used.map((name) => [name, s[name]])))
   return (last[key] = { id, tree, used, own, f: compile(own), slope: compile(derive(own)) })
 }
-// All curves of the open part. Most of them have only f.
-const curves = (s) => [known(s).f, ...(tab.more?.(s) ?? [])]
+// All curves of the open part. Most of them have only f, and a part without a function has none.
+const curves = (s) => (tab.plain ? [] : [known(s).f, ...(tab.more?.(s) ?? [])])
 // The function to draw and to measure, or another one of the curves. A new one grows out of the old
 // one.
 export function now(s, i = 0) {
@@ -295,8 +295,9 @@ const functions = {
 // The field for a function
 export const typed = (id, name) => `<label for="${id}">${name}(x) =</label>
   <input id="${id}" aria-describedby="oops" autocomplete="off" autocapitalize="off" spellcheck="false">`
-const topRow = (withTables, table, second = '') => `<div class="function">${
-  table ? `<span>Table</span><b>${table}</b>` : typed('fx', 'f')
+// Instead of a function, a part can have a name in the first row: a table, or a ball.
+const topRow = (withTables, table, second = '', label = 'Table') => `<div class="function">${
+  table ? `<span>${label}</span><b id="name">${table}</b>` : typed('fx', 'f')
 }
   <span class="tool sq select-wrap" title="Examples">${icon('down')}<select id="examples" aria-label="Examples"><option value="" hidden>Examples</option>
   ${Object.entries(examples())
@@ -341,7 +342,7 @@ export function begin(s, part) {
   shell({
     ...part.look(s),
     panel:
-      topRow(part.tables, part.plain, part.second) +
+      topRow(part.tables, part.plain, part.second, part.label) +
       part.panel(s) +
       filmRow(!!part.stops).replace(/%(\w+)/g, (_, name) => icon(name)),
     actions: `<span class="chips" id="chips" role="group" aria-label="Answers" hidden></span><button class="tool" id="another">Another question</button><button class="tool" id="show-me"></button>`,
@@ -393,7 +394,8 @@ export function begin(s, part) {
     if (chip) pick(s, +chip.dataset.i)
   }
   part.bind(s)
-  grown = calm.matches ? 1 : 0
+  // A part that is `still` has no curve that could grow.
+  grown = calm.matches || part.still ? 1 : 0
   addEventListener('resize', fitTexts)
   document.fonts?.load(fieldFont).then(fitTexts)
   // Nobody has changed anything yet, so there is nothing to tell.
@@ -537,7 +539,7 @@ function bindFunction(s) {
     if (group === 'table') return tab.table(s, i)
     const { name, ...values } = examples()[group][1][i]
     // A table makes room for the function.
-    if (tab.plain) {
+    if (tab.leave) {
       Object.assign(s, values, { own: true })
       return tab.leave(s)
     }
@@ -857,12 +859,15 @@ function update(s) {
   $('#progress').setAttribute('aria-valuetext', Math.round((t / film.end) * 100 || 0) + ' percent')
   fillTrack($('#progress'))
 
+  // A part without a function can name what it is about: a ball.
+  if (tab.title) put('#name', safe(tab.title(s)))
   // The table, the example that is open, or no name at all
-  $('#examples').value = tab.plain
-    ? 'table ' + s.table
-    : (Object.entries(examples())
-        .flatMap(([group, [, list]]) => list.map((example, i) => isOpen(s, example) && `${group} ${i}`))
-        .find(Boolean) ?? '')
+  $('#examples').value =
+    tab.plain && tab.table
+      ? 'table ' + s.table
+      : (Object.entries(examples())
+          .flatMap(([group, [, list]]) => list.map((example, i) => isOpen(s, example) && `${group} ${i}`))
+          .find(Boolean) ?? '')
 
   const { state, tip, code, warn } = tab.update(s)
   put('#state', state)
