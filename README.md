@@ -62,8 +62,13 @@ The first command installs the exact packages in the lockfile. The second starts
 | `curves.js`, `lines.js`, `crossings.js`, `planes.js` | The graphs of the Equations lesson: one variable, two lines, two curves, three planes |
 | `functions.mjs` | Read functions of x that people type, and find their slope and their area as formulas |
 | `numeric.mjs` | Slopes, areas and zeros with numbers only, and the places where a curve breaks |
-| `samples.mjs` | The example functions and tables of Calculus |
-| `calculus.js` | What the four tabs of Calculus share: the field for the function, the film, and the pens for curves and areas |
+| `samples.mjs`, `guesses.mjs` | The examples of Limits and Calculus, and the answers to choose from |
+| `limits.mjs` | Find out what a function is heading for, with numbers only |
+| `near.js`, `laws.js` | The first two tabs of Limits: close to a place, and the rules for two functions |
+| `far.js`, `lanes.js`, `swings.js`, `reach.mjs`, `terms.mjs` | The third tab of Limits: x walks off to infinity, and the terms and the race below the graph |
+| `board.js`, `formula.js` | The fourth tab of Limits: a solution on the board, set like a printed book |
+| `steps.mjs`, `exact.mjs` | Solve a limit line by line, with fractions, roots, π and e that are never rounded |
+| `calculus.js` | What the tabs of Limits and Calculus share: the field for the function, the film, the questions, and the pens for curves and areas |
 | `slope.js`, `sums.js`, `table.js`, `sofar.js`, `calculator.js` | The tabs of Calculus: the slope, the strips, the table of measurements, the area so far, and the calculator |
 | `puzzle.js`, `pieces.mjs` | The puzzle about the Pythagorean theorem, and the shapes of its five pieces |
 | `lesson.js` | The parts that lessons are built from: sliders, steps of a proof, facts and the challenge |

@@ -9,6 +9,7 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
 | Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
 | Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
+| Limits | JavaScript, drawn on a canvas | [`near.js`](../near.js), [`laws.js`](../laws.js), [`far.js`](../far.js), [`lanes.js`](../lanes.js), [`swings.js`](../swings.js), [`board.js`](../board.js), [`formula.js`](../formula.js), [`limits.mjs`](../limits.mjs), [`terms.mjs`](../terms.mjs), [`reach.mjs`](../reach.mjs), [`steps.mjs`](../steps.mjs), [`exact.mjs`](../exact.mjs), [`guesses.mjs`](../guesses.mjs) |
 | Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
@@ -77,7 +78,7 @@ Planes cut through each other, so none of them is completely in front. `planes.j
 
 ## Any function you like
 
-In **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
+In **Limits** and **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
 
 One tree is enough for everything else:
 
@@ -123,6 +124,42 @@ We found no public description of the details. So the 15 places, the rule for cu
 
 All these methods can be wrong. A corner has no slope, but `nDeriv` finds one, and a narrow spike can fall between the places. The page compares every answer with its own, more careful one, and warns when they differ.
 
+## Where a curve is heading
+
+**Limits** asks which height a curve is heading for, close to a place or far out. The page has two ways to find that out, and they know nothing about each other.
+
+### With numbers only
+
+[`limits.mjs`](../limits.mjs) knows no rules. It asks a function for its heights, like a calculator:
+
+1. Look at the heights next to the place through a small window. Then take a window that is four times closer, and again, until the 16 digits of the computer are used up.
+2. Write down the lowest and the highest height of every window. That makes two rows of numbers.
+3. See where the rows go. If both head for the same number, that is the limit. If even the lowest heights climb without end, the answer is ∞. If the two rows stay apart, the heights go up and down forever, and there is no limit.
+
+Far out, the same steps work with windows that are four times farther away each time.
+
+Rounding is the hard part. For a computer, 1 − cos(x) is 0 as soon as x is tiny. So the page keeps track of how far off a height can be, and it stops looking before the rounding takes over. Other heights change so slowly that no row of numbers can tell where they end up. Then the page says that it does not know.
+
+As a test, we gave it 196 functions that it had never seen, close to two places and far out on both sides. We compared the answers with SymPy and with numbers of more than 60 digits. None of the 1,176 answers was wrong, and 22 times it said that it does not know.
+
+### Line by line
+
+The tab **Step by step** writes a limit down like a teacher at the board. [`steps.mjs`](../steps.mjs) tries to put the place in for x. If that gives something like 0/0, it looks for the move that helps: cancel a common factor, multiply with the conjugate, use a known limit such as sin(u)/u, divide by the highest power, squeeze. L'Hospital's rule comes last. It counts with fractions, roots, π and e, and never rounds.
+
+Before the page shows a solution, it compares it with the numbers from the first way. If the two do not agree, it shows no answer at all. If no rule helps, it says so and shows what the numbers say.
+
+[`formula.js`](../formula.js) sets the lines like a printed book. Every part of a formula has a name, and it keeps that name from line to line. That is how [`board.js`](../board.js) knows where the x + 1 flies to when x − 1 cancels.
+
+### Far away
+
+In **Infinity and beyond**, x walks away: 10, 100, 1,000, 10,000. [`reach.mjs`](../reach.mjs) finds the lowest and the highest height that the curve still has beyond x. The film draws them as a box. When the box gets flatter and flatter, the curve has a limit.
+
+[`terms.mjs`](../terms.mjs) splits a function into its terms and works out how much each of them counts at x. It works with logarithms, so it can also compare numbers with thousands of digits.
+
+### Guess first
+
+Every tab asks for a guess before it shows an answer. The answers to choose from are in [`guesses.mjs`](../guesses.mjs). Each wrong one comes from a typical mistake and says what is wrong with it, with numbers that you can check. For a function that somebody types, the page makes up the answers itself.
+
 ## Pieces of paper
 
 [`pieces.mjs`](../pieces.mjs) calculates the five pieces of the puzzle for any right triangle. The canvas draws them. On top of each piece lies a button that you cannot see, cut to exactly the same shape. That makes a piece as easy to grab as it looks, and it also works with a finger and with the keyboard.
@@ -147,7 +184,7 @@ A new lesson gets the look, the full screen button, the challenge strip and the 
    - One returns the Python program with the numbers of the current drawing.
 3. Add an entry to `modules` at the top of [`app.js`](../app.js): the title, a sentence about the lesson, the start values and the three functions as `open`, `draw` and `code`.
 
-For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Pythagorean theorem** and **Calculus** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
+For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Pythagorean theorem**, **Limits** and **Calculus** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
 
 ## Rust in the 3D lesson
 
