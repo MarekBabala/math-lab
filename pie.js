@@ -17,14 +17,14 @@ export function drawSlice(slice, r, n, { fill = shades[0], width = n > 48 ? 0.6 
   path(points, edge, width, { fill })
   if (rim) path(points.slice(1), marks[1], rim)
 }
-// The number line on the ground, in steps of one
-export function ground(from, to, y = 0, { step = 1, unit = '' } = {}) {
+// The number line on the ground, in steps of one. `low` is how far below the line its numbers are.
+export function ground(from, to, y = 0, { step = 1, unit = '', low = 20 } = {}) {
   const [, floorY] = at(0, y)
   line(at(from, y), at(to, y), '#aeadc4', 1.8)
   for (let x = ceil(from / step - 1e-9) * step; x <= to + 1e-9; x += step) {
     const [px] = at(x, y)
     line([px, floorY], [px, floorY + 7], '#aeadc4', 1.8)
-    number(small(x) + unit, px, floorY + 20)
+    number(small(x) + unit, px, floorY + low)
   }
 }
 // A place on the rim that people can follow with their eyes
@@ -47,11 +47,15 @@ export function bindRadius(s) {
 // The number of slices, on a slider that doubles
 export const counts = [3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 192, 384, 768, 1536, 3072]
 export const countDial = (id, list = counts) => dial(id, 'Slices n', 0, list.length - 1, 1, 2)
-export function bindCount(s, id, { list = counts, least = 3, most = 1e6, even = false } = {}) {
+export function bindCount(
+  s,
+  id,
+  { list = counts, least = 3, most = 1e6, even = false, value = () => s[id], text } = {},
+) {
   bindDial(
     s,
     id,
-    () => s[id],
+    value,
     (n) => {
       if (n !== round(n) || n < least || n > most || (even && n % 2))
         return `Choose ${even ? 'an even' : 'a whole'} number of slices from ${least} to ${most.toLocaleString('en-US')}.`
@@ -59,7 +63,8 @@ export function bindCount(s, id, { list = counts, least = 3, most = 1e6, even = 
     },
     {
       most,
-      text: (n) => n.toLocaleString('en-US'),
+      // A number above 2⁵³ is exact only as a BigInt.
+      text: text ?? ((n) => (n < 2 ** 53 ? n : BigInt(n)).toLocaleString('en-US')),
       scale: (n) =>
         list.reduce((best, m, i) => (abs(Math.log(m / n)) < abs(Math.log(list[best] / n)) ? i : best), 0),
       back: (i) => list[i],
