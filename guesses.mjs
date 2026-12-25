@@ -1,0 +1,432 @@
+// Questions for the Limits lesson with answers to choose from. Every wrong answer comes from a typical
+// mistake, and it knows what to say about that. `true` marks the right one.
+
+// Where do the heights head for, close to a place? By the text of the example.
+export const near = {
+  '(x² − 1)/(x − 1)': [
+    ['0', '0 ÷ 0 is not 0. At x = 0.9 the height is 1.9, and at x = 1.1 the height is 2.1.'],
+    ['2', 'Next to 1, this is the line x + 1. So it heads for 2, although it has a hole at 1.', true],
+    ['∞', 'The bottom gets tiny, but so does the top: 0.21 ÷ 0.1 = 2.1 at x = 1.1.'],
+    ['no limit', 'f(1) has no value. But a limit only asks about the heights next to 1.'],
+  ],
+  'sin(x)/x': [
+    ['0', 'The top gets tiny, but so does the bottom. At x = 0.1 the height is 0.9983.'],
+    ['1', 'For a tiny x, sin(x) is almost the same as x. So one divided by the other is almost 1.', true],
+    ['∞', 'The bottom gets tiny, but so does the top. At x = 0.1 the height is 0.9983.'],
+    ['no limit', 'f(0) has no value. But next to 0, the heights head for the same number from both sides.'],
+  ],
+  '(1 − cos(x))/x²': [
+    ['0', 'The top gets tiny, but so does the bottom. At x = 0.1 the height is 0.4996.'],
+    ['1/2', 'At x = 0.1 the height is 0.4996. The closer x comes, the closer that is to one half.', true],
+    ['1', 'That is the limit of sin(x)/x. But 0 ÷ 0 can end anywhere. At x = 0.1 the height is 0.4996.'],
+    ['no limit', 'f(0) has no value. But next to 0, the heights head for the same number from both sides.'],
+  ],
+  '(√(x + 4) − 2)/x': [
+    ['0', 'The top gets tiny, but so does the bottom. At x = 0.1 the height is 0.2485.'],
+    [
+      '1/4',
+      'Multiply the top and the bottom by √(x + 4) + 2. That leaves 1 ÷ (√(x + 4) + 2), or 1 ÷ 4.',
+      true,
+    ],
+    ['1/2', 'Almost! The fraction is the same as 1 ÷ (√(x + 4) + 2). Its bottom heads for 2 + 2, not for 2.'],
+    ['no limit', 'f(0) has no value. But next to 0, the heights head for the same number from both sides.'],
+  ],
+  '(e^x − 1)/x': [
+    ['0', 'The top gets tiny, but so does the bottom. At x = 0.1 the height is 1.0517.'],
+    ['1', 'This is the slope of eˣ at 0. Only for the number e, that slope is exactly 1.', true],
+    ['e', 'e is the height of eˣ at 1. But here x heads for 0, and at x = 0.1 the height is 1.0517.'],
+    ['no limit', 'f(0) has no value. But next to 0, the heights head for the same number from both sides.'],
+  ],
+  '(1 + x)^(1/x)': [
+    ['1', '1 + x heads for 1, but the power grows without end. At x = 0.1 the height is 2.5937.'],
+    ['e', 'At x = 0.001 the height is 2.7169. That is how people found the number e = 2.71828…', true],
+    ['∞', 'The power grows without end, but 1 + x is almost 1. At x = 0.001 the height is 2.7169.'],
+    ['no limit', 'f(0) has no value. But next to 0, the heights head for the same number from both sides.'],
+  ],
+  'x + 2step(x − 1)': [
+    ['1', 'Only from the left. From the right, the heights head for 3, and both sides have to agree.'],
+    ['2', 'A limit is not the middle of two heights. Next to 1, no height is close to 2.'],
+    ['3', 'Only from the right. From the left, the heights head for 1, and both sides have to agree.'],
+    ['no limit', '1 from the left and 3 from the right. A limit has to be one number for both sides.', true],
+  ],
+  '|x|/x': [
+    ['−1', 'Only from the left. From the right, all heights are 1, and both sides have to agree.'],
+    ['0', 'A limit is not the middle of two heights. This curve is never close to 0.'],
+    ['1', 'Only from the right. From the left, all heights are −1, and both sides have to agree.'],
+    ['no limit', '−1 from the left and 1 from the right. A limit has to be one number for both sides.', true],
+  ],
+  '1/x²': [
+    ['0', 'That happens when x gets large. But here x is tiny: at x = 0.1 the height is 100.'],
+    [
+      '∞',
+      'At x = 0.1 the height is 100, and at x = 0.01 it is 10,000. ∞ is no number, only a direction.',
+      true,
+    ],
+    ['−∞', 'x² is never negative, so 1/x² is not either. At x = −0.1 the height is 100.'],
+  ],
+  '1/x': [
+    ['0', 'That happens when x gets large. But here x is tiny: at x = 0.1 the height is 10.'],
+    ['∞', 'Only from the right. From the left, the heights fall: at x = −0.1 the height is −10.'],
+    ['−∞', 'Only from the left. From the right, the heights grow: at x = 0.1 the height is 10.'],
+    ['no limit', 'From the left, the heights fall without end. From the right, they grow without end.', true],
+  ],
+  'sin(1/x)': [
+    ['0', 'The curve crosses 0 again and again, but it never stays there.'],
+    ['1', 'The curve reaches 1 again and again. But in between, it goes all the way down to −1.'],
+    ['no limit', 'However close x comes to 0, the heights still go up to 1 and down to −1.', true],
+  ],
+  'x²': [
+    ['0', 'That is the height at x = 0. But here x heads for 1, and at x = 0.9 the height is 0.81.'],
+    ['1', 'There is no hole and no jump. So the limit is simply the height that is there: f(1) = 1.', true],
+    ['2', 'That is the slope at 1. A limit asks about the height, and at x = 1.1 the height is 1.21.'],
+    ['no limit', 'Nothing is missing here. From both sides, the heights head for the same number.'],
+  ],
+  'x·sin(1/x)': [
+    ['0', 'The waves stay between −|x| and |x|, and both head for 0. This is the squeeze theorem.', true],
+    ['1', 'sin(1/x) goes up to 1, but x makes it small. Closer than 0.1, no height is above 0.1.'],
+    [
+      'no limit',
+      'The waves never end, but they get flatter and flatter: no height is farther from 0 than x.',
+    ],
+  ],
+  '√x': [
+    ['0', 'At x = 0.01 the height is 0.1, and at x = 0.0001 it is 0.01. Slowly, but all the way to 0.', true],
+    ['1', 'That is the height at x = 1. But here x heads for 0, and at x = 0.01 the height is 0.1.'],
+    ['∞', 'The curve gets steeper without end, but not higher. At x = 0.01 the height is 0.1.'],
+    ['no limit', 'There is nothing on the left. But the question only asks about the right side.'],
+  ],
+  'x·ln(x)': [
+    ['0', 'ln(x) falls without end, but x shrinks much faster. At x = 0.001 the height is −0.0069.', true],
+    ['1', 'x is almost 0, not almost 1. At x = 0.01 the height is −0.0461.'],
+    ['−∞', 'ln(x) falls without end, but x makes it tiny. At x = 0.001 the height is −0.0069.'],
+    ['no limit', 'There is nothing on the left. But the question only asks about the right side.'],
+  ],
+  'sin(a·x)/(b·x)': [
+    ['0', 'The top gets tiny, but so does the bottom. At x = 0.1 the height is 1.4776.'],
+    ['1', 'That is the limit of sin(x)/x. Here, the top is almost 3x and the bottom is 2x.'],
+    ['2/3', 'Upside down! For a tiny x, the top is almost 3x and the bottom is 2x.'],
+    ['3/2', 'For a tiny x, sin(3x) is almost 3x. And 3x ÷ 2x is 3/2.', true],
+  ],
+}
+
+// Where the rules say nothing: what does the result head for? By the name of the example.
+export const laws = {
+  '0 ÷ 0: 3x ÷ x': [
+    ['0', '0 ÷ 0 is not 0. At x = 0.1 it is 0.3 ÷ 0.1 = 3.'],
+    ['1', 'Both get tiny, but they are not equal: 3x is always three times as large as x.'],
+    ['3', 'However tiny both get, 3x is always three times as large as x.', true],
+    ['no limit', '0 ÷ 0 is no number. But next to 0, the quotient is always 3.'],
+  ],
+  '0 ÷ 0: x² ÷ x': [
+    ['0', 'x² shrinks much faster than x. At x = 0.01 it is 0.0001 ÷ 0.01 = 0.01.', true],
+    ['1', 'Both get tiny, but not equally fast: at x = 0.1 it is 0.01 ÷ 0.1 = 0.1.'],
+    ['∞', 'The bottom gets tiny, but the top is even smaller: 0.01 ÷ 0.1 = 0.1 at x = 0.1.'],
+    ['no limit', '0 ÷ 0 is no number. But next to 0, x² ÷ x is the same as x, and that heads for 0.'],
+  ],
+  '0 ÷ 0: x ÷ x²': [
+    ['0', 'The top gets tiny, but the bottom is even smaller: 0.1 ÷ 0.01 = 10 at x = 0.1.'],
+    ['1', 'Both get tiny, but not equally fast: at x = 0.1 it is 0.1 ÷ 0.01 = 10.'],
+    ['no limit', 'x² shrinks much faster than x. So it is 100 at x = 0.01, and −100 at x = −0.01.', true],
+  ],
+  '0 ÷ 0: (x² − 1) ÷ (x − 1)': [
+    ['0', '0 ÷ 0 is not 0. At x = 0.9 it is −0.19 ÷ (−0.1) = 1.9.'],
+    ['1', '0 ÷ 0 is not 1. At x = 0.9 it is −0.19 ÷ (−0.1) = 1.9.'],
+    ['2', 'x² − 1 is (x − 1)(x + 1). Next to 1, that leaves x + 1, and x + 1 heads for 2.', true],
+    ['no limit', '0 ÷ 0 is no number. But next to 1, the quotient is the same as x + 1.'],
+  ],
+  '0 ÷ 0: sin(x) ÷ x': [
+    ['0', '0 ÷ 0 is not 0. At x = 0.1 it is 0.0998 ÷ 0.1 = 0.998.'],
+    ['1', 'For a tiny x, sin(x) is almost the same as x. So the quotient is almost 1.', true],
+    ['∞', 'The bottom gets tiny, but so does the top. At x = 0.1 it is 0.998.'],
+    ['no limit', '0 ÷ 0 is no number. But next to 0, the quotient settles from both sides.'],
+  ],
+  '5 ÷ 0: (x + 5) ÷ x': [
+    ['0', '5 ÷ 0 is not 0. At x = 0.1 it is 5.1 ÷ 0.1 = 51.'],
+    ['5', 'That is f alone. But the base gets thinner and thinner: 5.1 ÷ 0.1 = 51.'],
+    ['∞', 'Only from the right. From the left it falls without end: 4.9 ÷ (−0.1) = −49.'],
+    ['no limit', 'The area stays about 5, but its base shrinks to nothing. So the height runs away.', true],
+  ],
+  'Jump: |x|/x + x': [
+    ['−1', 'Only from the left. From the right, it heads for 1, and both sides have to agree.'],
+    ['0', 'A limit is not the middle of two heights. Next to 0, no height is close to 0.'],
+    ['1', 'Only from the right. From the left, it heads for −1, and both sides have to agree.'],
+    ['no limit', 'x heads for 0 and changes nothing. So the jump of |x|/x is still there.', true],
+  ],
+  'Without limits: 1/x + (−1/x)': [
+    ['0', 'Both run away, but their sum is 0 for every x. A silent rule does not mean “no limit”.', true],
+    ['∞', '∞ − ∞ is no number. At x = 0.1 the sum is 10 − 10 = 0.'],
+    ['no limit', 'The rule says nothing, but look at the numbers: at x = 0.1 the sum is 10 − 10 = 0.'],
+  ],
+}
+
+// The same for x walking away without end. The keys are the texts of the examples. A function with
+// another answer at the left end has a key of its own, with −∞ at the end.
+export const far = {
+  '(3x² + 2x + 1)/(x² − 5)': [
+    ['0', 'The bottom grows too. At x = 1,000 the height is 3.002, and it does not shrink.'],
+    ['1', '∞ ÷ ∞ is not 1. The top grows 3 times as fast. At x = 1,000 the height is 3.002.'],
+    ['3', 'For big x, 3x² ÷ x² = 3. The other terms turn to dust: at x = 1,000 the height is 3.002.', true],
+    ['∞', 'The top grows, but so does the bottom. At x = 1,000 the height is 3.002.'],
+  ],
+  '(5x + 1)/(x² + 3)': [
+    ['0', 'The bottom grows faster: x² beats 5x. At x = 1,000 the height is 0.005.', true],
+    ['1/3', 'That is f(0), where x is missing. Here x runs off to ∞: at x = 1,000 the height is 0.005.'],
+    ['5', '5 is only the number in front of x. The bottom grows faster: at x = 1,000 the height is 0.005.'],
+    ['∞', 'The top grows, but x² grows faster. At x = 1,000 the height is 0.005.'],
+  ],
+  'x/√(x² + 1)': [
+    ['0', 'The bottom grows too, almost like x. At x = 100 the height is 0.99995.'],
+    [
+      '1',
+      'The root is almost x, so top and bottom are almost the same. At x = 100 the height is 0.99995.',
+      true,
+    ],
+    ['∞', 'The top grows, but so does the bottom. At x = 100 the height is 0.99995.'],
+    [
+      'no limit',
+      'The heights do settle. At x = 100 the height is 0.99995, and on the left it is the same, but negative.',
+    ],
+  ],
+  'x/√(x² + 1) −∞': [
+    [
+      '−1',
+      'For negative x, the root is about |x|, so f is about −1. At x = −100 the height is −0.99995.',
+      true,
+    ],
+    ['0', 'The bottom grows too. At x = −100 the height is −0.99995, far from 0.'],
+    ['1', '√(x²) is |x|, not x. For negative x, f is negative: at x = −100 the height is −0.99995.'],
+    ['no limit', 'On the right it heads for 1, on the left for −1. This question asks only about the left.'],
+  ],
+  '√(x² + x) − x': [
+    ['0', '∞ − ∞ is not 0. The root is a bit bigger than x: at x = 100 the height is 0.4988.'],
+    [
+      '1/2',
+      'Multiply by √(x² + x) + x on the top and the bottom. That leaves x ÷ (√(x² + x) + x), about 1/2.',
+      true,
+    ],
+    ['1', 'At x = 100 the height is 0.4988, not 1. The root is about x + 1/2.'],
+    ['∞', '∞ − ∞ is not ∞. The two runaways nearly cancel: at x = 100 the height is 0.4988.'],
+  ],
+  '(1 + 1/x)^x': [
+    ['1', 'The base heads for 1, but the power grows with it. At x = 1,000 the height is 2.7169.'],
+    ['e', 'At x = 1,000 the height is 2.7169. That is how people found e = 2.71828…', true],
+    ['∞', 'A base above 1 grows only if it stays away from 1. At x = 1,000 the height is 2.7169.'],
+  ],
+  'x^10/2^x': [
+    ['0', 'In the end 2ˣ wins. At x = 10 the height is 9,765,625, but at x = 100 it is below 0.001.', true],
+    [
+      '1',
+      '∞ ÷ ∞ is not 1. One of the two wins. At x = 10 the height is 9,765,625, but 2ˣ doubles every step.',
+    ],
+    [
+      '∞',
+      'x¹⁰ is huge: at x = 10 the height is 9,765,625. But 2ˣ doubles every step, and wins from x = 59 on.',
+    ],
+  ],
+  'x²/(x + 1)': [
+    ['0', 'The bottom grows, but the top grows faster. At x = 100 the height is 99.01.'],
+    ['1', '∞ ÷ ∞ is not 1. The top has the higher power. At x = 100 the height is 99.01.'],
+    ['∞', 'x² beats x + 1, so f is about x. At x = 100 the height is 99.01, and it keeps growing.', true],
+  ],
+  'x³/(x² + 1) −∞': [
+    ['0', 'The bottom grows, but the top grows faster. At x = −100 the height is −99.99.'],
+    ['∞', 'For negative x, x³ is negative. At x = −100 the height is −99.99: it runs down.'],
+    ['−∞', 'f is about x, so on the left it runs down: at x = −100 the height is −99.99.', true],
+  ],
+  'e^x/x²': [
+    ['0', 'x² is big, but eˣ is bigger. At x = 10 the height is 220.26, and it explodes from there.'],
+    ['1', '∞ ÷ ∞ is not 1. eˣ outgrows x² by far: at x = 10 the height is 220.26.'],
+    ['∞', 'Exponentials beat powers. At x = 10 the height is 220.26, and it explodes from there.', true],
+  ],
+  'ln(x)': [
+    ['0', 'ln(x) is not small. At x = 1,000 the height is 6.9078, and it only goes up.'],
+    ['10', 'It flattens, but it passes 10 at x = 22,027 and goes on. At x = 10,000 the height is 9.2103.'],
+    ['∞', 'Slowly, but without end: ln(x) reaches every height. At x = 1,000 the height is 6.9078.', true],
+  ],
+  'sin(x)': [
+    ['0', 'It crosses 0 again and again, but never stays. At x = 1,000 the height is 0.8269.'],
+    ['1', 'It reaches 1 again and again, but then it comes back down. At x = 1,000 the height is 0.8269.'],
+    ['no limit', 'However far x goes, the heights still go up to 1 and down to −1.', true],
+  ],
+  'sin(x)/x': [
+    ['0', 'The waves are squeezed between −1/x and 1/x. At x = 1,000 the height is 0.00083.', true],
+    ['1', 'That is sin(x)/x for x → 0, not for x → ∞. At x = 1,000 the height is 0.00083.'],
+    ['no limit', 'It swings, but the swings shrink: no height is farther from 0 than 1/x.'],
+  ],
+  '(a·x² + x)/(b·x² + 1)': [
+    [
+      '2/3',
+      'Upside down! For big x, the top is almost 3x², and the bottom 2x². At x = 1,000 the height is 1.5005.',
+    ],
+    ['3/2', 'For big x, 3x² ÷ 2x² = 3/2. At x = 1,000 the height is 1.5005.', true],
+    ['3', 'That is only the top. The bottom 2x² counts too. At x = 1,000 the height is 1.5005.'],
+    ['∞', 'The top grows, but so does the bottom. At x = 1,000 the height is 1.5005.'],
+  ],
+  'a/(1 + b·e^(−k·x))': [
+    ['0', 'The bottom heads for 1, not for 0. At x = 10 the height is 3.9995.'],
+    ['1', 'That is f(0) = 4 ÷ (1 + 3). Here x runs off to ∞, and at x = 10 the height is 3.9995.'],
+    [
+      '4',
+      'e^(−x) shrinks to 0, the bottom heads for 1, and f heads for a = 4. At x = 10 the height is 3.9995.',
+      true,
+    ],
+    ['∞', 'e^(−x) shrinks, it does not grow. At x = 10 the height is 3.9995.'],
+  ],
+}
+
+// Which move helps first? By the name of the example. A move is only a wrong answer if it cannot help
+// there, never if it would work as well.
+const zero = ['Plug in', 'Both are 0 at the place: 0/0 says nothing. Something has to come first.'],
+  highest = ['Divide by the highest power', 'That helps far out. Here, x stays close to the place.'],
+  noRoot = ['Conjugate', 'There is no root here, so there is no conjugate.'],
+  noLimit = ['Known limit', 'The known limits are about sin, eˣ and ln. There are none here.'],
+  noDifference = [
+    'Conjugate',
+    'There is no difference with a root here, so there is nothing to multiply with.',
+  ]
+export const steps = {
+  '(x² − 1)/(x − 1)': [
+    zero,
+    ['Factor', 'Both are 0 at x = 1, so x − 1 is a factor of both. Then it can cancel.', true],
+    noRoot,
+    highest,
+  ],
+  '(x² + 1)/(x + 3)': [
+    ['Plug in', 'The bottom is 2 + 3 = 5, not 0. So plugging in just works: (4 + 1)/5 = 1.', true],
+    ['Factor', 'x² + 1 has no real factors, and nothing here needs one.'],
+    noLimit,
+    ["L'Hospital's rule", 'It is for 0/0 or ∞/∞. Here, plugging in gives a number.'],
+  ],
+  '(x³ − 8)/(x − 2)': [
+    ['Plug in', '2³ − 8 = 0 and 2 − 2 = 0. That is 0/0, which says nothing.'],
+    noRoot,
+    ['Factor', 'Both are 0 at x = 2, so x − 2 is a factor of both: x³ − 8 = (x − 2)(x² + 2x + 4).', true],
+  ],
+  '(x² − 5x + 6)/(x² − 4)': [
+    ['Plug in', 'At x = 2 the top is 0 and so is the bottom. 0/0 says nothing.'],
+    highest,
+    ['Factor', 'Both are 0 at x = 2, so x − 2 is a factor of both. Then it cancels.', true],
+  ],
+  '(√(x + 4) − 2)/x': [
+    ['Plug in', '√4 − 2 = 0 and the bottom is 0. That is 0/0, which says nothing.'],
+    ['Factor', '√(x + 4) − 2 is no polynomial, so there is nothing to factor.'],
+    ['Conjugate', 'Multiply the top and the bottom by √(x + 4) + 2. Then the root is gone.', true],
+    highest,
+  ],
+  '1/(x − 1) − 2/(x² − 1)': [
+    ['Plug in', '1/0 − 2/0 is ∞ − ∞, which says nothing.'],
+    noRoot,
+    ['Factor', 'Factor the bottoms first: x² − 1 = (x − 1)(x + 1). Then the common part shows.', true],
+    noLimit,
+  ],
+  'sin(3x)/x': [
+    ['Plug in', 'sin(0)/0 is 0/0, which says nothing.'],
+    ['Factor', 'sin(3x) is no polynomial, so there is nothing to factor.'],
+    ['Known limit', 'sin(u)/u heads for 1 when u heads for 0. Write it as 3 · sin(3x)/(3x).', true],
+    noRoot,
+  ],
+  'sin(5x)/sin(3x)': [
+    ['Plug in', 'Both sines are 0 at x = 0. That is 0/0, which says nothing.'],
+    highest,
+    ['Known limit', 'Give each sine its own part: sin(5x)/(5x) and 3x/sin(3x) both head for 1.', true],
+  ],
+  '(1 − cos(x))/x': [
+    ['Plug in', '1 − cos(0) = 0 and the bottom is 0. That is 0/0, which says nothing.'],
+    ['Factor', '1 − cos(x) is no polynomial, so there is nothing to factor.'],
+    ['Known limit', '(1 − cos u)/u² heads for 1/2. Write it as (1 − cos(x))/x² · x.', true],
+    noRoot,
+  ],
+  'x·sin(1/x)': [
+    ['Plug in', '1/0 has no value, so sin(1/0) has none either.'],
+    [
+      'Known limit',
+      'sin(u)/u needs a u under the sine. Here sin(1/x) keeps swinging, so no known limit fits.',
+    ],
+    ['Squeeze', 'sin(1/x) stays between −1 and 1, so x·sin(1/x) is trapped between −|x| and |x|.', true],
+    noRoot,
+  ],
+  '(1 + 2x)^(1/x)': [
+    ['Plug in', '1 + 0 = 1 and 1/0 has no value. That is 1^∞, which says nothing.'],
+    ['Factor', 'There is nothing to factor. The x is in the exponent.'],
+    ['Known limit', '(1 + w)^(1/w) heads for e when w heads for 0. Here w = 2x.', true],
+    noRoot,
+  ],
+  '(sin(x) − x)/x³': [
+    ['Plug in', 'sin(0) − 0 = 0 and 0³ = 0. That is 0/0, which says nothing.'],
+    ['Factor', 'sin(x) − x is no polynomial, so there is nothing to factor.'],
+    [
+      "L'Hospital's rule",
+      'Nothing simpler fits. Differentiate the top and the bottom, each on its own.',
+      true,
+    ],
+    noRoot,
+  ],
+  '1/x': [
+    ['Plug in', '1/0 is no number. Plugging in gives nothing.'],
+    noRoot,
+    [
+      'Look at each side',
+      'x is tiny and negative on the left, and tiny and positive on the right. Compare the signs.',
+      true,
+    ],
+    noLimit,
+  ],
+  '|x|/x': [
+    ['Plug in', '|0|/0 is 0/0, which says nothing.'],
+    [
+      'Look at each side',
+      '|x| is −x on the left and x on the right. So each side is a limit of its own.',
+      true,
+    ],
+    noRoot,
+    noLimit,
+  ],
+  '1/(x − 2)²': [
+    ['Plug in', '(2 − 2)² is 0, and 1/0 is no number.'],
+    noRoot,
+    [
+      'Look at each side',
+      'Plugging in gives 1/0. So look at each side: the bottom is a square, so it is positive on both.',
+      true,
+    ],
+    noLimit,
+  ],
+  'x + 2step(x − 1)': [
+    ['Plug in', 'The jump is at x = 1. The height there is not what the heights next to it head for.'],
+    noRoot,
+    [
+      'Look at each side',
+      'step(x − 1) is 0 on the left and 1 on the right, so each side plugs in on its own.',
+      true,
+    ],
+    noLimit,
+  ],
+  '(3x² + 2x)/(5x² − 1)': [
+    ['Plug in', '∞ is no number that you can put in for x. ∞/∞ says nothing.'],
+    noRoot,
+    [
+      'Divide by the highest power',
+      'Far out, only the highest power counts. Divide the top and the bottom by x².',
+      true,
+    ],
+  ],
+  '√(x² + x) − x': [
+    ['Plug in', '∞ − ∞ says nothing. The two parts fight each other.'],
+    noLimit,
+    ['Conjugate', 'Multiply and divide by √(x² + x) + x. Then ∞ − ∞ becomes a fraction.', true],
+  ],
+  '√(x² + 1)/x': [
+    ['Plug in', '∞/∞ says nothing.'],
+    noDifference,
+    [
+      'Divide by the highest power',
+      'The highest power is x. Divide by it, and remember that x is negative at −∞.',
+      true,
+    ],
+  ],
+  'ln(x)/x': [
+    ['Plug in', 'ln(∞)/∞ is ∞/∞, which says nothing.'],
+    noDifference,
+    ['Known limit', 'Powers beat logarithms: ln(x)/x heads for 0 far out.', true],
+  ],
+}

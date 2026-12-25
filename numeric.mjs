@@ -310,23 +310,30 @@ export function trace(f, from, to, step, high) {
     limited = (y) => max(-1e4 * high, min(1e4 * high, y)),
     // What both sides run to, where the place itself has no value
     limit = (x) => {
-      const [l, r, far] = [-1e-6, 1e-6, 1e-3].map((h) => f(x + h))
-      return abs(l - r) < 1e-4 * (1 + abs(l)) && abs(far - r) < 0.1 * (1 + abs(r)) ? (l + r) / 2 : NaN
+      const [l, r, ...far] = [-1e-6, 1e-6, -1e-5, 1e-5, -1e-4, 1e-4, -1e-3, 1e-3].map((h) => f(x + h)),
+        calm = far.every((y) => abs(y - r) < 0.1 * (1 + abs(r)))
+      return abs(l - r) < 1e-4 * (1 + abs(l)) && calm ? (l + r) / 2 : NaN
     },
     add = (x, y) => chain.push([x, limited(y)])
-  // Holes are at round places. The other samples miss them.
-  for (let x = Math.ceil(from * 2) / 2; x <= to; x += 0.5)
+  // Holes are at round places. The other samples miss them. On very wide paper, a hole is much
+  // smaller than a pixel, so every few round places will do.
+  const hop = 0.5 * max(1, Math.round((to - from) / 2000))
+  for (let x = Math.ceil(from * 2) / 2; x <= to; x += hop)
     if (!real(f(x)) && real(limit(x))) holes.push([x, limit(x)])
   let before = null,
     usual = Infinity
   const count = Math.ceil((to - from) / step),
+    // One side of a jump has an end. sin(1/x) has none at 0, because it swings faster and faster.
+    ends = (x, y, way) =>
+      [1e-8, 1e-7, 1e-6, 1e-5].every((far) => abs(f(x + way * far * step) - y) < 0.01 * high),
     // Both sides of a break, a jump or a pole
     split = (a, b) => {
       const [p, q] = [f(a), f(b)]
       if (real(p)) add(a, p)
       stop()
       if (real(q)) add(b, q)
-      if (max(abs(p), abs(q)) < 20 * high) jumps.push([tidy((a + b) / 2), p, q])
+      if (max(abs(p), abs(q)) < 20 * high && ends(a, p, -1) && ends(b, q, 1))
+        jumps.push([tidy((a + b) / 2), p, q])
     }
   for (let i = 0; i <= count; i++) {
     const x = i === count ? to : from + i * step

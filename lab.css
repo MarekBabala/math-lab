@@ -1387,6 +1387,23 @@ h1 {
   line-height: inherit;
   vertical-align: baseline;
 }
+/* lim, with x → 1 below it */
+.lim {
+  display: inline-grid;
+  justify-items: center;
+  margin-right: 5px;
+  vertical-align: middle;
+  line-height: 1.05;
+}
+.lim > span + span {
+  color: var(--muted);
+  font-size: 0.52em;
+  font-weight: 680;
+  letter-spacing: 0;
+}
+.lim sup {
+  font-size: 0.8em;
+}
 .constants {
   display: grid;
   grid-auto-flow: column;
@@ -1434,7 +1451,7 @@ h1 {
   width: 86px;
   height: 27px;
   padding: 0 7px;
-  color: var(--t);
+  color: var(--t, var(--strong));
   text-align: right;
 }
 :is(.field input, .amount, .data input):hover {
@@ -1485,6 +1502,19 @@ h1 {
   border-top: 1px solid var(--line);
   text-align: right;
 }
+/* A table whose third column fills up later keeps the width of its columns. */
+.limits.steady {
+  table-layout: fixed;
+}
+.limits.steady th:nth-child(1) {
+  width: 24%;
+}
+.limits.steady th:nth-child(2) {
+  width: 40%;
+}
+.limits.steady th:nth-child(3) {
+  width: 36%;
+}
 .limits button {
   min-width: 52px;
   padding: 2px 0;
@@ -1506,6 +1536,82 @@ h1 {
 }
 .gone td {
   color: var(--pale);
+}
+.goal b {
+  color: #bd4b06;
+}
+/* Step by step: the place, and the side that x comes from */
+.where {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.sides {
+  display: flex;
+  gap: 6px;
+}
+.sides .tool {
+  min-width: 38px;
+  padding: 0;
+}
+
+/* Rules: f, g and what the rule makes of them */
+.function + .function {
+  margin-top: -5px;
+}
+.beside .param {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 41px;
+  padding-left: 13px;
+}
+.beside [type='range'] {
+  grid-area: 1 / 2;
+}
+.law p {
+  margin: 0 0 3px;
+  font-size: 17px;
+  font-weight: 740;
+  letter-spacing: -0.02em;
+}
+.law .lim {
+  margin-right: 3px;
+}
+.law .lim > span + span {
+  font-size: 11.5px;
+}
+.laws {
+  table-layout: fixed;
+  font-size: 13.5px;
+}
+.laws :is(th, td):first-child {
+  width: 17%;
+  padding-right: 0;
+}
+.laws td {
+  padding-left: 0;
+}
+.laws :is(th:nth-child(2), .goal td:nth-child(2) b) {
+  color: #6343dc;
+}
+.laws :is(th:nth-child(3), .goal td:nth-child(3) b) {
+  color: #007d6e;
+}
+.laws :is(th:nth-child(4), .goal button) {
+  color: #bd4b06;
+}
+/* x itself has no color. */
+.laws button,
+.field #x {
+  color: var(--ink);
+}
+.laws button {
+  min-width: 100%;
+}
+.single :is(th, td):nth-child(3) {
+  display: none;
 }
 .data {
   table-layout: fixed;
@@ -1599,6 +1705,49 @@ h1 {
   }
   .constants:not([hidden]) ~ .slim [type='range'] {
     grid-area: 1 / 2;
+  }
+}
+/* A table that ends with a limit has one more row. */
+@media (max-height: 820px) and (min-width: 761px) {
+  .laws td {
+    height: 22px;
+  }
+  .function:has(+ .function),
+  .function + .function,
+  .beside .param {
+    min-height: 38px;
+  }
+  .function:has(+ .function) > input,
+  .function + .function > input {
+    height: 36px;
+  }
+  .function:has(+ .function) .tool {
+    min-height: 32px;
+  }
+  .law {
+    padding-block: 5px;
+    font-size: min(28px, (100cqi - 16px) / (0.536 * var(--n, 1)));
+  }
+  /* With sliders for a, b and c, there is no room for the first row. */
+  .constants:not([hidden]) ~ .laws [data-h='1'] {
+    display: none;
+  }
+}
+@media (max-height: 959px) and (min-width: 761px) {
+  .limits:has(.goal) ~ .slim .param {
+    grid-template-columns: 82px 1fr auto;
+    align-items: center;
+  }
+  .limits:has(.goal) ~ .slim [type='range'] {
+    grid-area: 1 / 2;
+  }
+}
+@media (max-height: 820px) and (min-width: 761px) {
+  .constants:not([hidden]) ~ .limits:has(.goal) td {
+    height: 21px;
+  }
+  .inspector:has(.goal):has(> .constants:not([hidden])) {
+    gap: 6px;
   }
 }
 @media (max-height: 740px) and (min-width: 761px) {
@@ -1747,6 +1896,31 @@ h1 {
 }
 #hint-btn:hover {
   background: var(--tint-edge);
+}
+/* Answers to choose from */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.challenge-actions .chips .tool {
+  min-width: 44px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.challenge-actions .chips [aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.challenge-actions .chips .right {
+  border-color: #00705f;
+  background: #e3faf4;
+  color: #00705f;
+}
+.told .task {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 .solved {
   background: #e3faf4;
@@ -2072,7 +2246,16 @@ dialog h3 {
     padding-bottom: 26px;
   }
   .nav-button {
-    padding-block: 10px;
+    padding-block: 8px;
+  }
+}
+/* The whole menu has to fit into the smallest laptop windows. */
+@media (max-height: 760px) and (min-width: 1121px) {
+  nav {
+    gap: 2px;
+  }
+  .nav-button {
+    padding-block: 7px;
   }
 }
 /* Small laptops: the heading, the tabs and the strip give some height to the drawing. */
@@ -2268,6 +2451,10 @@ dialog h3 {
   .drawing {
     min-height: clamp(340px, 118vw, 74vh);
   }
+  /* Two graphs, or a graph with bars below it, need more height. */
+  .drawing.deep {
+    min-height: clamp(460px, 150vw, 86vh);
+  }
   #tri-lab .drawing {
     min-height: 0;
   }
@@ -2280,6 +2467,11 @@ dialog h3 {
   }
   .draw-tools .tool:not(.sq) {
     padding-inline: 10px;
+  }
+  /* Six rules fit in one row. */
+  .draw-tools .tool.rule:not(.sq) {
+    min-width: 33px;
+    padding-inline: 3px;
   }
   .tools {
     gap: 4px;
@@ -2310,6 +2502,13 @@ dialog h3 {
   .challenge-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+  .challenge-actions:has(.chips:not([hidden])) {
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .chips .tool {
+    padding-inline: 11px;
   }
   .quiz {
     width: 100%;
@@ -2355,6 +2554,23 @@ dialog h3 {
   .instruments,
   .tabs svg {
     display: none;
+  }
+}
+/* Four tabs in a narrow window: smaller letters, and the bar scrolls sideways if that is not enough. */
+@media (max-width: 400px) {
+  .tabs:has(button:nth-child(4)) {
+    margin-bottom: 13px;
+    padding-bottom: 1px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs:has(button:nth-child(4)) button {
+    flex: none;
+  }
+}
+@media (max-width: 360px) {
+  .tabs:has(button:nth-child(4)) button {
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -24,6 +24,8 @@ import {
   known,
   now,
   slopeOf,
+  wide,
+  middle,
   heights,
   graph,
   drawn,
@@ -34,6 +36,8 @@ import {
   touch,
   nice,
   small,
+  tiny,
+  settling,
   equals,
   inside,
   closer,
@@ -45,10 +49,7 @@ import {
 } from './calculus.js'
 
 const { abs, sign, max, min, log10 } = Math,
-  real = Number.isFinite,
-  wide = 3.2,
-  // The middle of the paper. It follows a point that is far away.
-  middle = (s) => sign(s.x0) * max(0, abs(s.x0) - 2.2)
+  real = Number.isFinite
 let grips
 
 // Everything that the film moves, at this moment: the second point comes closer, then the
@@ -74,23 +75,6 @@ const film = (s) =>
   s.trail ? { name: 'Draw f′', end: 9 } : { name: 'Zoom in', end: real(now(s)(s.x0)) ? 9 : 0 }
 
 const rows = [1, 0.1, 0.01, 0.001]
-// In a division, even the smallest numbers mean something.
-const tiny = (n, digits) => small(n, digits, 0)
-// Seven digits are enough to see how a number settles.
-function digits(n) {
-  const text = String(+n.toPrecision(7))
-  return !real(n) ? '—' : text.includes('e') ? tiny(n, 7) : text.replace('-', '−')
-}
-// The digits that are already right stand out.
-function settle(n, goal) {
-  const all = digits(n)
-  if (!real(goal) || all === '—') return `<b>${all}</b>`
-  const exact = digits(goal).padEnd(9, digits(goal).includes('.') ? '0' : '.0000000')
-  let right = 0
-  while (right < all.length && all[right] === exact[right]) right++
-  // A number that is only close, such as 1.99 for 2, has no right digit.
-  return `<b>${all.slice(0, right)}</b><i>${all.slice(right)}</i>`
-}
 
 export function openSlope(s) {
   begin(s, {
@@ -208,8 +192,8 @@ function update(s) {
     row.classList.toggle('gone', !there)
     row.classList.toggle('now', abs(abs(h) / size - 1) < 1e-6)
     const [, one, both] = row.children
-    one.innerHTML = there ? settle(oneSide(f, x0, step), found.slope) : ''
-    both.innerHTML = there ? settle(bothSides(f, x0, size), found.slope) : ''
+    one.innerHTML = there ? settling(oneSide(f, x0, step), found.slope) : ''
+    both.innerHTML = there ? settling(bothSides(f, x0, size), found.slope) : ''
   })
   let state = '',
     warn = true

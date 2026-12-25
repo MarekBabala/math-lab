@@ -179,6 +179,7 @@ White paper on a cool, very light gray page, one purple for actions, and three b
 - **Orange** (#fa873b), **teal** (#08b5a1) and **violet** (#7757fa): the first, second and third thing in a drawing, always in this order. They are the corners A, B and C, the circles A, B and C, and the sides a, b and c.
 - Words and numbers use the darker partner of each color: #bd4b06, #007d6e and #6343dc. The bright shades are too pale to read as text.
 - In Calculus, each color belongs to a kind of number: orange to heights, the slope of the tangent and everything that a hand holds, teal to widths, steps and the slope between two points, violet to sums, areas and the centered slope. The function itself is purple. Gray parts are an error. An area below the x-axis has stripes, because it counts as negative.
+- In Limits, orange is the place that x comes closer to and the height that everything is heading for. Teal is how far away x still is: the two points, their distance and the boxes around their heights. In Rules, f is purple, g is teal and the result is orange. A guess is a gray dashed line.
 
 ### Neutral
 
@@ -310,6 +311,8 @@ Two equations with a curve stay at the top, each with its number. The lines belo
 ### Challenge strip
 
 A ruler and a pencil, one question, and sometimes an answer field or a button that shows the answer. It turns mint as soon as the drawing answers the question, and then says what the visitor found out.
+
+Some questions ask for a guess: "Guess first", with a few answers as small buttons. A click starts the film, which shows why. The strip turns mint and says "You got it!", or it says "Not quite", and one sentence explains the mistake. After a wrong guess, the right answer turns mint when the film is over. Nothing on the screen may give the answer away before the guess.
 
 ### Code card
 

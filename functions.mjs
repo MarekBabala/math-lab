@@ -7,6 +7,7 @@ export { Mistake }
 // ── Trees ───────────────────────────────────────────────────────────────────
 // A number can be a fraction, so that the slope of x^(1/3) has x^(−2/3) in it and nothing with
 // 0.6667. `dec` remembers that somebody typed it with a point.
+const { abs, max } = Math
 const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a))
 export const number = (top, bottom = 1) => {
   if (!Number.isSafeInteger(top) || !Number.isSafeInteger(bottom) || !bottom)
@@ -520,6 +521,57 @@ export function compile(tree, values = {}) {
     if (t.op === '*') return (x) => a(x) * b(x)
     if (t.op === '/') return (x) => a(x) / b(x)
     return hasX(t.b) ? (x) => a(x) ** b(x) : (x) => raise(a(x), b(x))
+  }
+  return go(tree)
+}
+// The same, and how far off the result can be. A computer keeps about 16 digits: near 0, it takes
+// 1 − cos(x) for 0. `off` is how far off x itself can be, and the result is [f(x), off]. Where the
+// numbers get too large to say anything, such as for ∞ − ∞, `off` is Infinity.
+export function careful(tree) {
+  const digits = 2.3e-16,
+    // What comes out when something a bit different goes in
+    around = (f, y, a, off) => {
+      const step = off && max(off, digits * abs(a))
+      return max(abs(f(a + step) - y) || 0, abs(f(a - step) - y) || 0) + digits * abs(y)
+    },
+    lost = (y, ...from) => Number.isNaN(y) && from.some((n) => abs(n) === Infinity),
+    // The height of a wave, when nobody knows any more which part of it this is
+    anywhere = { sin: 2, cos: 2, tan: Infinity, sec: Infinity, csc: Infinity, cot: Infinity }
+  const go = (t) => {
+    if (t.op === 'num') return () => [t.v, Number.isInteger(t.v) ? 0 : digits * abs(t.v)]
+    if (t.op === 'x') return (x, off) => [x, off]
+    const a = go(t.a)
+    if (t.op === 'neg')
+      return (x, off) => {
+        const [u, p] = a(x, off)
+        return [-u, p]
+      }
+    if (t.op === 'f') {
+      const f = work[t.name]
+      return (x, off) => {
+        const [u, p] = a(x, off),
+          y = f(u)
+        return [y, lost(y, u) ? Infinity : (p > 1 && anywhere[t.name]) || around(f, y, u, p)]
+      }
+    }
+    const b = go(t.b),
+      both = {
+        '+': (u, p, v, q) => [u + v, p + q],
+        '-': (u, p, v, q) => [u - v, p + q],
+        '*': (u, p, v, q) => [u * v, abs(u) * q + abs(v) * p + p * q],
+        '/': (u, p, v, q) => [u / v, q >= abs(v) ? Infinity : (p + abs(u / v) * q) / (abs(v) - q)],
+        '^': (u, p, v, q) => {
+          const f = hasX(t.b) ? (u, v) => u ** v : raise,
+            y = f(u, v)
+          return [y, around((u) => f(u, v), y, u, p) + around((v) => f(u, v), y, v, q)]
+        },
+      }[t.op]
+    return (x, off) => {
+      const [u, p] = a(x, off),
+        [v, q] = b(x, off),
+        [y, wrong] = both(u, p, v, q)
+      return [y, lost(y, u, v) || (u === 0 && v === 0 && t.op === '/') ? Infinity : wrong + digits * abs(y)]
+    }
   }
   return go(tree)
 }

@@ -65,10 +65,10 @@ export function explain({ tip, picture, insight }) {
   $('#graph').setAttribute('aria-label', picture)
 }
 // The challenge strip turns green as soon as the drawing answers its question.
-export function ask(question, answer) {
+export function ask(question, answer, label = answer ? 'You got it!' : 'Try it yourself') {
   $('#content .mission').classList.toggle('solved', !!answer)
   const say = (el, words) => el.textContent === words || (el.textContent = words)
-  say($('#ask-label'), answer ? 'You got it!' : 'Try it yourself')
+  say($('#ask-label'), label)
   say($('#ask'), answer || question)
 }
 

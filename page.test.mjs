@@ -30,7 +30,19 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
   // Two things with one name would get the same look, and only one of them would work.
   const names = (list) => list.flatMap((name) => found(file(name), /\bid="([\w-]+)"/g)),
     fixed = names(['Workshop.astro', 'Triangles.astro', 'Instruments.astro'])
-  for (const name of names(['lesson.js', 'calculus.js', 'slope.js', 'sums.js', 'sofar.js', 'calculator.js']))
+  for (const name of names([
+    'lesson.js',
+    'near.js',
+    'laws.js',
+    'far.js',
+    'formula.js',
+    'board.js',
+    'calculus.js',
+    'slope.js',
+    'sums.js',
+    'sofar.js',
+    'calculator.js',
+  ]))
     assert.ok(!fixed.includes(name), name + ' is on the page already')
   // Tabs and buttons that JavaScript makes take their icons from the page.
   for (const name of found(modules, /icon: '(\w+)'/g)) assert.ok(copies.includes(`'${name}'`), 'icon ' + name)

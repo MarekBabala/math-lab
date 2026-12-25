@@ -1,5 +1,7 @@
 // The paper under every canvas lesson: dots that line up with the numbers, pens
 // to draw with, and handles like the ones in Triangles.
+import { superscript } from './functions.mjs'
+
 export const ink = '#211f3c',
   purple = '#6146ed',
   gray = '#68697f'
@@ -143,14 +145,15 @@ export function lane(name, top, bottom, draw) {
 }
 
 // Fit a range of numbers between the tools and the captions, then draw the dots. A film moves
-// the view by itself, so it does not glide.
+// the view by itself, so it does not glide. The axes can `end` earlier, so that something else has
+// room on the right.
 export function sheet(
   [x0, x1],
   [y0, y1],
-  { equal = false, axes = true, names, cell, room = margins, film = false } = {},
+  { equal = false, axes = true, names, cell, room = margins, film = false, end = W } = {},
 ) {
   const { side, top, bottom } = room
-  const wide = W - 2 * side,
+  const wide = end - 2 * side,
     high = H - top - bottom
   let kx = wide / (x1 - x0),
     ky = high / (y1 - y0)
@@ -161,21 +164,21 @@ export function sheet(
   const [mx, my, sx, sy] = camera,
     cy = top + high / 2
   setView(
-    (x) => W / 2 + (x - mx) * sx,
+    (x) => end / 2 + (x - mx) * sx,
     (y) => cy - (y - my) * sy,
-    (px) => mx + (px - W / 2) / sx,
+    (px) => mx + (px - end / 2) / sx,
     (py) => my - (py - cy) / sy,
   )
   const x = cell ? cell(sx) : gap(sx),
     y = equal ? x : gap(sy)
   dots(x, y)
   if (!axes) return
-  const across = (room) => ticks(spread(x, sx, room), view.ix(0), view.ix(W)),
+  const across = (room) => ticks(spread(x, sx, room), view.ix(0), view.ix(end)),
     list = across()
   // Long numbers such as −0.001 need more room beside each other.
   ctx.font = small
   const long = Math.max(0, ...list.map(([, label]) => ctx.measureText(label).width))
-  drawAxes(long > 33 ? across(long + 12) : list, ticks(spread(y, sy), view.iy(H), view.iy(0)), names)
+  drawAxes(long > 33 ? across(long + 12) : list, ticks(spread(y, sy), view.iy(H), view.iy(0)), names, end)
 }
 // Glide to a new scale instead of jumping. Hold still while a handle is held.
 function glide(goal) {
@@ -220,9 +223,16 @@ export function ticks(step, low, high) {
   const list = [],
     digits = Math.max(4, Math.ceil(-Math.log10(step)))
   for (let i = first(low, step); i * step <= high; i++)
-    list.push([i * step, String(+(i * step).toFixed(digits)).replace('-', '−')])
+    list.push([i * step, tidy(+(i * step).toFixed(digits))])
   return list
 }
+// Numbers of an axis: −3 with a real minus sign, and 2·10³¹ for what JavaScript writes as 2e+31
+const tidy = (n) =>
+  String(n)
+    .replace(/^(-?)(.+)e\+?(.+)$/, (_, sign, head, power) =>
+      [sign, head === '1' ? '' : head + '·', '10', superscript(+power)].join(''),
+    )
+    .replace('-', '−')
 export function dots(stepX, stepY) {
   if (!grid) return
   ctx.beginPath()
@@ -241,15 +251,15 @@ const small = '560 12.5px DM, Greek, sans-serif'
 export const number = (label, x, y, align = 'center') => numbers.push([label, x, y, align])
 // Numbers sit next to the axes, or at the edge when an axis is out of sight. With names,
 // the axes end in arrows.
-function drawAxes(xs, ys, names) {
+function drawAxes(xs, ys, names, end) {
   const { top, bottom } = margins
   const x = Math.round(view.sx(0)) + 0.5,
     y = Math.round(view.sy(0)) + 0.5
   if (names) {
-    const [right, up] = [W - 14, top - (narrow() ? 2 : 18)],
+    const [right, up] = [end - 14, top - (narrow() ? 2 : 18)],
       // When an axis is out of sight, its letter stays at the edge with the numbers.
       across = [right - 6, y < top ? top + 21 : Math.min(y, H - bottom - 3) - 19],
-      along = [clamp(18, x + 19, W - 18), up + 5]
+      along = [clamp(18, x + 19, end - 18), up + 5]
     arrow([0, y], [right, y])
     arrow([x, H], [x, up])
     // Below its axis, the letter x has another place in case a curve runs through the first one.
@@ -257,15 +267,16 @@ function drawAxes(xs, ys, names) {
     // The numbers of the y-axis are on its left, or right of its letter when the axis is out of sight.
     covered.push([across[0], across[1] + 19, 26, 24], [along[0] + (x < 0 ? 22 : -19), along[1], 24, 20])
   } else {
-    axis([0, y], [W, y])
+    axis([0, y], [end, y])
     axis([x, 0], [x, H])
   }
   // Long numbers need more room at the left edge.
   ctx.font = small
   const wide = Math.max(24, ...ys.map(([, label]) => ctx.measureText(label).width)),
     row = clamp(top, y + 15, H - bottom + (narrow() ? 2 : 12)),
-    column = clamp(wide + 6, x - 9, W - 10)
-  for (const [v, label] of xs) if (v && view.sx(v) > 16 && view.sx(v) < W - 16) number(label, view.sx(v), row)
+    column = clamp(wide + 6, x - 9, end - 10)
+  for (const [v, label] of xs)
+    if (v && view.sx(v) > 16 && view.sx(v) < end - 16) number(label, view.sx(v), row)
   for (const [v, label] of ys)
     if (v && view.sy(v) > top - 8 && view.sy(v) < H - bottom + 8) number(label, column, view.sy(v), 'right')
   if (row === y + 15 && column === x - 9) number('0', column, row, 'right')

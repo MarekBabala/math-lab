@@ -1,174 +1,40 @@
-// The Calculus lesson without a browser: a very small page, and a pen that checks every number.
+// The Calculus lesson without a browser
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { smooth, sliders, trouble, tables } from './samples.mjs'
+import {
+  $,
+  s,
+  handles,
+  frames,
+  written,
+  calm,
+  wait,
+  lesson,
+  open,
+  goTo,
+  choose,
+  film,
+  solved,
+  press,
+  type,
+  words,
+  check,
+} from './test-page.mjs'
 
-// ── A page and a pen ────────────────────────────────────────────────────────
-let elements = new Map(),
-  handles = [],
-  frames = new Map(),
-  pictures = 0,
-  clock = 0,
-  resize
-class Element {
-  constructor(id = '') {
-    this.id = id
-  }
-  hidden = false
-  value = ''
-  textContent = ''
-  innerHTML = ''
-  dataset = {}
-  offsetHeight = 40
-  style = { setProperty() {} }
-  signs = new Set()
-  classList = { toggle: (name, on) => this.signs[on ? 'add' : 'delete'](name) }
-  setAttribute(name, value) {
-    this[name] = value
-  }
-  append(button) {
-    if (button) handles.push(button)
-  }
-  // The lesson gets a new page.
-  replaceChildren() {
-    elements.clear()
-    handles = []
-  }
-  focus() {
-    document.activeElement = this
-  }
-  select() {}
-  blur() {
-    document.activeElement = null
-    this.onblur?.()
-  }
-  cloneNode() {}
-  querySelector() {
-    return new Element()
-  }
-  querySelectorAll() {
-    return []
-  }
-  getContext() {
-    return pen
-  }
-  get content() {
-    return this
-  }
-  get parentElement() {
-    return this
-  }
-  get offsetParent() {
-    return this
-  }
-  closest() {
-    return this
-  }
-  getBoundingClientRect() {
-    return { top: 0, bottom: 40, height: 40 }
-  }
-  get nextElementSibling() {
-    return this
-  }
-}
-const $ = (what) => elements.get(what) ?? elements.set(what, new Element(what.slice(1))).get(what),
-  wrong = [],
-  written = [],
-  pen = new Proxy(
-    {
-      globalAlpha: 1,
-      measureText: (text) => ({ width: 8 * text.length }),
-      createPattern: () => new DOMMatrix(),
-    },
-    {
-      get: (kept, name) =>
-        name in kept
-          ? kept[name]
-          : (...list) => {
-              if (name === 'fillText') written.push(list[0])
-              if (list.some((n) => typeof n === 'number' && !Number.isFinite(n)))
-                wrong.push(`${name}(${list.join(', ')})`)
-            },
-    },
-  ),
-  calm = { matches: true }
-globalThis.DOMMatrix = class {
-  scale() {}
-  setTransform() {}
-}
-globalThis.devicePixelRatio = 1
-globalThis.ResizeObserverEntry = class {}
-globalThis.ResizeObserver = class {
-  constructor(tell) {
-    resize = tell
-  }
-  observe() {}
-  disconnect() {}
-}
-globalThis.matchMedia = () => calm
-globalThis.performance = { now: () => clock }
-globalThis.requestAnimationFrame = (work) => {
-  frames.set(++pictures, work)
-  return pictures
-}
-globalThis.cancelAnimationFrame = (id) => frames.delete(id)
-globalThis.document = {
-  activeElement: null,
-  createElement: () => new Element(),
-  querySelector: $,
-  querySelectorAll: (what) =>
-    what === '#panel input'
-      ? [...elements.values()].filter((el) => el.show || el.place || el.id === 'fx')
-      : [],
-}
-// Let the time pass, picture by picture.
-function wait(ms) {
-  for (const end = clock + ms; clock < end;) {
-    clock += 40
-    const now = [...frames.values()]
-    frames.clear()
-    now.forEach((work) => work(clock))
-  }
-}
-
-// ── The lesson ──────────────────────────────────────────────────────────────
-const paper = await import('./paper.js'),
-  { onReopen } = await import('./lesson.js'),
-  { start, tidy } = await import('./calculus.js'),
+const { start, tidy } = await import('./calculus.js'),
   { read, compile } = await import('./functions.mjs'),
   slope = await import('./slope.js'),
   sums = await import('./sums.js'),
   soFar = await import('./sofar.js'),
-  calculator = await import('./calculator.js'),
-  parts = {
-    slope: [slope.openSlope, slope.drawSlope, slope.slopeCode],
-    sums: [sums.openSums, sums.drawSums, sums.sumsCode],
-    area: [soFar.openSoFar, soFar.drawSoFar, soFar.soFarCode],
-    calculator: [calculator.openCalculator, calculator.drawCalculator, calculator.calculatorCode],
-  }
-let s, part
-paper.onDraw(() => {
-  if (!paper.W) return
-  paper.measure()
-  paper.clear()
-  parts[part][1](s)
-  paper.writeNumbers()
+  calculator = await import('./calculator.js')
+lesson(start, {
+  slope: [slope.openSlope, slope.drawSlope],
+  sums: [sums.openSums, sums.drawSums],
+  area: [soFar.openSoFar, soFar.drawSoFar],
+  calculator: [calculator.openCalculator, calculator.drawCalculator],
 })
-function layOut() {
-  paper.closePaper()
-  parts[part][0](s)
-  resize([{ contentRect: { width: 800, height: 520 } }])
-}
-onReopen(layOut)
-function open(name, changes = {}) {
-  part = name
-  s = { ...structuredClone(start), ...changes }
-  layOut()
-}
-const choose = (value) => $('#examples').onchange({ target: { value } }),
-  film = (share) => $('#progress').oninput({ target: { value: 1000 * share } }),
-  solved = () => $('#ask-label').textContent === 'You got it!',
-  examples = Object.entries({ smooth, sliders, trouble }).flatMap(([group, list]) =>
+const examples = Object.entries({ smooth, sliders, trouble }).flatMap(([group, list]) =>
     list.map((_, i) => `${group} ${i}`),
   ),
   // Every part with everything that its buttons can choose
@@ -180,24 +46,7 @@ const choose = (value) => $('#examples').onchange({ target: { value } }),
     ['area', {}],
     ['area', { family: true }],
     ...['slope', 'area', 'zero'].map((key) => ['calculator', { key }]),
-  ],
-  type = (id, text) => {
-    const input = $(id)
-    input.focus()
-    input.value = text
-    input.oninput()
-  },
-  // What people read there
-  words = (what) => ($(what).innerHTML.replace(/<.*?>/g, '') || $(what).textContent).trim(),
-  shown = () =>
-    ['#numbers', '#state', '#entry', '#lines', '#ask', '#tip', '#snippet']
-      .map((what) => $(what).innerHTML + ' ' + $(what).textContent)
-      .join(' ')
-function check(where) {
-  assert.deepEqual(wrong.splice(0), [], where + ': the pen got a strange number')
-  const bad = /.{0,40}(NaN|undefined|Infinity|null|\[object).{0,20}/.exec(shown())
-  assert.ok(!bad, `${where}: ${bad?.[0]}`)
-}
+  ]
 
 test('every moment of every film can be drawn', () => {
   for (const [name, mode] of modes)
@@ -425,6 +274,16 @@ test('people can type a function, and a mistake keeps the last one', () => {
     assert.equal(s.h, wanted, text)
     assert.equal($('#h-text')['aria-invalid'], false, text)
   }
+  // A comma is a decimal point, unless the number is large enough for groups of three.
+  for (const [text, wanted] of [
+    ['1,125', 1.125],
+    ['1,000', 1000],
+    ['1,000,000', 1000],
+  ]) {
+    type('#x0-text', text)
+    assert.equal(s.x0, wanted, text)
+  }
+  assert.equal($('#x0-text')['aria-invalid'], true)
   for (const text of ['', '.', '-', 'y', 'x', '1/0', '(2', '1 000 000', '0']) {
     type('#h-text', text)
     assert.equal(s.h, -0.25, text)
@@ -444,8 +303,7 @@ test('people can type a function, and a mistake keeps the last one', () => {
   type('#n-text', '50')
   assert.equal(s.n, 50)
   // The function stays when people go to another part.
-  part = 'area'
-  layOut()
+  goTo('area')
   assert.deepEqual([s.text, s.to], ['x²', Math.PI])
 })
 test('nicer signs do not change a function', () => {
@@ -504,7 +362,7 @@ test('a film plays by itself, and a hand can stop it', () => {
       handle = handles.find((button) => !button.hidden)
     assert.ok(before > 2.5, name)
     if (!handle) continue
-    handle.onkeydown({ key: 'ArrowRight', preventDefault() {} })
+    press(handle, 'ArrowRight')
     assert.equal(s.t, 0, name + ' does not stop')
     wait(2000)
     assert.equal(s.t, 0, name + ' starts again')

@@ -6,6 +6,10 @@ import { solverStart, solverCode } from './solver.js'
 import { openCurves, drawCurves } from './curves.js'
 import { openLines, drawLines } from './lines.js'
 import { openPlanes, drawPlanes } from './planes.js'
+import { start as limitsStart, openNear, drawNear, nearCode } from './near.js'
+import { openLaws, drawLaws, lawsCode } from './laws.js'
+import { openFar, drawFar, farCode } from './far.js'
+import { openBoard, drawBoard, boardCode } from './board.js'
 import { start as calculusStart } from './calculus.js'
 import { openSlope, drawSlope, slopeCode } from './slope.js'
 import { openSums, drawSums, sumsCode } from './sums.js'
@@ -177,6 +181,25 @@ const modules = {
     open: trig,
     draw: drawTrig,
     code: trigCode,
+  },
+  limits: {
+    heading: 'Limits',
+    description:
+      'What are the heights of a curve heading for? Come closer from both sides, or walk off without end, and find out.',
+    start: limitsStart,
+    parts: [
+      { id: '', name: 'Close in', icon: 'near', open: openNear, draw: drawNear, code: nearCode },
+      { id: 'rules', name: 'Rules', icon: 'laws', open: openLaws, draw: drawLaws, code: lawsCode },
+      {
+        id: 'infinity',
+        name: 'Infinity and beyond',
+        icon: 'far',
+        open: openFar,
+        draw: drawFar,
+        code: farCode,
+      },
+      { id: 'steps', name: 'Step by step', icon: 'steps', open: openBoard, draw: drawBoard, code: boardCode },
+    ],
   },
   calculus: {
     heading: 'Calculus explorer',
