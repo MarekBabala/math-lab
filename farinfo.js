@@ -51,6 +51,27 @@ export function reading(s, x) {
   return { y: NaN, lost: abs(raw) === Infinity || (real(raw) && off > 0 && (y === 0 || Number.isNaN(y))) }
 }
 export const heightOf = (s, x) => reading(s, x).y
+// Is the number on the page all there is to the height? 1,000 and 0.155 are, 22,026 is not: it is 22026.4658.
+// These are the digits that said() writes: two for very small and very large numbers, four decimals below
+// 100, six digits below 10⁷, and whole numbers between.
+const complete = ({ y, rough, size }) =>
+  !size &&
+  !rough &&
+  y ===
+    (abs(y) < 1e-4 || abs(y) >= 1e7
+      ? +y.toExponential(1)
+      : abs(y) < 100
+        ? +y.toFixed(4)
+        : abs(y) < 1e6
+          ? Math.round(y)
+          : +y.toPrecision(6))
+// What the page says about f at x before the answer, with = only where the number says all of it
+export function atX(s, x) {
+  const here = reading(s, x),
+    at = place(x)
+  if (here.size || real(here.y)) return `f(${at}) ${complete(here) ? '=' : '≈'} ${said(s, x)}`
+  return here.lost ? `A computer cannot work out f(${at})` : `f(${at}) has no value`
+}
 // A height as people read it: a number with the digits that matter, a power of ten, or a dash where
 // nobody can tell
 export function said(s, x, goal = NaN) {
@@ -61,6 +82,16 @@ export function said(s, x, goal = NaN) {
     : real(y)
       ? digits(y, goal).replace(/^(−?)(\d{4,})(?!\d*[·⁰-⁹])/, (_, minus, whole) => minus + grouped(+whole))
       : '—'
+}
+// Four digits and more before the point get commas, as they do on the paper: 9,999. A tag can cut the
+// digits in two, as in <b>99</b><i>99.5</i>, so the places come from the text without tags.
+export function commas(html) {
+  const plain = html.replace(/<.*?>/g, ''),
+    before = new Set()
+  for (const { index, 0: run } of plain.matchAll(/(?<![.\d])\d{4,}/g))
+    for (let i = 3; i < run.length; i += 3) before.add(index + run.length - i)
+  let at = 0
+  return html.replace(/<.*?>|./gs, (part) => (part.length > 1 ? part : (before.has(at++) ? ',' : '') + part))
 }
 // How many digits the height has, for the race
 export function digitsAt(s, x) {
@@ -99,9 +130,10 @@ export const film = (s) => ({ name: 'To infinity', end: farOf(s).kind === 'none'
 // ── Words ───────────────────────────────────────────────────────────────────
 // y = 3 for an exact limit, and y ≈ 0.1414 for one that is rounded
 export const asymptote = ({ kind, value, name }) =>
-  `y ${equals([value]) === '≈' && !name ? '≈' : '='} ${exactly({ kind, value, name })}`
-// Waves that swing wider and wider have no top and no bottom
+  `y ${equals([value]) === '≈' && !name ? '≈' : '='} ${commas(exactly({ kind, value, name }))}`
+// Waves that swing wider and wider have no top, or no bottom, or neither: x·sin(x)² is never below 0
 export const wide = ({ kind, low, high }) => kind === 'wiggles' && !(real(low) && real(high))
+const without = ({ low, high }) => (real(high) ? 'no bottom' : real(low) ? 'no top' : 'no top and no bottom')
 // What the curve does at the end that people look at
 export function verdict(s) {
   const found = farOf(s),
@@ -115,7 +147,7 @@ export function verdict(s) {
       ? 'The swings grow wider and wider, so there is no limit'
       : 'The heights never settle, so there is no limit',
     none: found.torn ? 'f has heights on pieces only: no limit' : 'f has no heights on this side',
-    unsure: 'These heights settle too slowly to say where they go',
+    unsure: 'The numbers do not tell where these heights are heading',
   }[kind]
 }
 // The last words of the film: nobody arrives at ∞, and that is why the page looks beyond x. Where they
@@ -133,11 +165,18 @@ function ending(s) {
               up: 'and beyond x the box has no top',
               down: 'and beyond x the box has no bottom',
               wiggles: wide(found)
-                ? 'and beyond x the box has no top or bottom'
+                ? `and beyond x the box has ${without(found).replace(' and no', ' or')}`
                 : 'and beyond x the box stays as high',
             }[kind]
   return last && (start + last).length <= 60 ? start + last : verdict(s)
 }
+// A formula in a caption stays in one piece, also on a phone: y = x − 1 does not break after the minus.
+// The caption is a row with a gap between its parts, so the whole text is one part.
+export const tie = (text) =>
+  `<span>${text.replace(
+    /(?<!\w)(?:[xy]|f\([^)]*\)) [=≈] [^\s,]+(?: [−+·/] [^\s,]+)*/g,
+    (formula) => `<span class="whole">${formula}</span>`,
+  )}</span>`
 export function caption(s) {
   const { t } = s,
     { list, x, sure } = look(s),
@@ -149,9 +188,9 @@ export function caption(s) {
       up: 'However far x goes, the box has no top',
       down: 'However far x goes, the box has no bottom',
       wiggles: wide(farOf(s))
-        ? 'However far x goes, the box has no top and no bottom'
+        ? `However far x goes, the box has ${without(farOf(s))}`
         : 'However far x goes, the box stays as high',
-      unsure: 'The box changes, but very slowly',
+      unsure: 'The numbers do not tell where the box ends',
     }[farOf(s).kind]
   if (sure) return t >= look(s).end - closing ? ending(s) : verdict(s)
   if (i < n - 1 && phase >= 1.4 && phase < 2.8) return i ? box : 'Ten times farther'
