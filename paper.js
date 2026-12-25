@@ -1,5 +1,7 @@
 // The paper under every canvas lesson: dots that line up with the numbers, pens
 // to draw with, and handles like the ones in Triangles.
+import { superscript } from './functions.mjs'
+
 export const ink = '#211f3c',
   purple = '#6146ed',
   gray = '#68697f'
@@ -221,9 +223,16 @@ export function ticks(step, low, high) {
   const list = [],
     digits = Math.max(4, Math.ceil(-Math.log10(step)))
   for (let i = first(low, step); i * step <= high; i++)
-    list.push([i * step, String(+(i * step).toFixed(digits)).replace('-', '−')])
+    list.push([i * step, tidy(+(i * step).toFixed(digits))])
   return list
 }
+// Numbers of an axis: −3 with a real minus sign, and 2·10³¹ for what JavaScript writes as 2e+31
+const tidy = (n) =>
+  String(n)
+    .replace(/^(-?)(.+)e\+?(.+)$/, (_, sign, head, power) =>
+      [sign, head === '1' ? '' : head + '·', '10', superscript(+power)].join(''),
+    )
+    .replace('-', '−')
 export function dots(stepX, stepY) {
   if (!grid) return
   ctx.beginPath()

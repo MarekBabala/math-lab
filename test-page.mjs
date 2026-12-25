@@ -111,7 +111,11 @@ const wrong = [],
           ? kept[name]
           : (...list) => {
               if (name === 'fillText') written.push(list[0])
-              if (list.some((n) => (typeof n === 'number' ? !Number.isFinite(n) : /NaN|undef|Infin/.test(n))))
+              if (
+                list.some((n) =>
+                  typeof n === 'number' ? !Number.isFinite(n) : /NaN|undef|Infin|\de[-−+]\d/.test(n),
+                )
+              )
                 wrong.push(`${name}(${list.join(', ')})`)
             },
     },
@@ -213,6 +217,6 @@ const shown = () =>
     .join(' ')
 export function check(where) {
   assert.deepEqual(wrong.splice(0), [], where + ': the pen got a strange number')
-  const bad = /.{0,40}(NaN|undefined|Infinity|null|\[object).{0,20}/.exec(shown())
+  const bad = /.{0,40}(NaN|undefined|Infinity|null|\[object|\de[-−+]\d).{0,20}/.exec(shown())
   assert.ok(!bad, `${where}: ${bad?.[0]}`)
 }

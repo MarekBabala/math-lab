@@ -60,6 +60,21 @@ test('every moment of the film can be drawn, with every rule and at every place'
       }
     }
 })
+test('very large and very small heights stay on the paper', () => {
+  for (const [text, g, rule, x0] of [
+    ['x³ − 3x', 'x − x', 'quotient', 1000],
+    ['999999x', 'x²', 'product', 1000],
+    ['0.00001x', 'x', 'quotient', 0],
+    ['e^(e^x)', '1/x²', 'sum', 0],
+    ['0.0099x', '0.0001x²', 'product', 0.1],
+  ]) {
+    open('laws', { text, g, rule, x0, own: true })
+    for (let i = 0; i <= 12; i++) {
+      film(i / 12)
+      check(`${text}, ${g} at ${x0}, ${i}/12`)
+    }
+  }
+})
 test('every number of k and n can be drawn', () => {
   for (const x0 of ['2', '-1.5', '0'])
     for (const [rule, id, list] of [
@@ -301,6 +316,13 @@ test('people can guess first, and every answer says why', () => {
     })
     assert.equal(good, 1, example + ' has one right answer')
   }
+  // A guess can be a large number, too: 4⁵ = 1024. But nobody has to work out 25⁵.
+  open('laws', { text: 'x', rule: 'power', power: 5, x0: 4, own: true })
+  guess(labels().indexOf('1024'))
+  assert.ok(solved())
+  check('4⁵')
+  open('laws', { text: 'x', rule: 'power', power: 5, x0: 25, own: true })
+  assert.ok($('#chips').hidden)
   // Typed functions get answers as well, as long as somebody can find them.
   for (const [text, g, rule, x0, wanted] of [
     ['x²', '2x', 'product', 3, '54'],
@@ -398,6 +420,11 @@ test('people can type every number and both functions', () => {
 test('hands and arrow keys move x and the place', () => {
   open('laws')
   const [f, g, result, place] = handles
+  // All points move x, so the keyboard only stops at one of them.
+  assert.deepEqual(
+    handles.map((handle) => handle.tabIndex),
+    [-1, -1, 0, 0],
+  )
   assert.deepEqual(
     handles.map((handle) => handle['aria-label']),
     ['Point on f', 'Point on g', 'Point on the result', 'Place x₀'],

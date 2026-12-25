@@ -37,6 +37,7 @@ import {
   now,
   settled,
   heights,
+  span,
   graph,
   drawn,
   typed,
@@ -385,7 +386,7 @@ function update(s) {
       cells = [...row.children].slice(1),
       name = size ? nice(s.x0 + way * size) : '→ ' + nice(s.x0)
     buttons[i].textContent = name
-    buttons[i].setAttribute('aria-label', size ? 'Set x to ' + name : 'Show the limits')
+    buttons[i].setAttribute('aria-label', size ? 'Set x to ' + name : name + ', show the limits')
     row.classList.toggle('gone', !there)
     row.classList.toggle('now', size ? abs(h / size - 1) < 1e-6 : sure)
     ;[L, M, T].forEach((goal, j) => {
@@ -408,9 +409,10 @@ function part(s) {
   const { L, M, T } = verdict(s),
     use = pair(s) ? [0, 1, 2] : [0, 2],
     goals = use.map((i) => [L, M, T][i].limit).filter((y) => y !== undefined),
-    all = use.map((i) => heights(now(s, i), s.x0 - close, s.x0 + close, { most: true })),
-    low = max(-1e7, min(...all.map(([low]) => low), ...goals)),
-    top = min(1e7, max(...all.map(([, top]) => top), ...goals)),
+    [low, top] = span(
+      goals,
+      ...use.map((i) => heights(now(s, i), s.x0 - close, s.x0 + close, { most: true })),
+    ),
     air = (top - low) * 0.14,
     up = [low - air, top + air],
     first = s.t ? heightsAt(s, s.x0 + wayOf(s) * begins(s)).filter((y, i) => use.includes(i) && real(y)) : [],
@@ -451,6 +453,10 @@ export function drawLaws(s) {
   grips.forEach((grip, i) =>
     grip(there && (i > 2 || h) ? (spots[i] ?? (i > 2 ? [place, ground] : null)) : null),
   )
+  // All three points move x, so one is enough for the keyboard. The place may lie on top of it.
+  const [a, b] = spots[2] ?? [place, ground],
+    alone = max(abs(a - place), abs(b - ground)) > 24
+  grips.forEach(({ button }, i) => (button.tabIndex = i > 2 || (i === 2 && alone) ? 0 : -1))
   if (!there) return
   if (!h)
     [L, two ? M : {}, T].forEach(({ limit }, i) => {
@@ -561,7 +567,7 @@ function drawColumns(s, [u, v, w], { carry, build, link }, X) {
     }
   }
   // g stands on top of f, or it hangs down from there.
-  else if (real(v)) carried(carry[1], two, (s.rule === 'sum' ? u : w) * ease(carry[1], 0.4, 1), v, 1)
+  else if (real(v)) carried(carry[1], two, (s.rule === 'sum' ? u : u - v) * ease(carry[1], 0.4, 1), v, 1)
   if (!real(w)) return
   if (build) column(last, 0, w * build, 0)
   if (!done) return
@@ -725,7 +731,7 @@ function answers(s) {
     )
     return guesses[example?.name] ?? plain(whole(s), s.x0, title(s))
   }
-  if (![L.limit, M.limit].every(plainNumber)) return null
+  if (![L.limit, M.limit].every(plainNumber) || abs(T.limit) > 2000) return null
   const [a, b] = [word(L), word(M)],
     right = T.limit,
     line = pieces(s, [L.limit, M.limit], [a, b])
@@ -745,9 +751,10 @@ function answers(s) {
 // The first of these places that is good, starting at the one that is open. There, `f` heads for 0. One
 // look next to each place is enough to skip most of them.
 const find = (s, f, good) =>
-  Array.from({ length: 41 }, (_, i) => s.x0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5).find(
-    (x0) => sides.some((way) => abs(f(x0 + way * 1e-6)) < 1e-4) && good(verdict({ ...s, x0 })),
-  )
+  Array.from({ length: 41 }, (_, i) => s.x0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5)
+    .filter((x0) => sides.some((way) => abs(f(x0 + way * 1e-6)) < 1e-4))
+    .slice(0, 5)
+    .find((x0) => good(verdict({ ...s, x0 })))
 const same = (s) => find(s, whole(s).f, even),
   silent = (s) => find(s, known(s, 'g').f, zero),
   twice = (s) => -2 * verdict(s).L.limit,
@@ -871,9 +878,10 @@ const tasks = [
     },
     // Whatever f does, −f does the opposite.
     solve: (s) =>
-      endless[verdict(s).L.kind] || verdict(s).L.kind === 'jump'
-        ? { rule: 'sum', g: `−(${s.text})` }
-        : { rule: 'sum', text: '|x|/x', g: '−|x|/x', x0: 0 },
+      [
+        { rule: 'sum', g: `−(${s.text})` },
+        { rule: 'sum', text: '|x|/x', g: '−|x|/x', x0: 0 },
+      ].find((change) => tasks.at(-1).done({ ...s, ...change })),
   },
 ]
 // How far the result is away from its limit

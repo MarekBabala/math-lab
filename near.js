@@ -34,6 +34,7 @@ import {
   wide,
   middle,
   heights,
+  span,
   graph,
   drawn,
   dial,
@@ -276,7 +277,7 @@ function bind(s) {
   }
   document.querySelectorAll('[data-h] button').forEach((button, i) => {
     const h = rows[i] ?? 0.001
-    button.setAttribute('aria-label', i < rows.length ? 'Set the distance to ' + h : 'Show the limit')
+    button.setAttribute('aria-label', i < rows.length ? 'Set the distance to ' + h : h + ', show the limit')
     button.onclick = () => touch(s, { h })
   })
   const step = () => max(s.h / 5, 0.002),
@@ -382,12 +383,13 @@ function part(s, f, deep) {
     across = zoom(c - wide, c + wide, x0),
     ends = [left, right].map(({ kind }) => kind),
     high = ends.includes('up') || ends.includes('down')
-  let [low, top] = heights(f, ...(high ? across : [c - wide, c + wide]), { most: true, floor: false })
   const seen = [left, right].filter(({ kind }) => kind === 'number').map(({ value }) => value)
   if (s.point && !deep) seen.push(s.y0)
-  low = max(-1e7, min(low, ...seen))
-  top = min(1e7, max(top, ...seen))
-  const air = (top - low) * 0.14,
+  const [low, top] = span(
+      seen,
+      heights(f, ...(high ? across : [c - wide, c + wide]), { most: true, floor: false }),
+    ),
+    air = (top - low) * 0.14,
     up = [low - air, top + air],
     // In the film, the slip of paper at the top must not lie on the limit.
     share = 66 / (H - margins.top - margins.bottom),
@@ -622,7 +624,7 @@ export function plain(one, place, calls = 'f') {
     grows = `At a distance of 0.01, ${seen}, and closer to ${x} it goes on like that.`
   if (limit !== undefined) {
     // A question needs an answer that people can find.
-    if (!name && equals([limit]) === '≈') return null
+    if ((!name && equals([limit]) === '≈') || abs(limit) > 1000) return null
     const there = value !== null && !same(value, limit),
       others = there ? [value] : [abs(limit) < 1e-9 ? 1 : 0]
     return [

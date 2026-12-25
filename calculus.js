@@ -52,7 +52,7 @@ import {
 import { area, poles, slopeAt, trace } from './numeric.mjs'
 import { smooth, sliders, trouble, tables } from './samples.mjs'
 
-const { abs, sign, max, min, PI } = Math,
+const { abs, sign, max, min, log10, PI } = Math,
   real = Number.isFinite
 
 export const start = {
@@ -225,18 +225,21 @@ export function nice(n, digits = 4) {
 // what rounding has left of 0.
 export function small(n, digits = 4, least = 1e-12) {
   if (!extreme(n, digits, least)) return show(n, digits)
-  const [head, power] = n.toExponential(1).split('e')
+  const [head, power] = n.toExponential(kept(n, digits)).split('e')
   return (
     (abs(+head) === 1 ? signed(head[0] === '-' ? '-' : '') : signed(+head) + '·') + '10' + superscript(+power)
   )
 }
+// (JavaScript writes 0.00000099 as 9.9e-7.)
 const extreme = (n, digits, least = 1e-12) =>
-  real(n) && n !== 0 && abs(n) >= least && (abs(n) < max(10 ** -digits, 1e-8) || abs(n) >= 1e7)
+    real(n) && n !== 0 && abs(n) >= least && (abs(n) < max(10 ** -digits, 1e-6) || abs(n) >= 1e7),
+  // How many digits stand behind the point: as many as the number has without its power, or one
+  kept = (n, digits) => (abs(n) < 1 ? max(1, digits + Math.floor(log10(abs(n)))) : 1)
 // The sign in front of a result: = only if no number in the calculation has been rounded. Every
 // number comes with its digits.
 export const equals = (...numbers) =>
   numbers.every(([n, digits = 4]) => {
-    const written = extreme(n, digits) ? +n.toExponential(1) : +n.toFixed(digits)
+    const written = extreme(n, digits) ? +n.toExponential(kept(n, digits)) : +n.toFixed(digits)
     return !(abs(n - written) > 1e-11 * abs(n) + 1e-14)
   })
     ? '='
@@ -670,8 +673,9 @@ function stop(s, t) {
 // A layer that people switch on and off. What the film has changed is taken over before that.
 export const bindLayer = (s, id) => ($('#' + id).onchange = (e) => touch(s, { [id]: e.target.checked }))
 
-// The number that somebody types. Calculators write 0.001 as 1E−3.
-function numberOf(text) {
+// The number that somebody types. Calculators write 0.001 as 1E−3. A part of a lesson can allow
+// numbers that are farther out than 1000.
+function numberOf(text, most = 1000) {
   const typed = text.trim().replace(/[−–]/g, '-').replace(',', '.')
   let n = +typed
   if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(typed)) {
@@ -681,7 +685,8 @@ function numberOf(text) {
     n = compile(read(typed).tree)(0)
   }
   if (!real(n)) throw new Mistake('That is not a number.')
-  if (abs(n) > 1000) throw new Mistake('That is too far out. Stay between −1000 and 1000.')
+  if (abs(n) > most)
+    throw new Mistake(`That is too far out. Stay between −${small(most)} and ${small(most)}.`)
   return n
 }
 // Read a field while people type. `use` can refuse a number with a reason.
@@ -894,6 +899,14 @@ export function heights(f, from, to, { most = false, floor = true, tame = false 
   }
   return [low, high]
 }
+// From the lowest to the highest of all these heights. Some of them grow without end, and the paper
+// does not have to show 10³⁰⁰.
+export function span(seen, ...ranges) {
+  const all = [...seen, ...ranges.flat()],
+    most = min(1e12, 10 * max(1e6, ...seen.map(abs), ...ranges.map((ends) => min(...ends.map(abs))))),
+    [low, top] = [min(...all), max(...all)].map((y) => clamp(-most, y, most))
+  return low < top ? [low, top] : [low - most / 10, top + most / 10]
+}
 // The graph of f with its breaks, its holes and the lines that it never touches. A `bare` one is
 // only the line, and one that lies `behind` everything leaves the numbers at the axes alone.
 export function graph(
@@ -1044,9 +1057,10 @@ export function label(string, color, places) {
 // stands for a guess that is not on the paper: at the right edge, or at the place `at`.
 export function drawGuess(s, at) {
   const [guess = ''] = ahead(() => chosen(s)) ?? []
-  if (!s.t || !/^[−\d./πe∞]+$/.test(guess)) return
+  if (!s.t || !/^[−\d.,/πe∞]+$/.test(guess)) return
   const words = 'Your guess: ' + guess,
-    y = guess.endsWith('∞') ? (guess === '∞' ? -1 : 1) / 0 : view.sy(numberOf(guess))
+    height = guess.endsWith('∞') ? null : numberOf(guess.replaceAll(',', ''), Infinity),
+    y = height === null ? (guess === '∞' ? -1 : 1) / 0 : view.sy(height)
   if (y < margins.top || y > H - margins.bottom) {
     // The calculation at the top needs its room, and so does the place that everybody looks at. The
     // curve has a sign of its own at both edges.
