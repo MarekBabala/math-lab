@@ -20,7 +20,7 @@ export const rounds = {
   // londoneye.com, history: 120 m wide
   eye: { name: 'The London Eye', r: 60, unit: 'm', says: 'This Ferris wheel is 120 m wide.' },
   // NASA, Earth fact sheet: 6,378.137 km. The equator is 40,075 km long.
-  earth: { name: 'The equator', r: 6378.137, unit: 'km', says: 'The center of the Earth is 6,378 km away.' },
+  earth: { name: 'The equator', r: 6378.137, unit: 'km', says: 'The radius is 6,378.1 km.' },
 }
 
 // People who found digits of π by cutting the circle into more and more slices (MacTutor, University of St Andrews).

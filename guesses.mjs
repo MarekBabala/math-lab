@@ -658,7 +658,14 @@ export const unroll = {
 }
 
 // Around: 2πr
-export const around = {}
+export const around = {
+  twice: [
+    ['the same', 'A wheel twice as wide has a rim twice as long. The small one rolls only half as far.'],
+    ['2 times', 'Twice as wide, twice as long around: every length of a picture grows alike.', true],
+    ['3 times', 'About 3 widths fit around, and each width is 2 times longer: 2 times as far.'],
+    ['4 times', 'That is the area: twice as wide covers 4 times the ground. A length only doubles.'],
+  ],
+}
 
 // Inside: πr²
 export const inside = {}
