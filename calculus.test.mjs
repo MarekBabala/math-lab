@@ -405,3 +405,21 @@ test('a film plays by itself, and a hand can stop it', () => {
   }
   calm.matches = true
 })
+
+test('a long function gets smaller letters, so that people can read all of it', () => {
+  open('slope')
+  const field = $('#fx'),
+    size = () => parseFloat(field.style.fontSize)
+  // In this field, every sign takes 9 pixels as long as the letters have their full size.
+  field.clientWidth = 160
+  Object.defineProperty(field, 'scrollWidth', {
+    get: () => Math.max(field.clientWidth, 9 * field.value.length * size()),
+  })
+  type('#fx', '(3x^2+2x+1)/(x^2-5)')
+  assert.ok(size() < 1, 'the letters are smaller')
+  assert.equal(field.scrollWidth, field.clientWidth, 'nothing is cut off')
+  type('#fx', 'x+'.repeat(40) + '1')
+  assert.ok(size() > 0.7, 'but never too small to read')
+  type('#fx', 'x^2')
+  assert.equal(size(), 1)
+})

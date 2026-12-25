@@ -151,6 +151,7 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 }
 globalThis.matchMedia = () => calm
+globalThis.addEventListener = () => {}
 globalThis.performance = { now: () => clock }
 globalThis.requestAnimationFrame = (work) => {
   frames.set(++pictures, work)
@@ -172,7 +173,9 @@ globalThis.document = {
             ? rules()
             : what === '[data-way]'
               ? ways()
-              : [],
+              : what === '.function > input'
+                ? ['#fx', '#gx'].filter((id) => elements.has(id)).map($)
+                : [],
 }
 // Let the time pass, picture by picture.
 export function wait(ms) {
