@@ -384,9 +384,19 @@ test('a handle hides where the view looks along its axis, and the typed number s
   paper.repaint()
   assert.equal(button.hidden, false)
 })
-test('a handle of a big ball is there as well: units are small, but the picture is the same size', async () => {
-  for (const r of [0.5, 2, 11, 1737.4, 6371, 7000]) {
-    await show({ r, pitch: 16 })
+test('the handle for r is there for every ball, however large, and hides from straight above', async () => {
+  // The stage makes every ball fit, so a unit is 14 px for r = 11 and a speck for the Earth. What counts is r.
+  for (const [r, ball] of [
+    [0.5, ''],
+    [4, ''],
+    [8, ''],
+    [11, 'soccer'],
+    [100, ''],
+    [1737.4, 'moon'],
+    [6371, 'earth'],
+    [7000, ''],
+  ]) {
+    await show({ r, ball })
     const button = handles.find((b) => b['aria-label'] === 'Radius r')
     assert.equal(button.hidden, false, `r = ${r}`)
     s.pitch = 90
@@ -412,6 +422,15 @@ test('r by typing: from 0.5 to 7,000, and a friendly word for the rest', async (
     type('#r-text', text)
     assert.equal(s.r, before, text)
     assert.equal($('#r-text')['aria-invalid'], true, text)
+  }
+  // A radius is never negative, so the word about the range does not offer the numbers below zero
+  for (const [text, word] of [
+    ['99999', 'Stay between 0.5 and 7000.'],
+    ['0.2', 'Make the radius at least 0.5.'],
+  ]) {
+    type('#r-text', text)
+    await new Promise((done) => setTimeout(done, 750))
+    assert.equal($('#oops').textContent, word, text)
   }
 })
 test('the name of the ball: a real one by its name, any other by its radius', () => {
@@ -589,6 +608,45 @@ test('while something moves a picture has fewer pixels if it takes long, and at 
     assert.ok(pixels() < 700000)
     await new Promise((done) => setTimeout(done, 250))
     assert.equal(pixels(), 700000, 'the picture stays blurry at rest')
+  } finally {
+    globalThis.performance = real
+    stage.use(async () => (ctx, scene, camera) => calls.push({ scene, camera }))
+  }
+})
+test('one slow picture costs no pixels, and a slow moment does not blur the rest of a film', async () => {
+  const real = globalThis.performance
+  let now = 1000,
+    count = 0,
+    cost = () => 8
+  globalThis.performance = { now: () => now }
+  stage.use(async () => () => (now += cost(count++)))
+  try {
+    await show({}, 1000, 700)
+    const pixels = () => $('#graph').width * $('#graph').height,
+      move = (n) => {
+        for (let i = 0; i < n; i++) {
+          now += 20
+          s.yaw += 1
+          paper.repaint()
+        }
+      }
+    // The level of the stage is kept from the pictures before: quick pictures bring every pixel back first.
+    cost = () => 8
+    move(40)
+    assert.equal(pixels(), 700000)
+    // Pictures of 8 ms, and every tenth one takes 30 ms (a garbage collection): always every pixel
+    cost = (i) => (i % 10 === 9 ? 30 : 8)
+    for (let i = 0; i < 12; i++) {
+      move(10)
+      assert.equal(pixels(), 700000, 'a slow picture among quick ones costs pixels')
+    }
+    // A slow moment of 30 pictures takes pixels away, and the quick pictures of 8 ms bring them back
+    cost = () => 40
+    move(30)
+    assert.ok(pixels() < 300000, 'pixels: ' + pixels())
+    cost = () => 8
+    move(40)
+    assert.equal(pixels(), 700000, 'the film stays blurry')
   } finally {
     globalThis.performance = real
     stage.use(async () => (ctx, scene, camera) => calls.push({ scene, camera }))

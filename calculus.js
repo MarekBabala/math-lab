@@ -466,6 +466,10 @@ function follow(s) {
 // Some questions have a few answers to choose from. Every one of them knows what to say about it.
 const about = (s) => [s.text, s.g, asked.says(s), ...(asked.chips(s) ?? []).map(([label]) => label)].join('|')
 const chosen = (s) => (asked?.chips && picked.about === about(s) ? asked.chips(s)[picked.i] : null)
+// Has somebody chosen an answer, and is there a question with answers that still waits for one? With these two, a
+// panel can keep back what would give the answer away.
+export const guessed = (s) => !!ahead(() => chosen(s)),
+  guessing = (s) => !!ahead(() => question(s)).chips && !guessed(s)
 function pick(s, i) {
   const first = !ahead(() => chosen(s))
   picked = { about: ahead(() => about(s)), i }
@@ -1034,15 +1038,16 @@ export function closer(deep, below = 0, at) {
   text(times, x, y + 1, { size: 22, weight: 800, align: 'left' })
 }
 // A calculation on a slip of paper at the top. Every part is a text with a color, and `on`
-// tells how much of it is there. The result has the middle of every part, so that numbers can
-// fly to it. It is below the letter of the y-axis. A part can have small `up` and `down` numbers
-// beside it, such as the ends of an integral, and `ends` tells how much of them is there. With `wrap`, a calculation that would have to shrink
-// below 14 pixels on a phone breaks into two rows instead, after one of its plus signs.
+// tells how much of it is there. A part with `grow` (0 to 1) takes only that share of its room, so a
+// calculation can get longer without a jump. The result has the middle of every part, so that numbers can
+// fly to it. It is below the letter of the y-axis. A part can have small `up` and `down` numbers beside it,
+// such as the ends of an integral, and `ends` tells how much of them is there. With `wrap`, a calculation that
+// would have to shrink below 14 pixels on a phone breaks into two rows instead, after one of its plus signs.
 export function slip(parts, { wrap = false } = {}) {
   const fits = (size) => {
     ctx.font = `720 ${size}px DM, Greek, sans-serif`
-    return parts.map(({ text, up = '', down = '' }) => {
-      const wide = ctx.measureText(text).width
+    return parts.map(({ text, up = '', down = '', grow = 1 }) => {
+      const wide = ctx.measureText(text).width * clamp(0, grow, 1)
       if (!up && !down) return wide
       ctx.font = `720 ${size * 0.72}px DM, Greek, sans-serif`
       const side = max(ctx.measureText(up).width, ctx.measureText(down).width) + 3
@@ -1110,8 +1115,6 @@ export function label(string, color, places) {
 }
 // The edge of the paper that is farther from the place `px`, which everybody looks at
 export const spare = (px) => (px > W - 190 ? 34 : W - 34)
-// Has somebody chosen one of the answers of the question that is asked? Until then, nothing in a panel may give it away.
-export const guessed = (s) => !!ahead(() => chosen(s))
 // What somebody has guessed, as a gray line at that height. A film shows how far away it is. An arrow
 // stands for a guess that is not on the paper.
 export function drawGuess(s, at = spare(view.sx(s.x0))) {

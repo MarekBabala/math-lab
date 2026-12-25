@@ -5,6 +5,7 @@
 // shared by all tabs and is reset together with them.
 //
 //   paint(s, scene, film)  paints, at the right sharpness. False means there is no picture (yet): draw nothing else.
+//                          `film` can have `grid` (0 to 1) for how much of the words under the table are there.
 //   spot([x, y, z])        the place on the paper for labels, lines and handles
 //   slide(...)             a handle that moves along an axis of the picture
 //   trace(points, ...)     a line in the world that hides where a solid is in front of it
@@ -213,8 +214,8 @@ const nothing = () => {
 
 // The grid tells how big the ball is, and a few words say how big a square is: 1 for a plain ball, and 1, 2,
 // 5, 10 … units of a real ball. They stand below the edge of the table that is closest to the eye.
-function square({ r, ball }) {
-  if (!gridShown()) return
+function square({ r, ball }, share = 1) {
+  if (!gridShown() || share <= 0) return
   const [x, z] = TABLE.map((k) => (k * r) / grow(r)),
     [ex, , ez] = eye(),
     [px, py] = spot(
@@ -230,7 +231,7 @@ function square({ r, ball }) {
   const unit = balls[ball]?.unit,
     // A table that has left the paper at the bottom takes its words with it.
     low = H - margins.bottom + 6
-  fade(1 - clamp(0, (py + 15 - low) / 30, 1), () =>
+  fade(share * (1 - clamp(0, (py + 15 - low) / 30, 1)), () =>
     text(
       `1 square = ${small(gridStep(r))}${unit ? ' ' + unit : ''}`,
       clamp(60, px, W - 60),
@@ -249,7 +250,7 @@ function square({ r, ball }) {
 // rests, every pixel of the screen. These are the numbers of pixels to try, from many to few.
 const LEVELS = [3e6, 2e6, 1.4e6, 1e6, 7e5, 5e5, 3.5e5, 2.5e5, 1.6e5]
 let level = 2,
-  average = 0,
+  recent = [],
   last = -1e9,
   settle = 0,
   rested = false
@@ -272,16 +273,22 @@ export function paint(s, scene, film) {
     return nothing()
   }
   turning.hidden = false
-  square(s)
+  square(s, film?.grid)
   const ms = performance.now() - begin
   last = begin
   if (!busy) return true
-  // A picture that takes too long costs pixels, and one that is quick can have some back. Only the
-  // time that is left after a few pictures counts.
-  average = average ? 0.6 * average + 0.4 * ms : ms
-  const limited = canvas.width * canvas.height > 0.8 * LEVELS[level]
-  if (average > 12 && level < LEVELS.length - 1) [level, average] = [level + 1, 0]
-  else if (average < 5 && limited && level > 0) [level, average] = [level - 1, 0]
+  // A picture that takes too long costs pixels, and quick ones give them back. One slow picture means nothing
+  // (a garbage collection, another tab), so four are judged together. Fewer pixels hardly help when the time
+  // goes elsewhere, so a level comes back as soon as the pictures are under 9 ms, not only when they are very
+  // quick, or one slow moment would blur the rest of a film.
+  recent.push(ms)
+  if (recent.length === 4) {
+    const average = recent.reduce((sum, n) => sum + n) / 4,
+      limited = canvas.width * canvas.height > 0.8 * LEVELS[level]
+    recent = []
+    if (average > 12 && level < LEVELS.length - 1) level++
+    else if (average < 9 && limited && level > 0) level--
+  }
   clearTimeout(settle)
   settle = setTimeout(() => ((rested = true), repaint()), 160)
   return true
@@ -450,12 +457,13 @@ export function slide(label, color, { axis, set, step }) {
     e.preventDefault()
     set(grip.value + way * (step.call ? step() : step) * (e.shiftKey ? 4 : 1))
   }
-  const show = (value, origin = [0, 0, 0]) => {
+  // A film can fade a handle away with `alpha`.
+  const show = (value, origin = [0, 0, 0], alpha = 1) => {
     if (value === null) return grip(null)
     Object.assign(grip, { value, origin })
     const [a, d] = along()
     // A big ball has small units: what counts is how short the axis is next to the picture, not in pixels.
-    grip(hypot(...d) < 0.25 * camera.scale ? null : [a[0] + d[0] * value, a[1] + d[1] * value])
+    grip(hypot(...d) < 0.25 * camera.scale ? null : [a[0] + d[0] * value, a[1] + d[1] * value], 48, alpha)
   }
   grips.push(show)
   return show
@@ -554,9 +562,11 @@ export function bindRadius(s) {
     () => s.r,
     (r) => {
       if (r < RADII[0]) return `Make the radius at least ${RADII[0]}.`
+      if (r > MOST) return `Stay between ${RADII[0]} and ${small(MOST)}.`
       touch(s, { r, own: true })
     },
-    { most: MOST, text: small },
+    // A radius is never negative, so "between −7000 and 7000" would promise too much: the field says the range itself.
+    { most: Infinity, text: small },
   )
 }
 
