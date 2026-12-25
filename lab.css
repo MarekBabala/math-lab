@@ -1502,6 +1502,19 @@ h1 {
   border-top: 1px solid var(--line);
   text-align: right;
 }
+/* A table whose third column fills up later keeps the width of its columns. */
+.limits.steady {
+  table-layout: fixed;
+}
+.limits.steady th:nth-child(1) {
+  width: 24%;
+}
+.limits.steady th:nth-child(2) {
+  width: 40%;
+}
+.limits.steady th:nth-child(3) {
+  width: 36%;
+}
 .limits button {
   min-width: 52px;
   padding: 2px 0;
@@ -2339,6 +2352,10 @@ dialog h3 {
   .drawing {
     min-height: clamp(340px, 118vw, 74vh);
   }
+  /* Two graphs, or a graph with bars below it, need more height. */
+  .drawing.deep {
+    min-height: clamp(460px, 150vw, 86vh);
+  }
   #tri-lab .drawing {
     min-height: 0;
   }
@@ -2433,6 +2450,23 @@ dialog h3 {
   .instruments,
   .tabs svg {
     display: none;
+  }
+}
+/* Four tabs in a narrow window: smaller letters, and the bar scrolls sideways if that is not enough. */
+@media (max-width: 400px) {
+  .tabs:has(button:nth-child(4)) {
+    margin-bottom: 13px;
+    padding-bottom: 1px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs:has(button:nth-child(4)) button {
+    flex: none;
+  }
+}
+@media (max-width: 360px) {
+  .tabs:has(button:nth-child(4)) button {
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

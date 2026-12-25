@@ -33,6 +33,7 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
   for (const name of names([
     'lesson.js',
     'near.js',
+    'far.js',
     'calculus.js',
     'slope.js',
     'sums.js',

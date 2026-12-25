@@ -91,3 +91,29 @@ export const holes = [
     { name: 'sin(a·x)/(b·x)', text: 'sin(a·x)/(b·x)', x0: 0, a: 3, b: 2 },
     { name: 'x² up to 2, then k·x', text: 'x² + (k·x − x²)·step(x − 2)', x0: 2, k: 1 },
   ]
+
+// The Limits lesson, second part: x walks away without end. Every example has a different story at
+// the far end of the paper.
+export const lies = [
+    { name: '(3x² + 2x + 1)/(x² − 5)', text: '(3x² + 2x + 1)/(x² − 5)' },
+    { name: '(5x + 1)/(x² + 3)', text: '(5x + 1)/(x² + 3)' },
+    { name: 'Two lines: x/√(x² + 1)', text: 'x/√(x² + 1)', way: 1 },
+    { name: 'The other end: x/√(x² + 1)', text: 'x/√(x² + 1)', way: -1 },
+    { name: 'Cancelling: √(x² + x) − x', text: '√(x² + x) − x' },
+    { name: 'The number e: (1 + 1/x)ˣ', text: '(1 + 1/x)^x' },
+    { name: 'A late win: x¹⁰/2ˣ', text: 'x^10/2^x' },
+  ],
+  grows = [
+    { name: 'Slanted: x²/(x + 1)', text: 'x²/(x + 1)' },
+    { name: 'Down on the left: x³/(x² + 1)', text: 'x³/(x² + 1)', way: -1 },
+    { name: 'Fast: eˣ/x²', text: 'e^x/x²' },
+    { name: 'Slow: ln(x)', text: 'ln(x)' },
+  ],
+  swings = [
+    { name: 'No limit: sin(x)', text: 'sin(x)' },
+    { name: 'Squeezed: sin(x)/x', text: 'sin(x)/x' },
+  ],
+  tuned = [
+    { name: '(a·x² + x)/(b·x² + 1)', text: '(a·x² + x)/(b·x² + 1)', a: 3, b: 2 },
+    { name: 'Population: a/(1 + b·e^(−k·x))', text: 'a/(1 + b·e^(−k·x))', a: 4, b: 3, k: 1 },
+  ]

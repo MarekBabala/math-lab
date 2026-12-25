@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 let elements = new Map()
 export let handles = []
+let ends = []
 export const frames = new Map()
 let rows = [],
   pictures = 0,
@@ -32,6 +33,7 @@ class Element {
     elements.clear()
     handles = []
     rows = []
+    ends = []
   }
   focus() {
     document.activeElement = this
@@ -81,6 +83,14 @@ export function table() {
     })
   return rows
 }
+// The buttons that choose an end of the paper, such as x → ∞
+export function ways() {
+  if (!ends.length)
+    ends = [...$('#tools').innerHTML.matchAll(/data-way="(-?1)"/g)].map(([, way]) =>
+      Object.assign(new Element(), { dataset: { way } }),
+    )
+  return ends
+}
 export const $ = (what) => elements.get(what) ?? elements.set(what, new Element(what.slice(1))).get(what)
 // What the pen has written, and every strange number that it got
 export const written = []
@@ -90,6 +100,7 @@ const wrong = [],
       globalAlpha: 1,
       measureText: (text) => ({ width: 8 * text.length }),
       createPattern: () => new DOMMatrix(),
+      createLinearGradient: () => ({ addColorStop() {} }),
     },
     {
       get: (kept, name) =>
@@ -134,7 +145,9 @@ globalThis.document = {
         ? table()
         : what === '[data-h] button'
           ? table().map((row) => row.button)
-          : [],
+          : what === '[data-way]'
+            ? ways()
+            : [],
 }
 // Let the time pass, picture by picture.
 export function wait(ms) {

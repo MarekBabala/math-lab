@@ -216,11 +216,20 @@ const first = (low, step) => {
   const i = Math.ceil(low / step)
   return Number.isSafeInteger(i) ? i : Infinity
 }
+// 2000, but 10⁴³ and 1.6·10⁴³ where a computer would write 1e+43
+const written = (n) =>
+  String(n)
+    .replace(
+      /^(-?[\d.]+)e\+(\d+)$/,
+      (_, head, power) =>
+        (head === '1' ? '' : head + '·') + '10' + [...power].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join(''),
+    )
+    .replace('-', '−')
 export function ticks(step, low, high) {
   const list = [],
     digits = Math.max(4, Math.ceil(-Math.log10(step)))
   for (let i = first(low, step); i * step <= high; i++)
-    list.push([i * step, String(+(i * step).toFixed(digits)).replace('-', '−')])
+    list.push([i * step, written(+(i * step).toFixed(digits))])
   return list
 }
 export function dots(stepX, stepY) {

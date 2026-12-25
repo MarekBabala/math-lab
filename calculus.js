@@ -415,7 +415,7 @@ const unheard = (s) =>
 function nextExample(s) {
   const list = Object.values(examples()).flatMap(([, list]) => list),
     i = list.findIndex((example) =>
-      ['text', 'g', 'rule'].every((key) => !(key in example) || example[key] === s[key]),
+      ['text', 'g', 'rule', 'way'].every((key) => !(key in example) || example[key] === s[key]),
     )
   // Nobody wants to lose a function that they have typed.
   if (i < 0) return null
@@ -628,8 +628,9 @@ function stop(s, t) {
 // A layer that people switch on and off. What the film has changed is taken over before that.
 export const bindLayer = (s, id) => ($('#' + id).onchange = (e) => touch(s, { [id]: e.target.checked }))
 
-// The number that somebody types. Calculators write 0.001 as 1E−3.
-function numberOf(text) {
+// The number that somebody types. Calculators write 0.001 as 1E−3. A part of a lesson can allow
+// numbers that are farther out than 1000.
+function numberOf(text, most = 1000) {
   const typed = text.trim().replace(/[−–]/g, '-').replace(',', '.')
   let n = +typed
   if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(typed)) {
@@ -639,17 +640,18 @@ function numberOf(text) {
     n = compile(read(typed).tree)(0)
   }
   if (!real(n)) throw new Mistake('That is not a number.')
-  if (abs(n) > 1000) throw new Mistake('That is too far out. Stay between −1000 and 1000.')
+  if (abs(n) > most)
+    throw new Mistake(`That is too far out. Stay between −${small(most)} and ${small(most)}.`)
   return n
 }
 // Read a field while people type. `use` can refuse a number with a reason.
-export function bindField(s, id, value, use) {
+export function bindField(s, id, value, use, most) {
   const input = $('#' + id)
   input.oninput = () => {
     delete faults[id]
     later = clearTimeout(later)
     try {
-      const n = numberOf(input.value),
+      const n = numberOf(input.value, most),
         refusal = use(n)
       if (refusal) faults[id] = refusal
     } catch (e) {
@@ -674,8 +676,8 @@ export function bindField(s, id, value, use) {
   input.show = value
 }
 // A dial has a slider and a field. Its slider can have its own scale.
-export function bindDial(s, id, value, use, { scale = (n) => n, back = (n) => n, text = show } = {}) {
-  bindField(s, id + '-text', () => text(value()), use)
+export function bindDial(s, id, value, use, { scale = (n) => n, back = (n) => n, text = show, most } = {}) {
+  bindField(s, id + '-text', () => text(value()), use, most)
   const input = $('#' + id)
   input.oninput = () => use(back(+input.value))
   input.place = () => scale(value())
@@ -997,8 +999,9 @@ export function label(string, color, places) {
   const write = ([x, y, align], spare) => tag(string, x, y, color, align, spare)
   if (!places.some((place) => write(place, true))) write(places[0])
 }
-// What somebody has guessed, as a gray line at that height. A film shows how far away it is.
-export function drawGuess(s) {
+// What somebody has guessed, as a gray line at that height. A film shows how far away it is. `place`
+// is the x that everybody looks at.
+export function drawGuess(s, place = s.x0) {
   const [guess = ''] = ahead(() => chosen(s)) ?? []
   if (!s.t || !/^[−\d./πe∞]+$/.test(guess)) return
   const words = 'Your guess: ' + guess
@@ -1007,7 +1010,7 @@ export function drawGuess(s) {
     // curve has a sign of its own at both edges.
     const way = guess === '∞' ? -1 : 1,
       edge = way < 0 ? margins.top + 94 : H - margins.bottom - 40,
-      left = view.sx(s.x0) > W - 190,
+      left = view.sx(place) > W - 190,
       x = left ? 34 : W - 34
     arrow([x, edge - way * 34], [x, edge], gray, 2.4)
     return tag(words, left ? x + 16 : x - 16, edge - way * 16, gray, left ? 'left' : 'right')
