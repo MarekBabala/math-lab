@@ -468,6 +468,8 @@ function follow(s) {
 // Some questions have a few answers to choose from. Every one of them knows what to say about it.
 const about = (s) => [s.text, s.g, asked.says(s), ...(asked.chips(s) ?? []).map(([label]) => label)].join('|')
 const chosen = (s) => (asked?.chips && picked.about === about(s) ? asked.chips(s)[picked.i] : null)
+// The place of the chosen answer in the list, or −1: a part can draw the shape that the answer stands for.
+export const guessed = (s) => (ahead(() => chosen(s)) ? picked.i : -1)
 function pick(s, i) {
   const first = !ahead(() => chosen(s))
   picked = { about: ahead(() => about(s)), i }
