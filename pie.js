@@ -41,7 +41,7 @@ export function bindRadius(s) {
       if (r < 0.1 || r > 10000) return 'Choose a radius between 0.1 and 10,000.'
       touch(s, { r, round: '', own: true })
     },
-    { most: 10000, text: (r) => small(r), scale: (r) => clamp(0.5, r, 5) },
+    { most: Infinity, text: (r) => small(r), scale: (r) => clamp(0.5, r, 5) },
   )
 }
 // The number of slices, on a slider that doubles

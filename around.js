@@ -79,7 +79,9 @@ function caption(s) {
       ? `Enlarge everything ${times(s.aim)}. Still ${small(c, 3)} radii fit.`
       : `${capital(times(scale))} as wide, ${times(scale)} as far: C = 2π · r.`
   if (said > 0.5)
-    return full ? 'A width is 2 radii, and π widths fit around: 2π radii.' : `${small(c, 3)} radii fit along this rim.`
+    return full
+      ? 'A width is 2 radii, and π widths fit around: 2π radii.'
+      : `${small(c, 3)} radii fit along this rim.`
   if (m > 0 && m >= c - 1e-6)
     return whole
       ? `It fits ${whole === 1 ? 'once' : whole + ' times'}${rest ? `, and ${rest} of a radius more` : ''}.`
@@ -137,7 +139,7 @@ function bind(s) {
       if (scale < 1 || scale > 4) return 'Choose an enlargement from 1 to 4.'
       touch(s, scale > 1 ? { scale, aim: scale } : { scale })
     },
-    { most: 4 },
+    { most: Infinity },
   )
   bindDial(
     s,
@@ -147,7 +149,7 @@ function bind(s) {
       if (more < 0.1 || more > 10) return 'Choose a length from 0.1 to 10 m.'
       touch(s, { more })
     },
-    { most: 10 },
+    { most: Infinity },
   )
   // The wheel and a point on its rim. Enlarging moves every point along a ray from the start of the line, so the
   // point on the rim goes out along its ray.

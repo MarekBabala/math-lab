@@ -18,6 +18,7 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
   const list = (name) => found(page.match(new RegExp(`^const ${name} = (.*)$`, 'm'))[1], /\['(\w+)'/g)
   const lessons = found(modules, /^ {2}(\w+): \{$/gm).filter((id) => id !== 'python'),
     icons = found(shapes, /(\w+):'/g)
+  assert.equal(new Set(icons).size, icons.length, 'two shapes in Icon.astro have the same name')
   assert.deepEqual(list('labs').toSorted(), lessons.toSorted(), 'labs in Workshop.astro, modules in app.js')
   for (const id of lessons) assert.ok(icons.includes(id), 'no icon for ' + id)
   // A lesson can also open the example of another one.
@@ -33,6 +34,7 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
   for (const name of names([
     'lesson.js',
     'near.js',
+    'circle.js',
     'move.js',
     'pie.js',
     'unroll.js',

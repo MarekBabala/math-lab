@@ -295,9 +295,9 @@ const functions = {
 // The field for a function
 export const typed = (id, name) => `<label for="${id}">${name}(x) =</label>
   <input id="${id}" aria-describedby="oops" autocomplete="off" autocapitalize="off" spellcheck="false">`
-// Instead of a function, a part can have a name in the first row: a table, or a ball.
-const topRow = (withTables, table, second = '', label = 'Table') => `<div class="function">${
-  table ? `<span>${label}</span><b id="name">${table}</b>` : typed('fx', 'f')
+// Instead of a function, a part can have a name in the first row, for a table or a ball, or a field of its own.
+const topRow = (withTables, table, second = '', label = 'Table', first) => `<div class="function">${
+  first ?? (table ? `<span>${label}</span><b id="name">${table}</b>` : typed('fx', 'f'))
 }
   <span class="tool sq select-wrap" title="Examples">${icon('down')}<select id="examples" aria-label="Examples"><option value="" hidden>Examples</option>
   ${Object.entries(examples())
@@ -343,7 +343,7 @@ export function begin(s, part) {
   shell({
     ...part.look(s),
     panel:
-      topRow(part.tables, part.plain, part.second, part.label) +
+      topRow(part.tables, part.plain, part.second, part.label, part.row) +
       part.panel(s) +
       filmRow(!!part.stops).replace(/%(\w+)/g, (_, name) => icon(name)),
     actions: `<span class="chips" id="chips" role="group" aria-label="Answers" hidden></span><button class="tool" id="another">Another question</button><button class="tool" id="show-me"></button>`,
