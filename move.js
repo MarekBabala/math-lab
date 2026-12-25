@@ -23,6 +23,9 @@ import {
   disc,
   text,
   handle,
+  guard,
+  holding,
+  repaint,
 } from './paper.js'
 import { $, show, layer, formulaBox, facts, put } from './lesson.js'
 import { moved, tidy as expand, read, write } from './functions.mjs'
@@ -44,7 +47,7 @@ import {
   bindLayer,
   begin,
   touch,
-  nice,
+  nice as shown,
   small,
   equals,
   fly,
@@ -57,7 +60,11 @@ const { abs, min, max, sign, round, floor, ceil, PI } = Math,
   keys = ['tb', 'tc', 'ta', 'td'],
   ghost = '#9582ffb8',
   mint = '#00705f'
-let grips
+let grips,
+  // The room that the card of the film takes from the paper, and when it was last drawn
+  lap = 0,
+  lapTime = 0,
+  lapFrame
 
 // The four numbers of a·f(b(x − c)) + d. At the start, g is f. `ask` says that the paper waits for a
 // guess, and which question that is, so that the film plays the change that the question is about.
@@ -74,6 +81,15 @@ export const start = {
   // The counter that draws the dotted curve of the game
   seed: 0,
 }
+// Calculus names π/2 and the like. Here 1/3 and 2/3 have names as well: b = 1/3 is f(x/3), and 0.3333 is not.
+export const nice = (n, digits) => {
+  for (const q of [3, 6]) {
+    const top = round(n * q)
+    if (abs(n * q - top) < 1e-9 && [2, 3].every((r) => q % r || top % r))
+      return `${top < 0 ? '−' : ''}${abs(top)}/${q}`
+  }
+  return shown(n, digits)
+}
 const numbers = (s) => ({ ta: s.ta, tb: s.tb, tc: s.tc, td: s.td }),
   isNumbers = (a, b) => keys.every((k) => abs(a[k] - b[k]) < 1e-9),
   // The function g for four numbers
@@ -87,7 +103,8 @@ let kept = {}
 export function marksOf(s) {
   const { id, f, slope } = known(s)
   if (kept.id === id) return kept
-  const found = [...zeros(slope, -4, 4).filter((x) => slopeAt(f, x).kind === 'smooth'), ...zeros(f, -4, 4)]
+  const turning = zeros(slope, -4, 4).filter((x) => slopeAt(f, x).kind === 'smooth'),
+    found = [...turning, ...zeros(f, -4, 4)]
       // A zero that is an inch from a round place is that place: a computer cannot tell 0 from 10⁻⁸.
       .map((x) => (abs(x - round(x * 1e4) / 1e4) < 1e-6 ? round(x * 1e4) / 1e4 + 0 : x))
       .sort((a, b) => abs(a) - abs(b)),
@@ -99,7 +116,8 @@ export function marksOf(s) {
     B = list
       .filter((p) => p !== A && abs(p[1]) > 1e-9 && abs(p[1] - A[1]) > 1e-9)
       .sort((p, q) => abs(p[0] - 1) - abs(q[0] - 1) || q[0] - p[0])[0]
-  return (kept = { id, list, A, B })
+  // At a turning point the slope is 0, however close a computer can come to it.
+  return (kept = { id, list, A, B, flat: !!A && turning.some((x) => abs(x - A[0]) < 1e-5) })
 }
 // Four places for a label next to a point: above on the right, above on the left, and below
 const around = ([x, y], far = 24) =>
@@ -117,8 +135,13 @@ const intro = 1.2,
   gap = 2.3,
   tail = 2.4,
   questions = {
-    guess: (s) => guesses[s.text] ?? (marksOf(s).A && plain(marksOf(s).A, say)),
-    bracket: (s) => marksOf(s).A?.[0] === 0 && bracket(marksOf(s).A, say),
+    guess: (s) =>
+      guesses[s.text] ??
+      (marksOf(s).A && apart(s, { tc: -2 }, { tc: 2 }, { td: 2 }, { td: -2 }) && plain(marksOf(s).A, say)),
+    bracket: (s) =>
+      marksOf(s).A?.[0] === 0 &&
+      apart(s, { tb: 2, tc: 3 }, { tb: 2, tc: -3 }, { tb: 2, tc: 6 }, { tb: 2, tc: 12 }) &&
+      bracket(marksOf(s).A, say),
   },
   // What the film moves toward: the four numbers, or the change that a question asks about
   goal = (s) => ({ ...numbers(s), ...(s.ask && questions[s.ask](s)?.ask) })
@@ -156,7 +179,10 @@ const stops = (s) => {
   },
   film = (s) => ({ name: s.ask ? 'Move it' : 'Move and stretch', end: plan(s).end }),
   // A hand takes over what the picture shows at this moment.
-  adopt = (s) => {
+  adopt = (s, change) => {
+    // Another function while a question shows its film: the question starts again from f, and not from
+    // what the film shows halfway.
+    if (s.ask && change && 'text' in change) return { ...same, ask: s.ask }
     const { n } = look(s),
       three = (v) => +v.toPrecision(3)
     return { ta: three(n.ta), tb: three(clamp(-4, n.tb, 4)), tc: three(n.tc), td: three(n.td), ask: false }
@@ -180,11 +206,15 @@ const built = (s, n, d) => {
     const all = moved(known(s).tree, ...[n.ta, n.tb, n.tc, n.td].map((v) => read(nice(v, d)).tree))
     return { raw: write(all), short: write(expand(all)) }
   },
-  // The form stays the same while the film runs: it depends on the end.
-  symbol = (s, n, d) => (built(s, plan(s).g, 4).raw.length <= 26 ? built(s, n, d).raw : formula(n, d)),
+  // The form depends on f only, so that it does not change under a hand: the real f is put in when it
+  // is short, even with a number in every place.
+  symbol = (s, n, d) =>
+    built(s, { ta: 2, tb: 2, tc: 2, td: 2 }, 4).raw.length <= 26 ? built(s, n, d).raw : formula(n, d),
+  // After ÷, a fraction or a negative number needs brackets: p ÷ (π/2) is not (p ÷ π) ÷ 2.
+  wrap = (text) => (/[−/]/.test(text) ? `(${text})` : text),
   // Where a point lands, in words
   lands = ({ ta, tb, tc, td }) =>
-    `(${tb === 1 ? 'p' : `p ÷ ${tb < 0 ? `(${nice(tb)})` : nice(tb)}`}${plus(tc)}, ${coef(ta)}f(p)${plus(td)})`,
+    `(${tb === 1 ? 'p' : `p ÷ ${wrap(nice(tb))}`}${plus(tc)}, ${coef(ta)}f(p)${plus(td)})`,
   tall = (n) => (n === 2 ? 'twice as tall' : n === 0.5 ? 'half as tall' : `${nice(n)} times as tall`),
   stageWords = {
     tb: ({ tb }) =>
@@ -240,6 +270,7 @@ export const examples =
 const check = (text) =>
   (/d/i.test(text) || read(text).used.length) && 'Here a, b, c and d belong to the move. Type f with x only.'
 export function openMove(s) {
+  lap = 0
   begin(s, {
     example: { text: start.text, ...fresh },
     examples: { move: ['Functions', examples] },
@@ -278,7 +309,8 @@ function bind(s) {
       id,
       () => look(s).n[id],
       (v) => {
-        if (id === 'tb' && abs(v) < 0.05) return 'b = 0 would squash the graph onto one height. Try 0.05.'
+        if (id === 'tb' && abs(v) < 0.05)
+          return 'b must be at least 0.05 away from 0: b = 0 would squash the graph onto one height.'
         take(s, { [id]: v })
       },
       // The slider has a 0 on its way, and b cannot be there.
@@ -289,12 +321,24 @@ function bind(s) {
       },
     )
   for (const id of ['ghost', 'dots', 'tangent', 'region']) bindLayer(s, id)
-  $('#to-calculus').onclick = () =>
+  // Calculus starts at x = 1, where g can have no slope, or no value. So it starts where a point of f
+  // lands, if g has a slope there.
+  $('#to-calculus').onclick = () => {
+    const { n } = look(s),
+      { list, A } = marksOf(s),
+      g = gOf(known(s).f, n),
+      x0 = [A, ...list]
+        .map((p) => p && image(n, p)[0])
+        .find((x) => abs(x) <= 3 && slopeAt(g, x).kind === 'smooth')
     document.dispatchEvent(
       new CustomEvent('open-with', {
-        detail: { to: 'calculus', change: { text: built(s, look(s).n, 4).short, own: true } },
+        detail: {
+          to: 'calculus',
+          change: { text: built(s, n, 4).short, own: true, ...(x0 !== undefined && { x0 }) },
+        },
       }),
     )
+  }
   // The point of c and d, and the point of b and a. Both keep their steps of a quarter, and 1 with Shift.
   const shift = (x, y) => {
       const { n } = look(s)
@@ -358,14 +402,14 @@ function update(s) {
 }
 
 // ── The drawing ─────────────────────────────────────────────────────────────
-// The paper shows the points of f and where they land, with room around them. Its edges are round
-// numbers, so that the paper stays calm while a number changes.
-function frame(s, g) {
+// The paper shows the points of f and where they land, under g and under the dotted curve, with room
+// around them. Its edges are round numbers, so that the paper stays calm while a number changes.
+function frame(s, g, target) {
   const { list } = marksOf(s),
-    n = { ...g, mx: 1 / g.tb },
+    moves = [g, target].filter(Boolean).map((m) => ({ ...m, mx: 1 / m.tb })),
     // The origin is always on the paper, so that people see how far g has gone.
     spread = (i, least) => {
-      const v = list.flatMap((p) => [p, ...after(n, p)].map((q) => q[i])),
+      const v = list.flatMap((p) => moves.flatMap((n) => [p, ...after(n, p)]).map((q) => q[i])),
         [low, high] = [min(0, ...v), max(0, ...v)],
         size = max(high - low, least),
         unit = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100].find((u) => u >= size / 8) ?? 1000,
@@ -385,19 +429,32 @@ function curve(f, n, color = purple, width = 3.5) {
   }
   for (const points of chains) if (points.length > 1) path(points, color, width)
 }
+// The card of the film takes room from the paper. A hand that holds a handle must not feel the paper
+// move under it, so the room stays while the handle is held, and goes away smoothly afterwards.
+function rooming(t) {
+  const goal = t && !calm.matches ? ease(t, 0, 0.5) : +!!t,
+    now = performance.now()
+  if (!holding()) lap = calm.matches || goal >= lap ? goal : max(goal, lap - min(now - lapTime, 32) / 400)
+  lapTime = now
+  cancelAnimationFrame(lapFrame)
+  if (lap > goal && !holding()) lapFrame = requestAnimationFrame(repaint)
+  return lap
+}
 export function drawMove(s) {
   const f = now(s),
     { n, first } = look(s),
     { g, end, calc, stages } = plan(s),
     { t } = s,
     { list, A, B } = marksOf(s),
-    room = t && !calm.matches ? ease(t, 0, 0.5) : +!!t,
+    room = rooming(t),
     won = !!s.target && covers(s, s.target)
-  sheet(...frame(s, s.ask && !t ? same : g), {
+  sheet(...frame(s, s.ask && !t ? same : g, s.target), {
     names: ['x', 'y'],
     end: W - (narrow() ? 0 : 190 * room),
     room: { ...margins, top: margins.top + (narrow() ? 100 * room : 0) },
   })
+  // Numbers on the axes step aside for the dashes and circles that follow.
+  guard()
   const there = drawn() && settled()
   // The moved axes: g sits on them as f sits on the real ones.
   if (s.dots && there) {
@@ -455,10 +512,15 @@ function ledger(s, n, first, { g, stages, list }) {
     rows = wide ? sums : [sums.flatMap((sum, i) => (i ? [{ text: '  ' }, ...sum] : sum))],
     [left, top, size] = wide ? [W - 192, margins.top + 8, 180] : [8, margins.top + 2, W - 16],
     head = 12 + 24 * rows.length,
-    high = wide ? head + 12 + list.length * 26 : head + 58,
+    high = wide ? head + 12 + list.length * 26 : head + 50,
     // A number flies in from its dial when its stage begins.
     from = wide ? [W + 24, H * 0.62] : [W / 2, H + 24],
-    operator = { tb: ' ÷ ', tc: g.tc < 0 ? ' − ' : ' + ', td: g.td < 0 ? ' − ' : ' + ', ta: '' }
+    operator = { tb: ' ÷ ', tc: g.tc < 0 ? ' − ' : ' + ', td: g.td < 0 ? ' − ' : ' + ', ta: '' },
+    // What stands for a number: its letter, or the number that has taken its place
+    number = (k) => {
+      const value = nice(k === 'tc' || k === 'td' ? abs(g[k]) : g[k], 2)
+      return k === 'tb' ? wrap(value) : value
+    }
   ctx.save()
   ctx.globalAlpha *= ease(t, 0, 0.4)
   paper(left + 14, top + high / 2, size - 28, high)
@@ -470,10 +532,7 @@ function ledger(s, n, first, { g, stages, list }) {
           ? { label: word, color: ink }
           : {
               k,
-              label:
-                operator[k] +
-                (landed ? nice(k === 'tc' || k === 'td' ? abs(g[k]) : g[k], 2) : k[1]) +
-                (k === 'ta' ? ' · ' : ''),
+              label: operator[k] + (landed ? number(k) : k[1]) + (k === 'ta' ? ' · ' : ''),
               color: landed ? words['tb tc'.includes(k) ? 1 : 0] : '#8a8aa0',
             }
       }),
@@ -513,8 +572,9 @@ const reach = (s) => {
 // come last, above everything else.
 function slopes(s, f, n, strong) {
   const notes = [],
-    { A } = marksOf(s),
+    { A, flat } = marksOf(s),
     m = A && slopeAt(f, A[0]),
+    run = flat ? 0 : m?.slope,
     g = gOf(f, n)
   if (!strong) return notes
   ctx.save()
@@ -522,8 +582,8 @@ function slopes(s, f, n, strong) {
   if (s.tangent && m?.kind === 'smooth')
     // A short ruler on the tangent, at both points, that is long enough to see where it is going
     for (const [slope, point, color, dash] of [
-      [m.slope, A, marks[0] + '88', [8, 6]],
-      [(n.ta / n.mx) * m.slope, image(n, A), marks[0], []],
+      [run, A, marks[0] + '88', [8, 6]],
+      [(n.ta / n.mx) * run, image(n, A), marks[0], []],
     ]) {
       const [x, y] = at(...point),
         turn = Math.atan2(slope * view.scale[1], view.scale[0]),
@@ -552,24 +612,31 @@ function slopes(s, f, n, strong) {
 
 // ── Questions ───────────────────────────────────────────────────────────────
 const at0 = (s, x, y) => abs(known(s).f(x) - y) < 1e-9,
+  // The first answer must draw another graph than every other answer. For a line of slope 1, a constant or a
+  // wave that comes round again, two answers can be the same graph, and then there is no right one.
+  apart = (s, right, ...wrong) => {
+    const [yes, ...others] = [right, ...wrong].map((n) => gOf(known(s).f, { ...same, ...n })),
+      differ = (p, q) => real(p) !== real(q) || abs(p - q) > 1e-9 * (1 + abs(p))
+    return others.every((g) => [-2.7, -1.4, -0.6, 0.3, 1.2, 2.2, 3.1].some((x) => differ(yes(x), g(x))))
+  },
   // The function is x², sin(x) or cos(x), however it is typed
   isSquare = (s) => [2, -1, 0.5].every((x) => at0(s, x, x * x)),
   isWave = (s) => [Math.sin, Math.cos].some((w) => [0.3, 1, 2.5].every((x) => at0(s, x, w(x)))),
   gtext = (s) => `g(x) = ${symbol(s, look(s).n, 4)}`
 // g covers a curve when the biggest gap between them, at 41 places of the paper, is less than a hundredth
-// of the height of the paper.
+// of the height of the paper. A curve with no height at all is nothing to cover.
 function covers(s, aim) {
   const { f } = known(s),
     [[left, right], [low, high]] = frame(s, aim),
     [u, v] = [look(s).n, aim].map((m) => gOf(f, m))
-  let worst = 0
+  let worst = -1
   for (let i = 0; i <= 40; i++) {
     const x = left + ((right - left) * i) / 40,
       [p, q] = [u(x), v(x)]
     if (real(p) !== real(q)) return false
     if (real(p)) worst = max(worst, abs(p - q))
   }
-  return worst < 0.01 * (high - low)
+  return worst >= 0 && worst < 0.01 * (high - low)
 }
 // A dotted curve that is not covered yet. It comes from a counter, so the same counter gives the same
 // curve.
@@ -599,6 +666,12 @@ const slopeOf = (s) => {
       why.replace(/\(([^(),]+), ([^(),]+)\)/g, '($1,\u00a0$2)'),
       right,
     ]),
+  // The words and the answers of a question. A new function can take the question away while it is
+  // open, and then the page asks the next one.
+  answers = (key) => ({
+    says: (s) => questions[key](s)?.says ?? '',
+    chips: (s) => tied(questions[key](s)?.chips ?? []),
+  }),
   // What a question does with the paper when it begins: a guess waits on f, the others on the dials.
   begins = (change) => (s) => Object.assign(s, { ask: false, target: null }, change?.(s)),
   // The dotted curve of the game. Every one is a new one.
@@ -612,9 +685,8 @@ const slopeOf = (s) => {
     {
       key: 'guess',
       first: true,
-      when: (s) => !!marksOf(s).A,
-      says: (s) => questions.guess(s).says,
-      chips: (s) => tied(questions.guess(s).chips),
+      when: (s) => !!questions.guess(s),
+      ...answers('guess'),
       // Numbers that somebody has set stay on the paper until the guess.
       start: (s) => Object.assign(s, { ask: isNumbers(numbers(s), same) && 'guess', target: null }),
     },
@@ -622,8 +694,7 @@ const slopeOf = (s) => {
     {
       key: 'bracket',
       when: (s) => !!questions.bracket(s),
-      says: (s) => questions.bracket(s).says,
-      chips: (s) => tied(questions.bracket(s).chips),
+      ...answers('bracket'),
       start: (s) => Object.assign(s, { ask: 'bracket', target: null }),
     },
     game(),
@@ -696,4 +767,4 @@ export const moveCode = (s) =>
     ends: areaOf(s) && reach(s),
   })
 
-const insight = `<h2>To move a graph, move its points</h2><p>A graph is a set of points, so to move it or stretch it, change its points. The function <span class="math">g(x) = a · f(b(x − c)) + d</span> does exactly that to every point of f. A point <span class="math">(p, f(p))</span> lands on <span class="math">(p ÷ b + c, a · f(p) + d)</span>. First x is divided by b, and c is added. Then y is multiplied by a, and d is added.</p><p>That is why <span class="math">f(x − 3)</span> moves the graph to the <strong>right</strong>. The new function g needs an input that is 3 larger to see the height that f sees. And it is why <span class="math">f(2x)</span> is <strong>narrower</strong>: g reaches every height of f at half the x. Only the numbers inside the brackets work backwards. The ones outside, a and d, do what they say.</p><p>The order matters. <span class="math">f(2x − 6)</span> is not the same as <span class="math">f(2x) − 6</span>, and <span class="math">2x − 6</span> is <span class="math">2(x − 3)</span>, so the graph moves 3, not 6. In the course, these changes have names: a and b are dilations, a negative a or b is a reflection, and c and d are translations.</p><p>With a minus sign, a point is flipped: a negative a turns the graph over the x-axis, and a negative b over the y-axis. For sin(x), a is the amplitude, 2π ÷ |b| is the period and d is the midline. Different numbers can draw the same curve: for x², a = 4 looks like b = 2.</p><p>If you know calculus: slopes are multiplied by a·b, because of the chain rule, and shifting changes nothing. Areas between the graph and its baseline are multiplied by a ÷ |b|. That is the idea behind u-substitution: with u = b(x − c), dx = du ÷ b.</p>`
+const insight = `<h2>To move a graph, move its points</h2><p>A graph is a set of points, so to move it or stretch it, change its points. The function <span class="math">g(x) = a · f(b(x − c)) + d</span> does exactly that to every point of f. A point <span class="math">(p, f(p))</span> lands on <span class="math">(p ÷ b + c, a · f(p) + d)</span>. First x is divided by b, and c is added. Then y is multiplied by a, and d is added.</p><p>That is why <span class="math">f(x − 3)</span> moves the graph to the <strong>right</strong>. The new function g needs an input that is 3 larger to see the height that f sees. And it is why <span class="math">f(2x)</span> is <strong>narrower</strong>: g reaches every height of f at half the x. Only the numbers inside the brackets work backwards. The ones outside, a and d, do what they say.</p><p>The order matters. <span class="math">f(2x − 6)</span> is not the same as <span class="math">f(2x) − 6</span>, and <span class="math">2x − 6</span> is <span class="math">2(x − 3)</span>, so the graph moves 3, not 6. In the course, these changes have names: a and b are dilations, a negative a or b is a reflection, and c and d are translations.</p><p>With a minus sign, a point is flipped: a negative a turns the graph over the x-axis, and a negative b over the y-axis. For sin(x), |a| is the amplitude, 2π ÷ |b| is the period and d is the midline. Different numbers can draw the same curve: for x², a = 4 looks like b = 2.</p><p>If you know calculus: slopes are multiplied by a·b, because of the chain rule, and shifting changes nothing. Areas between the graph and its baseline are multiplied by a ÷ |b|. That is the idea behind u-substitution: with u = b(x − c), dx = du ÷ b.</p>`

@@ -627,7 +627,7 @@ function replace(s, change) {
   const before = curves(s),
     shown = before.map((_, i) => now(s, i))
   halt()
-  adopt(s)
+  adopt(s, change)
   Object.assign(s, change)
   grown = 1
   changes++
@@ -652,8 +652,8 @@ export function touch(s, change) {
   Object.assign(s, change)
   update(s)
 }
-function adopt(s) {
-  if (s.t) Object.assign(s, tab.adopt?.(s))
+function adopt(s, change) {
+  if (s.t) Object.assign(s, tab.adopt?.(s, change))
   goal = null
   s.t = 0
 }

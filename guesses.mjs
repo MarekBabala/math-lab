@@ -506,7 +506,7 @@ export const move = {
     ],
   },
   '1/x': {
-    says: 'Far to the right, the graph of f(x) + 1 comes close to which line?',
+    says: 'Far to the right, f(x) + 1 comes close to which line?',
     ask: { td: 1 },
     chips: [
       ['y = 0', 'That is the line of f. But g(100) = 1/100 + 1 = 1.01, so g stays 1 above it.'],
@@ -528,15 +528,11 @@ export const move = {
     chips: [
       [
         'π/2',
-        'That is half a wave: g(π/2) = sin(π) = 0 is only a zero. The wave is over at g(π) = sin(2π) = 0.',
+        'That is half a wave: g(π/4) = sin(π/2) = 1 is a top, and g(3π/4) = sin(3π/2) = −1 is a trough.',
       ],
-      [
-        'π',
-        'g(π) = sin(2π) = 0: the wave is back where it started after π. The 2 squeezes it toward the y-axis.',
-        true,
-      ],
-      ['2π', 'That is the wave of f. But g(π) = sin(2π) = 0 already: the wave of g is over after π.'],
-      ['4π', 'b = 2 makes it narrower, not wider. g(π) = sin(2π) = 0, so one wave fits into π.'],
+      ['π', 'The top g(π/4) = sin(π/2) = 1 comes again at g(5π/4) = sin(5π/2) = 1, which is π later.', true],
+      ['2π', 'That is the wave of f. g has tops at π/4 and 5π/4, only π apart: g(π/4) = 1 and g(5π/4) = 1.'],
+      ['4π', 'b = 2 makes it narrower, not wider. The tops g(π/4) = 1 and g(5π/4) = 1 are π apart.'],
     ],
   },
   'e^x': {
@@ -553,13 +549,10 @@ export const move = {
     ],
   },
   'ln(x)': {
-    says: 'Which vertical line does the graph of f(x − 3) never cross?',
+    says: 'Which line does the graph of f(x − 3) come close to?',
     ask: { tc: 3 },
     chips: [
-      [
-        'x = −3',
-        'g(−2) = ln(−5) has no value. The input x − 3 must be positive, so the graph stays right of 3.',
-      ],
+      ['x = −3', 'The 3 moves f to the right. g(−2) = ln(−5) has no value: g lives where x − 3 is positive.'],
       [
         'x = 0',
         'That is the line of f. g(0.5) = ln(−2.5) has no value: g starts later, where x − 3 is positive.',
@@ -576,7 +569,7 @@ export const move = {
     ],
   },
   'e^(−x²)': {
-    says: 'Is the bell of f(2x) wider or narrower than the bell of f?',
+    says: 'Is the bell of f(2x) wider or narrower than f?',
     ask: { tb: 2 },
     chips: [
       [

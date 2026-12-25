@@ -19,10 +19,13 @@ import {
   type,
   words,
   check,
+  written,
+  placed,
+  size,
 } from './test-page.mjs'
 
-const { start, openMove, drawMove, examples, marksOf, look } = await import('./move.js'),
-  { nice } = await import('./calculus.js'),
+const { start, openMove, drawMove, examples, marksOf, look, nice } = await import('./move.js'),
+  paper = await import('./paper.js'),
   { read, compile, write } = await import('./functions.mjs')
 lesson(start, { move: [openMove, drawMove] })
 const names = examples.map((_, i) => `move ${i}`),
@@ -512,6 +515,13 @@ test('the program asks for the numbers of the dials, and Calculus gets g', () =>
   assert.match(code(), /^a, b, c, d = sp\.sympify\(\[-2, sp\.Rational\("0\.5"\), 3, 1\]\) /m)
   assert.match(code(), /^for p in sp\.sympify\(\[-sp\.sqrt\(3\), -1, 0, 1, sp\.sqrt\(3\)\]\):$/m)
   assert.match(code(), /^x0 = 0$/m)
+  // Thirds are exact in the program, as they are on the page.
+  open('move', mine({ ta: 1, tb: 1 / 3, tc: -2 / 3, td: 0.5 }))
+  assert.match(
+    code(),
+    /^a, b, c, d = sp\.sympify\(\[1, sp\.Rational\(2, 6\), sp\.Rational\(-4, 6\), sp\.Rational\("0\.5"\)\]\) /m,
+  )
+  open('move', mine({ ta: -2, tb: 0.5, tc: 3, td: 1 }))
   // The line of a sine
   type('#fx', 'sin(x)')
   assert.match(code(), /^x0 = 0$/m)
@@ -603,4 +613,318 @@ test('the questions lead from one example to the next, and a typed function stay
   type('#fx', 'x³')
   for (let i = 0; i < 14; i++) $('#another').onclick()
   assert.equal(s.text, 'x³')
+})
+
+test('a new function can take the open question away, and then the next question fits', () => {
+  const bracket = /f\(2x − 6\)/
+  // The question about f(2x − 6) needs a height at x = 0. 1/x and ln(x) have none.
+  for (const text of ['1/x', 'ln(x)'])
+    for (const menu of [false, true]) {
+      open('move')
+      next()
+      next()
+      assert.match($('#ask').textContent, bracket)
+      if (menu) choose(`move ${examples.findIndex((e) => e.text === text)}`)
+      else type('#fx', text)
+      assert.equal(s.text, text)
+      check(text)
+      assert.doesNotMatch($('#ask').textContent, bracket, text)
+      assert.equal($('#ask').textContent, guesses[text].says)
+      assert.equal(chips().length, 4)
+    }
+  // A function without any height has nothing to guess and nothing to cover.
+  for (const text of ['ln(0)', 'sqrt(−1)', 'arcsin(2)', 'ln(x) ln(−x)']) {
+    open('move')
+    type('#fx', text)
+    check(text)
+    assert.ok(!solved(), text)
+    assert.equal(words('#state'), 'f has no heights to move. Type another function.')
+    // The next function has heights again, and the question can be solved.
+    type('#fx', 'x² + x')
+    check(text)
+    assert.ok(!solved(), text)
+    assert.notEqual(words('#state'), 'f has no heights to move. Type another function.')
+    $('#show-me').onclick()
+    assert.ok(solved(), text)
+  }
+})
+test('the question about ln(x) has one right answer, and the waves are told by their tops', () => {
+  const { says, chips: answers } = guesses['ln(x)'],
+    g = gOf('ln(x)', { ta: 1, tb: 1, tc: 3, td: 0 }),
+    // The graph comes close to a line when it has values next to it.
+    close = (label) =>
+      [-0.05, -0.02, 0.02, 0.05].some((h) => Number.isFinite(g(+label.slice(4).replace('−', '-') + h)))
+  assert.match(says, /come close to/)
+  assert.deepEqual(
+    answers.map(([label]) => close(label)),
+    [false, false, false, true],
+  )
+  assert.deepEqual(
+    answers.map(([, , right]) => !!right),
+    [false, false, false, true],
+  )
+  // A zero does not end a wave: g(π/2) = 0 and g(π) = 0 are zeros of sin(2x) in the middle of a wave.
+  for (const [label, why] of guesses['sin(x)'].chips)
+    assert.ok(!/ = 0\b/.test(why) && / = −?1\b/.test(why), `${label}: ${why}`)
+})
+test('after ÷, a fraction or a negative number has brackets, and 1/3 has its name', () => {
+  for (const [tb, wanted] of [
+    [Math.PI / 2, '(π/2)'],
+    [1 / 3, '(1/3)'],
+    [-2, '(−2)'],
+    [0.5, '0.5'],
+    [2, '2'],
+  ]) {
+    open('move', mine({ ta: 3, tb, tc: 0, td: -1 }))
+    assert.equal(words('#state'), `Each point (p, f(p)) lands on (p ÷ ${wanted}, 3f(p) − 1)`)
+    // The card of the film says the same.
+    written.length = 0
+    film(1)
+    assert.ok(written.includes(` ÷ ${wanted}`), `${tb}: ${written.filter((w) => w.includes('÷'))}`)
+  }
+  assert.deepEqual(
+    [1 / 3, 2 / 3, -1 / 3, 4 / 3, 1 / 6, 5 / 6, 0.5, 0.25, 0.3333, 2, 0, -1.5].map((n) => nice(n)),
+    ['1/3', '2/3', '−1/3', '4/3', '1/6', '5/6', '0.5', '0.25', '0.3333', '2', '0', '−1.5'],
+  )
+  // Typed as 1/3, b stays exact in the panel, and in the text that goes to Calculus.
+  open('move', mine({ tb: 1 / 3, tc: 2 / 3 }))
+  assert.match(words('#numbers'), /^g\(x\) = f\(\(1\/3\)\(x − 2\/3\)\)/)
+  assert.equal($('#tb-text').show(), '1/3')
+  let got
+  document.dispatchEvent = (event) => (got = event)
+  globalThis.CustomEvent = class {
+    constructor(type, { detail }) {
+      Object.assign(this, { type, detail })
+    }
+  }
+  $('#to-calculus').onclick()
+  const [u, v] = [
+    compile(read(got.detail.change.text).tree),
+    gOf(s.text, { ta: 1, tb: 1 / 3, tc: 2 / 3, td: 0 }),
+  ]
+  for (const x of [-3.3, -0.4, 1.3, 2.9])
+    assert.ok(Math.abs(u(x) - v(x)) < 1e-12, `${x}: ${u(x)} and ${v(x)}`)
+})
+test('a question is only asked when its answers draw different graphs', () => {
+  const plainQuestion = 'Where does the graph of f(x + 2) stand?',
+    bracketQuestion = 'How far to the right does the graph of f(2x − 6) move?',
+    asked = (text) => {
+      open('move')
+      type('#fx', text)
+      const all = []
+      // The questions of the function that was typed. After them, the next example comes.
+      for (let i = 0; i < 12 && s.text === text; i++, next()) all.push($('#ask').textContent)
+      return all
+    }
+  // For a line of slope 1, f(x + 2) is also "2 up". A constant does not move at all, and a wave that
+  // comes round again lies on itself.
+  assert.ok(!asked('x').includes(plainQuestion))
+  assert.ok(asked('x').includes(bracketQuestion))
+  for (const text of ['5', 'sin(π·x)']) {
+    const all = asked(text)
+    assert.ok(!all.includes(plainQuestion), text)
+    assert.ok(!all.includes(bracketQuestion), text)
+  }
+  for (const text of ['x² + x', 'cos(x)', 'e^x/x']) {
+    const all = asked(text)
+    assert.ok(all.includes(plainQuestion), text)
+    assert.ok(all.includes(bracketQuestion) === (text !== 'e^x/x'), text)
+  }
+})
+test('the dotted curve is on the paper where its points land, in every round', () => {
+  let rounds = 0
+  for (const name of names)
+    for (const seed of [0, 5, 17, 40, 91, 160]) {
+      open('move', { seed })
+      choose(name)
+      for (let i = 0; i < 4 && !/^Cover the dotted curve/.test($('#ask').textContent); i++) next()
+      if (!s.target) continue
+      rounds++
+      const { list } = marksOf(s),
+        { view, W, H, margins } = paper,
+        { ta, tb, tc, td } = s.target
+      for (const [p, q] of list) {
+        const [x, y] = [view.sx(p / tb + tc), view.sy(ta * q + td)]
+        assert.ok(x > margins.side - 1e-6 && x < W - margins.side + 1e-6, `${name} seed ${seed}: x = ${x}`)
+        assert.ok(y > margins.top - 1e-6 && y < H - margins.bottom + 1e-6, `${name} seed ${seed}: y = ${y}`)
+      }
+    }
+  assert.ok(rounds > 40, 'only ' + rounds + ' rounds')
+})
+test('at a turning point, the slope is 0 and not a number that is almost 0', () => {
+  open('move', mine({ tangent: true }))
+  type('#fx', 'x³ − 2x² − 5x + 6')
+  written.length = 0
+  film(0)
+  assert.deepEqual(
+    written.filter((word) => /^slope/.test(word)),
+    ['slope 0', 'slope 0'],
+  )
+  // Elsewhere, the slope is a number: f′(0) = −3 for x³ − 3x.
+  open('move', mine({ tangent: true, ta: 2 }))
+  written.length = 0
+  film(0)
+  assert.deepEqual(
+    written.filter((word) => /^slope/.test(word)),
+    ['slope −3', 'slope −6'],
+  )
+})
+test('Calculus opens where a point of f lands, and g has a slope there', () => {
+  let got
+  document.dispatchEvent = (event) => (got = event)
+  let started = 0
+  for (const name of names)
+    for (const numbers of moves) {
+      open('move', mine(numbers))
+      choose(name)
+      dial(numbers)
+      $('#to-calculus').onclick()
+      const { x0 } = got.detail.change,
+        { list } = marksOf(s),
+        g = gOf(s.text, numbers)
+      if (x0 === undefined) continue
+      started++
+      // The dials of Calculus end at 3. The place is one that a point of f goes to, and g has a slope there.
+      assert.ok(Math.abs(x0) <= 3, `${name}: ${x0}`)
+      assert.ok(
+        list.some(([p]) => Math.abs(x0 - (p / numbers.tb + numbers.tc)) < 1e-9),
+        name,
+      )
+      const h = 1e-6
+      assert.ok(
+        Number.isFinite(g(x0 - h)) && Number.isFinite(g(x0)) && Number.isFinite(g(x0 + h)),
+        `${name} ${JSON.stringify(numbers)}: ${x0}`,
+      )
+    }
+  assert.ok(started > 40, 'only ' + started)
+  // Calculus starts at x = 1. For ln(x − 1) that is a place with no height, and for |x − 1| a corner.
+  for (const name of ['move 7', 'move 2']) {
+    open('move')
+    choose(name)
+    dial({ tc: 1 })
+    $('#to-calculus').onclick()
+    assert.ok(Math.abs(got.detail.change.x0 - 1) > 0.1, `${name}: ${got.detail.change.x0}`)
+  }
+})
+// Where a handle is on the paper
+const place = (handle) => {
+  const [x, y] = [...handle.style.translate.matchAll(/calc\(([-\d.]+)px/g)].map((m) => +m[1])
+  return { clientX: x, clientY: y, button: 0, isPrimary: true, pointerId: 1 }
+}
+test('a hand that takes over from a finished film does not feel the paper move', () => {
+  for (const [width, height] of [
+    [800, 520],
+    [390, 700],
+  ]) {
+    for (const which of [0, 1]) {
+      open('move', mine({ ta: 2, tb: 0.5, tc: 3, td: 1 }))
+      size(width, height)
+      film(1)
+      const handle = handles[which],
+        grab = place(handle),
+        before = look(s).n
+      handle.setPointerCapture = () => {}
+      handle.onpointerdown(grab)
+      assert.ok(paper.holding())
+      // A few pixels, one after the other, as a hand does.
+      for (const step of [2, 4, 5, 6])
+        handle.onpointermove({ ...grab, clientX: grab.clientX + step, clientY: grab.clientY + 1 })
+      const { n } = look(s)
+      assert.equal(s.t, 0)
+      assert.ok(
+        Math.abs(n.tc - before.tc) <= 0.5 && Math.abs(n.td - before.td) <= 0.5,
+        `handle ${which}, ${width}: ${n.tc}, ${n.td}`,
+      )
+      assert.ok(
+        Math.abs(n.tb - before.tb) <= 0.25 && Math.abs(n.ta - before.ta) <= 0.5,
+        `handle ${which}, ${width}: ${n.tb}, ${n.ta}`,
+      )
+      handle.onlostpointercapture()
+    }
+  }
+  size(800, 520)
+})
+test('when the hand lets go, the paper takes its room back smoothly', () => {
+  calm.matches = false
+  open('move', mine({ ta: 2, tb: 0.5, tc: 3, td: 1 }))
+  film(1)
+  const handle = handles[0],
+    grab = place(handle)
+  handle.setPointerCapture = () => {}
+  handle.onpointerdown(grab)
+  handle.onpointermove({ ...grab, clientX: grab.clientX + 3 })
+  const held = paper.view.sx(0)
+  wait(400)
+  assert.equal(paper.view.sx(0), held, 'the paper moves under the hand')
+  handle.onlostpointercapture()
+  let [last, most] = [paper.view.sx(0), 0]
+  for (let i = 0; i < 30; i++) {
+    wait(40)
+    most = Math.max(most, Math.abs(paper.view.sx(0) - last))
+    last = paper.view.sx(0)
+  }
+  assert.ok(Math.abs(last - held) > 50, 'the card did not take its room back')
+  assert.ok(most < 30, `the paper jumps by ${most} px`)
+  assert.equal(frames.size, 0)
+  calm.matches = true
+})
+test('the form of g(x) does not depend on the numbers that a hand sets', () => {
+  for (const text of ['x³ − 3x', 'x²', 'sin(x)', 'e^(−x²)']) {
+    open('move', mine({}))
+    type('#fx', text)
+    const forms = new Set()
+    for (const v of [0, 0.25, 0.5, 0.75, 1, 1.25, 2.5, -1.25]) {
+      dial({ tc: v, td: v })
+      forms.add(/^g\(x\) = (−?[\d.]* ?)?f\(/.test(words('#numbers')))
+    }
+    assert.equal(forms.size, 1, text)
+  }
+})
+test('on a phone, the letter of the y-axis is below the card of the film, and numbers keep off the dashes', () => {
+  open('move', mine({ ta: -2, tb: 0.5, tc: 3, td: 1 }))
+  size(390, 700)
+  film(1)
+  const name = placed.findLast((word) => word.text === 'y' && /800 20px/.test(word.font))
+  assert.ok(name.y > paper.margins.top + 100, `y at ${name.y}`)
+  size(800, 520)
+  // |x| with c = 2 and d = −1: the numbers −1 and 2 of the y-axis lie on the dotted line of d and on a
+  // dash of a point.
+  open('move', mine({ tc: 2, td: -1 }))
+  choose('move 2')
+  dial({ tc: 2, td: -1 })
+  placed.length = 0
+  film(1)
+  const ticks = placed
+    .filter((word) => word.align === 'right' && /560 12.5px/.test(word.font))
+    .map((word) => word.text)
+  assert.ok(!ticks.includes('−1') && !ticks.includes('2'), ticks.join(' '))
+  size(800, 520)
+})
+test('the words say |a| for the amplitude, and what b can be', async () => {
+  open('move', mine({}))
+  assert.match($('#insight').innerHTML, /For sin\(x\), \|a\| is the amplitude/)
+  type('#tb-text', '0.01')
+  // Nobody is corrected in the middle of a number, so the note comes after a short time.
+  await new Promise((done) => setTimeout(done, 800))
+  assert.match(words('#oops'), /^b must be at least 0\.05 away from 0/)
+  open('move', mine({ ta: -2, tb: 0.5, region: true }))
+  assert.match($('#snippet').innerHTML, /signed area between g and y = d/)
+})
+test('a function typed while a question plays its film starts again from f', () => {
+  calm.matches = false
+  open('move')
+  choose('move 5')
+  $('#play').onclick()
+  wait(1500)
+  assert.ok(s.t > 1.4 && look(s).n.tb > 1)
+  type('#fx', 'x²')
+  assert.deepEqual([s.ta, s.tb, s.tc, s.td, s.ask, s.t], [1, 1, 0, 0, 'guess', 0])
+  assert.equal($('#tb-text').show(), '1')
+  // Without a question, the film is about the numbers, and a typed function keeps what the picture shows.
+  open('move', mine({ ta: 2, tb: 0.5, tc: 3, td: 1 }))
+  $('#play').onclick()
+  wait(4600)
+  type('#fx', 'x²')
+  assert.ok(s.t === 0 && s.tb === 0.5 && s.tc > 1 && s.tc < 3, JSON.stringify([s.ta, s.tb, s.tc, s.td]))
+  calm.matches = true
 })
