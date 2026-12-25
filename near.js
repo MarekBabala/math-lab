@@ -52,7 +52,7 @@ import {
   drawGuess,
   playing,
   pythonStart,
-  pythonNumber,
+  pythonPlace,
 } from './calculus.js'
 
 const { abs, max, min, log10, PI } = Math,
@@ -77,18 +77,24 @@ export const start = {
   // The visitor can give f another height at the place itself.
   point: false,
   y0: 3,
+  // Rules: the second function, what to do with both of them, the n of fⁿ, and the side that x comes
+  // from
+  g: 'x + 1',
+  rule: 'sum',
+  power: 2,
+  side: -1,
 }
 
 // ── What is there to know ───────────────────────────────────────────────────
-// The limit at the place, or at another one. While one curve turns into the next one, this is
-// already the limit of the next one.
+// The limit of a function at a place
 let limits = {}
-export function limitOf(s, place = s.x0) {
-  const { id, own } = known(s),
-    key = id + '|' + place
+export function limitIn({ id, own }, place) {
+  const key = id + '|' + place
   if (Object.keys(limits).length > 40) limits = {}
   return (limits[key] ??= limitAt(own, place))
 }
+// The limit of f. While one curve turns into the next one, this is already the limit of the next one.
+export const limitOf = (s, place = s.x0) => limitIn(known(s), place)
 // The height at x. A computer has one for 1/0 as well, but there is none.
 const heightOf = (s, x) => (settled() ? heightAt(known(s).own, x) : now(s)(x))
 // The height at the place itself, or null
@@ -122,13 +128,14 @@ const film = (s) => {
 }
 
 // ── Words ───────────────────────────────────────────────────────────────────
-const endless = { up: '∞', down: '−∞' }
+export const endless = { up: '∞', down: '−∞' }
 // The answer of one side, or of both together, in a few signs
-const brief = ({ kind, value, name }) =>
+export const brief = ({ kind, value, name }) =>
   kind === 'number'
     ? (equals([value]) === '≈' && name) || small(value)
     : (endless[kind] ?? { none: '—', wiggles: 'no limit' }[kind] ?? '?')
-const both = ({ limit, name }) => (limit === undefined ? '' : brief({ kind: 'number', value: limit, name }))
+export const both = ({ limit, name }) =>
+  limit === undefined ? '' : brief({ kind: 'number', value: limit, name })
 // = 2, = 1/4 = 0.25, = 1/6 ≈ 0.1667, ≈ 0.8415
 export function written({ value, name }) {
   const is = equals([value])
@@ -216,21 +223,17 @@ export function openNear(s) {
 }
 // Where the hand of a visitor should not miss: holes, jumps and poles on this paper
 let special = {}
-function places(s) {
-  const { id, f } = known(s),
-    [from, to] = [middle(s) - wide, middle(s) + wide],
-    key = [id, from].join('|')
+function places({ id, f }, from, to) {
+  const key = [id, from].join('|')
   if (special.key === key) return special.list
   const { holes, jumps } = trace(f, from, to, 0.02, 100)
   return (special = { key, list: [...holes, ...jumps].map(([x]) => x).concat(poles(f, from, to)) }).list
 }
-function snap(s, x) {
+export function snap(x, one, text, from, to) {
   const wave = (Math.round((x / PI) * 4) * PI) / 4
   return (
-    places(s).find((place) => abs(place - x) < 0.07) ??
-    (/sin|cos|tan|sec|csc|cot/.test(s.text) && abs(wave - x) < 0.06
-      ? wave
-      : clamp(-1000, +x.toFixed(1), 1000))
+    places(one, from, to).find((place) => abs(place - x) < 0.07) ??
+    (/sin|cos|tan|sec|csc|cot/.test(text) && abs(wave - x) < 0.06 ? wave : clamp(-1000, +x.toFixed(1), 1000))
   )
 }
 // The height for the point at the place. The limit pulls it a bit.
@@ -279,7 +282,12 @@ function bind(s) {
   const step = () => max(s.h / 5, 0.002),
     pull = (x) => touch(s, { h: +clamp(1e-3, abs(x - s.x0), 1).toPrecision(2) })
   grips = {
-    place: handle('Place x₀', marks[0], (x) => touch(s, { x0: snap(s, x) }), 0.1),
+    place: handle(
+      'Place x₀',
+      marks[0],
+      (x) => touch(s, { x0: snap(x, known(s), s.text, middle(s) - wide, middle(s) + wide) }),
+      0.1,
+    ),
     '-1': handle('Point on the left', marks[1], pull, step),
     1: handle('Point on the right', marks[1], pull, step),
     value: handle(
@@ -601,13 +609,14 @@ function answers(s) {
   const example = [...holes, ...breaks, ...tame, ...glued].find(
     ({ text, x0, a = s.a, b = s.b }) => reads(s, text) && x0 === s.x0 && a === s.a && b === s.b,
   )
-  return near[example?.text] ?? plain(s)
+  return near[example?.text] ?? plain(known(s), s.x0)
 }
-function plain(s) {
-  const found = limitOf(s),
-    { kind, left, right, limit, name, value, way } = found,
-    x = nice(s.x0),
-    [a, b] = sides.map((way) => digits(heightOf(s, s.x0 + way * 0.01), limit)),
+// `calls` is the name of the function.
+export function plain(one, place, calls = 'f') {
+  const { kind, left, right, limit, name, value, way } = limitIn(one, place),
+    x = nice(place),
+    itself = calls === 'f' ? `f(${x}) has no value` : `${calls} has no value at ${x}`,
+    [a, b] = sides.map((way) => digits(heightAt(one.own, place + way * 0.01), limit)),
     seen = way ? `the height is ${way > 0 ? b : a}` : `the heights are ${a} and ${b}`,
     look = `At a distance of 0.01, ${seen}.`,
     grows = `At a distance of 0.01, ${seen}, and closer to ${x} it goes on like that.`
@@ -624,7 +633,12 @@ function plain(s) {
         ],
         ...others.map((n) => [
           n,
-          [small(n), there ? `That is f(${x}). But a limit only asks about the heights next to ${x}.` : look],
+          [
+            small(n),
+            there
+              ? `That is the height at ${x} itself. But a limit only asks about the ones next to it.`
+              : look,
+          ],
         ]),
       ]
         .sort(([a], [b]) => a - b)
@@ -633,7 +647,7 @@ function plain(s) {
       [
         'no limit',
         value === null
-          ? `f(${x}) has no value. But a limit only asks about the heights next to ${x}.`
+          ? `${itself}. But a limit only asks about the heights next to ${x}.`
           : `The heights do settle. ${look}`,
       ],
     ]
@@ -735,11 +749,8 @@ export function nearCode(s) {
     from = sides.filter((_, i) => [left, right][i].kind !== 'none'),
     steps = rows.filter((h) => from.every((way) => real(f(s.x0 + way * h)))),
     side = (way) => (way < 0 ? 'left' : 'right'),
-    number = pythonNumber(s.x0),
-    // An exact place, so that SymPy can find an exact limit
-    place = /^-?\d+$|sp/.test(number) ? number : `sp.Rational("${number}")`,
     begin = `${pythonStart(s)}
-x0 = ${place}   # the place
+x0 = ${pythonPlace(s.x0)}   # the place
 `
   if (!from.length) return begin + `\nprint("f has no heights next to x0, so there is nothing to find.")`
   return `${begin}

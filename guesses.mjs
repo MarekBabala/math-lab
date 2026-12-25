@@ -108,3 +108,53 @@ export const near = {
     ['3/2', 'For a tiny x, sin(3x) is almost 3x. And 3x ÷ 2x is 3/2.', true],
   ],
 }
+
+// Where the rules say nothing: what does the result head for? By the name of the example.
+export const laws = {
+  '0 ÷ 0: 3x ÷ x': [
+    ['0', '0 ÷ 0 is not 0. At x = 0.1 it is 0.3 ÷ 0.1 = 3.'],
+    ['1', 'Both get tiny, but they are not equal: 3x is always three times as large as x.'],
+    ['3', 'However tiny both get, 3x is always three times as large as x.', true],
+    ['no limit', '0 ÷ 0 is no number. But next to 0, the quotient is always 3.'],
+  ],
+  '0 ÷ 0: x² ÷ x': [
+    ['0', 'x² shrinks much faster than x. At x = 0.01 it is 0.0001 ÷ 0.01 = 0.01.', true],
+    ['1', 'Both get tiny, but not equally fast: at x = 0.1 it is 0.01 ÷ 0.1 = 0.1.'],
+    ['∞', 'The bottom gets tiny, but the top is even smaller: 0.01 ÷ 0.1 = 0.1 at x = 0.1.'],
+    ['no limit', '0 ÷ 0 is no number. But next to 0, x² ÷ x is the same as x, and that heads for 0.'],
+  ],
+  '0 ÷ 0: x ÷ x²': [
+    ['0', 'The top gets tiny, but the bottom is even smaller: 0.1 ÷ 0.01 = 10 at x = 0.1.'],
+    ['1', 'Both get tiny, but not equally fast: at x = 0.1 it is 0.1 ÷ 0.01 = 10.'],
+    ['no limit', 'x² shrinks much faster than x. So it is 100 at x = 0.01, and −100 at x = −0.01.', true],
+  ],
+  '0 ÷ 0: (x² − 1) ÷ (x − 1)': [
+    ['0', '0 ÷ 0 is not 0. At x = 0.9 it is −0.19 ÷ (−0.1) = 1.9.'],
+    ['1', '0 ÷ 0 is not 1. At x = 0.9 it is −0.19 ÷ (−0.1) = 1.9.'],
+    ['2', 'x² − 1 is (x − 1)(x + 1). Next to 1, that leaves x + 1, and x + 1 heads for 2.', true],
+    ['no limit', '0 ÷ 0 is no number. But next to 1, the quotient is the same as x + 1.'],
+  ],
+  '0 ÷ 0: sin(x) ÷ x': [
+    ['0', '0 ÷ 0 is not 0. At x = 0.1 it is 0.0998 ÷ 0.1 = 0.998.'],
+    ['1', 'For a tiny x, sin(x) is almost the same as x. So the quotient is almost 1.', true],
+    ['∞', 'The bottom gets tiny, but so does the top. At x = 0.1 it is 0.998.'],
+    ['no limit', '0 ÷ 0 is no number. But next to 0, the quotient settles from both sides.'],
+  ],
+  '5 ÷ 0: (x + 5) ÷ x': [
+    ['0', '5 ÷ 0 is not 0. At x = 0.1 it is 5.1 ÷ 0.1 = 51.'],
+    ['5', 'That is f alone. But the base gets thinner and thinner: 5.1 ÷ 0.1 = 51.'],
+    ['∞', 'Only from the right. From the left it falls without end: 4.9 ÷ (−0.1) = −49.'],
+    ['no limit', 'The area stays about 5, but its base shrinks to nothing. So the height runs away.', true],
+  ],
+  'Jump: |x|/x + x': [
+    ['−1', 'Only from the left. From the right, it heads for 1, and both sides have to agree.'],
+    ['0', 'A limit is not the middle of two heights. Next to 0, no height is close to 0.'],
+    ['1', 'Only from the right. From the left, it heads for −1, and both sides have to agree.'],
+    ['no limit', 'x heads for 0 and changes nothing. So the jump of |x|/x is still there.', true],
+  ],
+  'Without limits: 1/x + (−1/x)': [
+    ['0', 'Both run away, but their sum is 0 for every x. A silent rule does not mean “no limit”.', true],
+    ['∞', '∞ − ∞ is no number. At x = 0.1 the sum is 10 − 10 = 0.'],
+    ['no limit', 'The rule says nothing, but look at the numbers: at x = 0.1 the sum is 10 − 10 = 0.'],
+  ],
+}

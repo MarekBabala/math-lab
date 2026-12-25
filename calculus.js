@@ -36,6 +36,7 @@ import { $, show, safe, icon, shell, ask, put, showCode } from './lesson.js'
 import {
   Mistake,
   constants,
+  most,
   read,
   compile,
   settle,
@@ -88,10 +89,10 @@ export const start = {
 }
 
 // ── The function ────────────────────────────────────────────────────────────
-let last = {},
-  // While a new function replaces an old one: the old one, and how much of the new one is there.
+const last = {}
+let // While a new function replaces an old one: the old one, and how much of the new one is there.
   // People type fast, so the old one can still be on its way itself. `layers` counts how often.
-  old = null,
+  old = [],
   share = 1,
   layers = 0,
   changes = 0,
@@ -99,19 +100,22 @@ let last = {},
   grown = 1
 
 // Everything about the function in the state. `tree` still has the letters of the constants, and
-// `own` has their numbers.
-export function known(s) {
-  const id = [s.text, ...constants.map((name) => s[name])].join('|')
-  if (last.id === id) return last
-  const { tree, used } = read(s.text),
+// `own` has their numbers. The key of a second function is g.
+export function known(s, key = 'text') {
+  const id = [s[key], ...constants.map((name) => s[name])].join('|')
+  if (last[key]?.id === id) return last[key]
+  const { tree, used } = read(s[key]),
     own = settle(tree, Object.fromEntries(used.map((name) => [name, s[name]])))
-  return (last = { id, tree, used, own, f: compile(own), slope: compile(derive(own)) })
+  return (last[key] = { id, tree, used, own, f: compile(own), slope: compile(derive(own)) })
 }
-// The function to draw and to measure. A new one grows out of the old one.
-export function now(s) {
-  const { f } = known(s)
+// All curves of the open part. Most of them have only f.
+const curves = (s) => [known(s).f, ...(tab.more?.(s) ?? [])]
+// The function to draw and to measure, or another one of the curves. A new one grows out of the old
+// one.
+export function now(s, i = 0) {
+  const f = i ? curves(s)[i] : known(s).f
   if (share === 1) return f
-  const [before, p] = [old, ease(share, 0, 1)]
+  const [before, p] = [old[i], ease(share, 0, 1)]
   return (x) => {
     const [u, v] = [before(x), f(x)]
     return real(u) ? u + (v - u) * p : v
@@ -242,21 +246,24 @@ export const integral = (from, to, inside) =>
   `<span class="integral" role="math" aria-label="Integral from ${from} to ${to} of ${inside}"><span>∫</span><span><sup>${to}</sup><sub>${from}</sub></span> ${inside}</span>`
 // The same in a division, where even the smallest numbers mean something
 export const tiny = (n, digits) => small(n, digits, 0)
-// Seven digits are enough to see how a number settles.
-function sevenDigits(n) {
+// Seven digits are enough to see how a number settles. A narrow table has room for fewer `places`
+// behind the point.
+function sevenDigits(n, places) {
   if (abs(n) === Infinity) return n > 0 ? '> 10³⁰⁸' : '< −10³⁰⁸'
   if (!real(n)) return '—'
   if ((n && abs(n) < 1e-6) || abs(n) >= 1e9) return tiny(n, 7)
-  return signed(+(+n.toPrecision(7)).toFixed(8))
+  return signed(+(+n.toPrecision(7)).toFixed(places))
 }
 // The digits that are already right stand out.
-export function settling(n, goal) {
-  const all = sevenDigits(n)
+export function settling(n, goal, places = 8) {
+  const all = sevenDigits(n, places)
   if (!real(goal) || !real(n)) return `<b>${all}</b>`
-  const right = sevenDigits(goal),
+  const right = sevenDigits(goal, places),
     exact = right.padEnd(9, right.includes('.') ? '0' : '.0000000')
   let same = 0
   while (same < all.length && all[same] === exact[same]) same++
+  // A minus alone is no digit.
+  if (all.slice(0, same) === '−') same = 0
   // A number that is only close, such as 1.99 for 2, has no right digit.
   return `<b>${all.slice(0, same)}</b><i>${all.slice(same)}</i>`
 }
@@ -282,11 +289,11 @@ const functions = {
     trouble: ['With a problem', trouble],
   },
   examples = () => tab.examples ?? functions
-const topRow = (withTables, table) => `<div class="function">${
-  table
-    ? `<span>Table</span><b>${table}</b>`
-    : `<label for="fx">f(x) =</label>
-  <input id="fx" aria-describedby="oops" autocomplete="off" autocapitalize="off" spellcheck="false">`
+// The field for a function
+export const typed = (id, name) => `<label for="${id}">${name}(x) =</label>
+  <input id="${id}" aria-describedby="oops" autocomplete="off" autocapitalize="off" spellcheck="false">`
+const topRow = (withTables, table, second = '') => `<div class="function">${
+  table ? `<span>Table</span><b>${table}</b>` : typed('fx', 'f')
 }
   <span class="tool sq select-wrap" title="Examples">${icon('down')}<select id="examples" aria-label="Examples"><option value="" hidden>Examples</option>
   ${Object.entries(examples())
@@ -298,14 +305,14 @@ const topRow = (withTables, table) => `<div class="function">${
           .map(([id, { name }]) => `<option value="table ${id}">${name}</option>`)
           .join('')}</optgroup>`
       : ''
-  }</select></span></div>
+  }</select></span></div>${second}
   <p class="note warn oops" id="oops" role="status" hidden></p><p class="unseen" id="told" role="status"></p><div class="constants" id="constants" hidden></div>`
 // A small field for a number. π/2 is fine, too.
 export const field = (id, label) =>
   `<label class="field"><span>${label}</span><input id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="oops"></label>`
 // A slider whose number can be typed as well
 export const dial = (id, label, low, high, step, mark) =>
-  `<div class="param" style="--t:${words[mark]};--mark:${marks[mark]}"><label for="${id}">${label}</label>
+  `<div class="param"${mark === undefined ? '' : ` style="--t:${words[mark]};--mark:${marks[mark]}"`}><label for="${id}">${label}</label>
   <input class="amount" id="${id}-text" aria-label="${label}, typed" autocomplete="off" spellcheck="false" aria-describedby="oops"><input type="range" id="${id}" min="${low}" max="${high}" step="${step}"></div>`
 const filmRow = `<div class="film"><div class="timeline"><button class="rewind" id="rewind" aria-label="Back to the start" title="Back to the start">${'%reset'}</button><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Progress of the film"></div>
   <button class="primary play" id="play">${'%play'}${'%pause'}<span></span></button></div>`
@@ -319,6 +326,8 @@ export function begin(s, part) {
   faults = {}
   s.t = 0
   asked = null
+  trail = -1
+  before = ''
   heard.clear()
   later = clearTimeout(later)
   quiet = clearTimeout(quiet)
@@ -326,7 +335,9 @@ export function begin(s, part) {
   shell({
     ...part.look(s),
     panel:
-      topRow(part.tables, part.plain) + part.panel(s) + filmRow.replace(/%(\w+)/g, (_, name) => icon(name)),
+      topRow(part.tables, part.plain, part.second) +
+      part.panel(s) +
+      filmRow.replace(/%(\w+)/g, (_, name) => icon(name)),
     actions: `<span class="chips" id="chips" role="group" aria-label="Answers" hidden></span><button class="tool" id="another">Another question</button><button class="tool" id="show-me"></button>`,
   })
   bindFunction(s)
@@ -383,7 +394,10 @@ export function begin(s, part) {
 let asked,
   heard = new Set(),
   // The answer that somebody has chosen, and the question that it belongs to
-  picked = {}
+  picked = {},
+  // The example that the questions are about, and its functions when somebody last asked
+  trail = -1,
+  before = ''
 const fits =
   (s) =>
   ({ when }) =>
@@ -397,6 +411,7 @@ function question(s) {
 const urgent = (s) => tab.tasks.filter(fits(s)).find((task) => task.first && !solved(s, task))
 // The next question that makes sense now. Most of all, it should not be solved yet.
 function another(s, special) {
+  follow(s)
   const i = tab.tasks.indexOf(asked),
     list = [...tab.tasks.slice(i + 1), ...tab.tasks.slice(0, i + 1)].filter(fits(s))
   picked = {}
@@ -412,20 +427,28 @@ const unheard = (s) =>
         .slice(tab.tasks.indexOf(asked) + 1)
         .filter((task) => fits(s)(task) && !heard.has(task) && !solved(s, task))
     : []
+const listed = () => Object.values(examples()).flatMap(([, list]) => list),
+  parts = ['text', 'g', 'rule']
 function nextExample(s) {
-  const list = Object.values(examples()).flatMap(([, list]) => list),
-    i = list.findIndex((example) =>
-      ['text', 'g', 'rule'].every((key) => !(key in example) || example[key] === s[key]),
-    )
+  const list = listed()
+  follow(s)
   // Nobody wants to lose a function that they have typed.
-  if (i < 0) return null
+  if (trail < 0) return null
   // After the last example, everything starts again.
-  if (i === list.length - 1) heard.clear()
-  return list[(i + 1) % list.length]
+  if (trail === list.length - 1) heard.clear()
+  return list[(trail + 1) % list.length]
+}
+// Which example are the questions about? A function that answers a question still belongs to the
+// example of that question.
+function follow(s) {
+  const now = parts.map((key) => s[key]).join('|'),
+    open = listed().findIndex((example) => parts.every((key) => !(key in example) || example[key] === s[key]))
+  if (open >= 0 || (now !== before && !(asked && solved(s, asked)))) trail = open
+  before = now
 }
 
 // Some questions have a few answers to choose from. Every one of them knows what to say about it.
-const about = (s) => [s.text, asked.says(s), ...(asked.chips(s) ?? []).map(([label]) => label)].join('|')
+const about = (s) => [s.text, s.g, asked.says(s), ...(asked.chips(s) ?? []).map(([label]) => label)].join('|')
 const chosen = (s) => (asked?.chips && picked.about === about(s) ? asked.chips(s)[picked.i] : null)
 function pick(s, i) {
   const first = !ahead(() => chosen(s))
@@ -504,32 +527,46 @@ function bindFunction(s) {
     choose(s, values)
   }
   if (tab.plain) return
-  const fx = $('#fx')
-  fx.oninput = () => {
-    delete faults.fx
-    later = clearTimeout(later)
-    try {
-      read(fx.value)
-    } catch (e) {
-      if (!(e instanceof Mistake)) throw e
-      faults.fx = e.message
-      return update(s)
+  for (const [id, key] of texts()) {
+    const input = $('#' + id)
+    input.oninput = () => {
+      delete faults[id]
+      later = clearTimeout(later)
+      try {
+        const letters = lettersOf({ ...s, [key]: input.value })
+        if (letters.length > most)
+          throw new Mistake(
+            `Both functions together can have up to three letters, not ${letters.join(', ')}.`,
+          )
+      } catch (e) {
+        if (!(e instanceof Mistake)) throw e
+        faults[id] = e.message
+        return update(s)
+      }
+      if (input.value === s[key]) update(s)
+      else replace(s, { [key]: input.value, own: true, table: '' })
     }
-    if (fx.value === s.text) update(s)
-    else replace(s, { text: fx.value, own: true, table: '' })
-  }
-  fx.onblur = () => {
-    if (!faults.fx) s.text = tidy(s.text)
-    update(s)
-  }
-  fx.onkeydown = (e) => {
-    if (e.key !== 'Enter') return
-    if (faults.fx) return complain(faults.fx, 'fx')
-    // Otherwise the button would feel the same key.
-    e.preventDefault()
-    $('#play').focus()
+    input.onblur = () => {
+      if (!faults[id]) s[key] = tidy(s[key])
+      update(s)
+    }
+    input.onkeydown = (e) => {
+      if (e.key !== 'Enter') return
+      if (faults[id]) return complain(faults[id], id)
+      // Otherwise the button would feel the same key.
+      e.preventDefault()
+      $('#play').focus()
+    }
   }
 }
+// The fields for functions, and where the state keeps them. `pair` tells if g is part of the
+// calculation at this moment.
+const texts = () => [['fx', 'text'], ...(tab.pair ? [['gx', 'g']] : [])],
+  // The constants that need a slider
+  lettersOf = (s) => {
+    const used = [known(s), ...(tab.pair?.(s) ? [known(s, 'g')] : [])].flatMap(({ used }) => used)
+    return constants.filter((name) => used.includes(name))
+  }
 // Another example is a good moment for another question.
 function choose(s, { name, ...values }) {
   s.table = ''
@@ -562,16 +599,21 @@ export function tidy(text) {
 // Is this example open, with all its numbers?
 const isOpen = (s, { name, ...values }) => Object.entries(values).every(([key, value]) => s[key] === value)
 
+// Somebody chooses something else. What was wrong with a field does not matter any more.
+export function turn(s, change) {
+  faults = {}
+  replace(s, change)
+}
 // Put another function in place of this one. The curve and all numbers move over to it.
 function replace(s, change) {
-  const before = known(s).f,
-    shown = now(s)
+  const before = curves(s),
+    shown = before.map((_, i) => now(s, i))
   halt()
   adopt(s)
   Object.assign(s, change)
   grown = 1
   changes++
-  if (known(s).f !== before && !calm.matches) {
+  if (curves(s).some((f, i) => f !== before[i]) && !calm.matches) {
     // The curve on the screen can still be on its way. After a few times, that is too much work.
     layers = share < 1 && layers < 6 ? layers + 1 : 0
     old = layers ? shown : before
@@ -721,9 +763,10 @@ export function endGrips(s) {
 }
 
 function writeFunction(s) {
-  const { used } = known(s),
+  const used = lettersOf(s),
     row = $('#constants')
-  if (document.activeElement !== $('#fx') && !faults.fx) $('#fx').value = s.text
+  for (const [id, key] of texts())
+    if (document.activeElement !== $('#' + id) && !faults[id]) $('#' + id).value = s[key]
   if (row.dataset.used !== used.join('')) {
     row.dataset.used = used.join('')
     row.hidden = !used.length
@@ -754,7 +797,7 @@ function update(s) {
       input.setAttribute('aria-valuetext', $('#' + id + '-text').show())
       fillTrack(input)
     }
-    if (input.show || id === 'fx') input.setAttribute('aria-invalid', !!faults[id])
+    if (input.show || id === 'fx' || id === 'gx') input.setAttribute('aria-invalid', !!faults[id])
   })
   // Nobody wants to be corrected in the middle of a word. Only another key starts the time again.
   const [id, fault] = Object.entries(faults)[0] ?? []
@@ -997,23 +1040,23 @@ export function label(string, color, places) {
   const write = ([x, y, align], spare) => tag(string, x, y, color, align, spare)
   if (!places.some((place) => write(place, true))) write(places[0])
 }
-// What somebody has guessed, as a gray line at that height. A film shows how far away it is.
-export function drawGuess(s) {
+// What somebody has guessed, as a gray line at that height. A film shows how far away it is. An arrow
+// stands for a guess that is not on the paper: at the right edge, or at the place `at`.
+export function drawGuess(s, at) {
   const [guess = ''] = ahead(() => chosen(s)) ?? []
   if (!s.t || !/^[−\d./πe∞]+$/.test(guess)) return
-  const words = 'Your guess: ' + guess
-  if (guess.endsWith('∞')) {
+  const words = 'Your guess: ' + guess,
+    y = guess.endsWith('∞') ? (guess === '∞' ? -1 : 1) / 0 : view.sy(numberOf(guess))
+  if (y < margins.top || y > H - margins.bottom) {
     // The calculation at the top needs its room, and so does the place that everybody looks at. The
     // curve has a sign of its own at both edges.
-    const way = guess === '∞' ? -1 : 1,
+    const way = Math.sign(y - H / 2),
       edge = way < 0 ? margins.top + 94 : H - margins.bottom - 40,
-      left = view.sx(s.x0) > W - 190,
-      x = left ? 34 : W - 34
+      left = at ?? view.sx(s.x0) > W - 190,
+      x = at ?? (left ? 34 : W - 34)
     arrow([x, edge - way * 34], [x, edge], gray, 2.4)
     return tag(words, left ? x + 16 : x - 16, edge - way * 16, gray, left ? 'left' : 'right')
   }
-  const y = view.sy(numberOf(guess))
-  if (y < margins.top || y > H - margins.bottom) return
   // The line lies behind everything else, and it leaves room for the numbers at the y-axis.
   const axis = clamp(margins.side, view.sx(0), W - margins.side),
     end = W * ease(s.t, 0, 0.6)
@@ -1099,6 +1142,11 @@ export const pythonF = (s) => {
 export const pythonNumber = (n) => {
   const text = nice(n)
   return text.includes('π') ? python(read(text).tree) : String(+n.toPrecision(12))
+}
+// An exact place, so that SymPy can find an exact limit
+export const pythonPlace = (n) => {
+  const number = pythonNumber(n)
+  return /^-?\d+$|sp/.test(number) ? number : `sp.Rational("${number}")`
 }
 // For calculations that need an ordinary number
 export const pythonFloat = (n) => pythonNumber(n).replace(/^.*sp.*$/, 'float($&)')

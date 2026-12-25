@@ -417,3 +417,13 @@ test('the heights inside a window', () => {
   near(reach(f('abs(x)/x'), 0, -1, 1), [-1, -1])
   assert.equal(reach(f('ln(x)'), 0, -1, 1), null)
 })
+test('a function without any height has no limit, not even ∞', () => {
+  for (const text of ['x/(x − x)', '(x − x)/(x − x)', '5/(0·x)', '√(−1 − x²)'])
+    for (const place of [0, 2]) {
+      assert.equal(limitAt(tree(text), place).kind, 'none', `${text} at ${place}`)
+      for (const way of [-1, 1]) assert.equal(farOut(tree(text), way).kind, 'none', text)
+    }
+  // But a very narrow or a very late one has its limits.
+  assert.equal(limitAt(tree('√(x − 0.0001)'), 0.0001).kind, 'end')
+  assert.equal(farOut(tree('1/ln(x − 1000)'), 1).kind, 'number')
+})

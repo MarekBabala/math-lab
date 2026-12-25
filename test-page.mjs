@@ -5,6 +5,7 @@ let elements = new Map()
 export let handles = []
 export const frames = new Map()
 let rows = [],
+  tools = [],
   pictures = 0,
   clock = 0,
   resize
@@ -32,6 +33,7 @@ class Element {
     elements.clear()
     handles = []
     rows = []
+    tools = []
   }
   focus() {
     document.activeElement = this
@@ -73,13 +75,25 @@ class Element {
 // The rows of the table in the panel. The first cell has a button.
 export function table() {
   if (!rows.length)
-    rows = [...$('#panel').innerHTML.matchAll(/<tr data-h="(.*?)"/g)].map(([, h]) => {
-      const row = new Element(),
-        button = new Element()
+    rows = [...$('#panel').innerHTML.matchAll(/<tr data-h="(.*?)".*?<\/tr>/g)].map(([row, h]) => {
+      const button = new Element(),
+        others = row.split('<td').slice(2)
       button.textContent = h
-      return Object.assign(row, { dataset: { h }, button, children: [button, new Element(), new Element()] })
+      return Object.assign(new Element(), {
+        dataset: { h },
+        button,
+        children: [button, ...others.map(() => new Element())],
+      })
     })
   return rows
+}
+// The buttons for the rules, above the drawing
+export function rules() {
+  if (!tools.length)
+    tools = [...$('#tools').innerHTML.matchAll(/data-rule="(.*?)"/g)].map(([, rule]) =>
+      Object.assign(new Element(), { dataset: { rule } }),
+    )
+  return tools
 }
 export const $ = (what) => elements.get(what) ?? elements.set(what, new Element(what.slice(1))).get(what)
 // What the pen has written, and every strange number that it got
@@ -97,7 +111,7 @@ const wrong = [],
           ? kept[name]
           : (...list) => {
               if (name === 'fillText') written.push(list[0])
-              if (list.some((n) => typeof n === 'number' && !Number.isFinite(n)))
+              if (list.some((n) => (typeof n === 'number' ? !Number.isFinite(n) : /NaN|undef|Infin/.test(n))))
                 wrong.push(`${name}(${list.join(', ')})`)
             },
     },
@@ -129,12 +143,14 @@ globalThis.document = {
   querySelector: $,
   querySelectorAll: (what) =>
     what === '#panel input'
-      ? [...elements.values()].filter((el) => el.show || el.place || el.id === 'fx')
+      ? [...elements.values()].filter((el) => el.show || el.place || ['fx', 'gx'].includes(el.id))
       : what === '[data-h]'
         ? table()
         : what === '[data-h] button'
           ? table().map((row) => row.button)
-          : [],
+          : what === '[data-rule]'
+            ? rules()
+            : [],
 }
 // Let the time pass, picture by picture.
 export function wait(ms) {

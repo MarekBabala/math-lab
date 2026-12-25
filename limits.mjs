@@ -150,11 +150,15 @@ export function heightAt(tree, place) {
   if (Number.isNaN(a) || Number.isNaN(b) || missing[tree.op]) return NaN
   return endless || off < 1e-6 + 0.01 * abs(y) ? y : NaN
 }
+// x/(x − x) has no height anywhere, but a computer makes ∞ of it.
+const empty = (tree, places) => places.every((x) => Number.isNaN(heightAt(tree, x)))
 // What the function of a tree heads to at a place. `way` is −1 for the left and 1 for the right.
 export function side(tree, place, way) {
   const f = careful(tree),
     height = heightAt(tree, place),
-    g = (u) => f(place + way * u, blur(place))
+    g = (u) => f(place + way * u, blur(place)),
+    steps = [0.1, 1e-2, 1e-3, 1e-5, 1e-7, 1e-9].map((u) => place + way * u * max(1, abs(place)))
+  if (empty(tree, steps)) return { kind: 'none' }
   // Where the heights run into the one that is there, nothing has to be found.
   if (real(height)) {
     const [far, near, close] = [1e-5, 1e-7, 1e-9].map((u) => abs(g(u * max(1, abs(place)))[0] - height)),
@@ -167,6 +171,13 @@ export function side(tree, place, way) {
 // The same far out, where x grows without end (1) or falls without end (−1)
 export const farOut = (tree, way) => {
   const f = careful(tree)
+  if (
+    empty(
+      tree,
+      [1, 2, 3, 5, 8, 11, 15].map((n) => way * 10 ** n),
+    )
+  )
+    return { kind: 'none' }
   return named(heading((u) => f(way / u, 2.3e-16 / u)))
 }
 // Both sides, the height at the place itself, and what they mean together: `limit` is the limit if
