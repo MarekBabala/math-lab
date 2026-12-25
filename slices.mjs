@@ -30,10 +30,8 @@ export function doublings(n) {
   while (n > 4 && n % 2 === 0) [n, k] = [n / 2, k + 1]
   return n === 3 || n === 4 ? { from: n, times: k } : null
 }
-const text = (big) =>
-  String(big)
-    .padStart(places + 1, '0')
-    .replace(new RegExp(`(\\d{${places}})$`), '.$1')
+// The last five digits have small errors from the roots, so a number is rounded before anybody sees it.
+const text = (big) => String((big + 50000n) / 100000n).replace(/^(\d)/, '$1.')
 // The two ways around, and the digits that both of them share. These digits are certain.
 let kept = {}
 export function bounds(n) {
@@ -48,9 +46,17 @@ export function bounds(n) {
     outside = (2n * inside * outside) / (inside + outside)
     inside = root(inside * outside)
   }
-  // The last digits are rounded, so they do not count.
-  const [low, high] = [inside, outside].map((big) => text(big).slice(0, places - 5))
-  return (kept = { n, inside: +low, outside: +high, known: shared(low, high) })
+  const [low, high] = [inside, outside].map(text)
+  return (kept = { n, inside: +low, outside: +high, known: shared(low, high), low, high })
+}
+// Both ways around with a few digits, rounded to the safe side: the inside one down and the outside one up. So
+// `3.1410 < π < 3.1428` stays true, whatever the next digits are.
+export function certain(n, digits = 4) {
+  const { inside, outside, low = inside.toFixed(14), high = outside.toFixed(14) } = bounds(n),
+    cut = (long) => BigInt(long.replace('.', '').slice(0, digits + 1)),
+    rest = (long) => +long.slice(digits + 2) > 0,
+    write = (big) => String(big).replace(/^(\d)/, '$1.')
+  return { low: write(cut(low)), high: write(cut(high) + (rest(high) ? 1n : 0n)) }
 }
 // Where π lies between the two ways around: 0 would be the inside one and 1 the outside one. With many
 // slices, it is always one third. `gap` is the distance between the two.

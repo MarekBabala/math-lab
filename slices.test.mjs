@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as S from './slices.mjs'
+import { rounds, hunters } from './rounds.mjs'
 const { PI, abs, sin, cos, tan, hypot } = Math,
   near = (a, b, words, least = 1e-9) => assert.ok(abs(a - b) <= least, `${words}: ${a} and ${b}`),
   counts = [3, 4, 5, 6, 7, 8, 12, 24, 48, 96, 100]
@@ -34,6 +35,35 @@ test('the way around a circle lies between the two shapes, and doubling finds th
     ['3.1410', '3.1427', '3.1', '4'].map((x) => S.shared('3.1410', x)),
     ['3.1410', '3.14', '3.1', ''],
   )
+})
+
+test('rounded bounds are still bounds', () => {
+  assert.deepEqual(S.certain(96), { low: '3.1410', high: '3.1428' })
+  assert.deepEqual(S.certain(48), { low: '3.1393', high: '3.1461' })
+  assert.deepEqual(S.certain(6), { low: '3.0000', high: '3.4642' })
+  assert.deepEqual(S.certain(4), { low: '2.8284', high: '4.0000' })
+  for (const n of [...counts, 3072, 24576, 2 ** 62])
+    for (const digits of [2, 4, 8]) {
+      const { low, high } = S.certain(n, digits),
+        { inside, outside } = S.bounds(n)
+      assert.ok(+low <= inside + 1e-13 && +high >= outside - 1e-13, `${n} slices: ${low} and ${high}`)
+      assert.ok(+low > inside - 1.01 * 10 ** -digits && +high < outside + 1.01 * 10 ** -digits)
+      assert.ok(low.length === digits + 2 && high.length === digits + 2)
+    }
+})
+
+test('the people in the lesson could find these digits, and the real circles are as large as they say', () => {
+  const by = Object.fromEntries(hunters.map((h) => [h.name, S.bounds(h.sides)]))
+  assert.ok(by.Archimedes.inside > 223 / 71 && by.Archimedes.outside < 22 / 7)
+  assert.equal(by['Liu Hui'].known, '3.14159')
+  assert.ok(by['Zu Chongzhi'].inside > 3.1415926 && by['Zu Chongzhi'].outside < 3.1415927)
+  assert.equal(by['al-Kashi'].known, pi.slice(0, 18))
+  assert.equal(by['Ludolph van Ceulen'].known, pi.slice(0, 37))
+  assert.equal(3 * 2 ** 28, 805306368)
+  // The equator is 40,075 km long.
+  assert.equal(Math.round(2 * PI * rounds.earth.r), 40075)
+  for (const { name, r, unit, says } of Object.values(rounds))
+    assert.ok(name && r > 0 && unit && says.endsWith('.'))
 })
 
 test('a slice keeps its shape wherever it is', () => {
