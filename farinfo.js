@@ -126,7 +126,7 @@ function ending(s) {
     start = `Nobody gets to ${end(s.way)}, `,
     last =
       kind === 'number'
-        ? `but beyond x the curve is on ${asymptote(found)}`
+        ? `but beyond x the curve stays near ${asymptote(found)}`
         : slant
           ? `but beyond x it follows ${slantName(slant)}`
           : {

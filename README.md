@@ -65,7 +65,7 @@ The first command installs the exact packages in the lockfile. The second starts
 | `samples.mjs`, `guesses.mjs` | The examples of Limits and Calculus, and the answers to choose from |
 | `limits.mjs` | Find out what a function is heading for, with numbers only |
 | `near.js`, `laws.js` | The first two tabs of Limits: close to a place, and the rules for two functions |
-| `far.js`, `farinfo.js`, `asks.js`, `lanes.js`, `swings.js`, `reach.mjs`, `terms.mjs` | The third tab of Limits: x walks off to infinity, what the page says about it, its questions, and the terms and the race below the graph |
+| `far.js`, `farinfo.js`, `asks.js`, `farcode.js`, `lanes.js`, `swings.js`, `reach.mjs`, `terms.mjs` | The third tab of Limits: x walks off to infinity, what the page says about it, its questions, its Python program, and the terms and the race below the graph |
 | `board.js`, `formula.js` | The fourth tab of Limits: a solution on the board, set like a printed book |
 | `steps.mjs`, `exact.mjs` | Solve a limit line by line, with fractions, roots, π and e that are never rounded |
 | `calculus.js` | What the tabs of Limits and Calculus share: the field for the function, the film, the questions, and the pens for curves and areas |
