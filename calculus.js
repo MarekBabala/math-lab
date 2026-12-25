@@ -831,13 +831,9 @@ function update(s) {
   $('#play').classList.toggle('playing', running)
   $('#play').disabled = $('#progress').disabled = !film.end
   if (tab.stops) $('#one').disabled = !film.end || t === film.end
-  $('#play span').textContent = running
-    ? 'Pause'
-    : t && t === film.end
-      ? 'Play again'
-      : t
-        ? 'Continue'
-        : film.name
+  // Safari does not click a button whose text was replaced between pressing and letting go.
+  const word = running ? 'Pause' : t && t === film.end ? 'Play again' : t ? 'Continue' : film.name
+  if ($('#play span').textContent !== word) $('#play span').textContent = word
   $('#progress').value = film.end ? Math.round((t / film.end) * 1000) : 0
   $('#progress').setAttribute('aria-valuetext', Math.round((t / film.end) * 100 || 0) + ' percent')
   fillTrack($('#progress'))

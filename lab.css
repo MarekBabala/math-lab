@@ -1940,6 +1940,7 @@ h1 {
 }
 .challenge-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 15px;
   margin-left: auto;
@@ -2643,8 +2644,8 @@ dialog h3 {
     display: none;
   }
 }
-/* Four tabs in a narrow window: smaller letters, and the bar scrolls sideways if that is not enough. */
-@media (max-width: 400px) {
+/* Four tabs in a narrow window: no icons, and the bar scrolls sideways if that is not enough. */
+@media (max-width: 480px) {
   .tabs:has(button:nth-child(4)) {
     margin-bottom: 13px;
     padding-bottom: 1px;
@@ -2653,6 +2654,9 @@ dialog h3 {
   }
   .tabs:has(button:nth-child(4)) button {
     flex: none;
+  }
+  .tabs:has(button:nth-child(4)) svg {
+    display: none;
   }
 }
 @media (max-width: 360px) {
