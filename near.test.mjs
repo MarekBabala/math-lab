@@ -21,7 +21,8 @@ import {
   check,
 } from './test-page.mjs'
 
-const { start, openNear, drawNear, limitOf } = await import('./near.js')
+const { start, openNear, drawNear, limitOf } = await import('./near.js'),
+  { read, compile } = await import('./functions.mjs')
 lesson(start, { near: [openNear, drawNear] })
 const examples = Object.entries({ holes, breaks, tame, glued }).flatMap(([group, list]) =>
     list.map((_, i) => `${group} ${i}`),
@@ -60,8 +61,8 @@ test('the page says what a textbook says', () => {
   for (const [example, answer, state] of [
     ['holes 0', '= 2', 'Both sides head for 2, although f(1) has no value'],
     ['holes 1', '= 1', 'Both sides head for 1, although f(0) has no value'],
-    ['holes 2', '= 0.5', 'Both sides head for 0.5, although f(0) has no value'],
-    ['holes 3', '= 0.25', 'Both sides head for 0.25, although f(0) has no value'],
+    ['holes 2', '= 1/2 = 0.5', 'Both sides head for 0.5, although f(0) has no value'],
+    ['holes 3', '= 1/4 = 0.25', 'Both sides head for 0.25, although f(0) has no value'],
     ['holes 4', '= 1', 'Both sides head for 1, although f(0) has no value'],
     ['holes 5', '= e ≈ 2.7183', 'Both sides head for e, although f(0) has no value'],
     ['breaks 0', 'does not exist', '1 from the left, but 3 from the right: no limit'],
@@ -73,7 +74,7 @@ test('the page says what a textbook says', () => {
     ['tame 1', '= 0', 'Both sides head for 0, although f(0) has no value'],
     ['tame 2', '= 0', 'f ends here. From the right, the heights head for 0'],
     ['tame 3', '= 0', 'f ends here. From the right, the heights head for 0'],
-    ['glued 0', '= 1.5', 'Both sides head for 1.5, although f(0) has no value'],
+    ['glued 0', '= 3/2 = 1.5', 'Both sides head for 1.5, although f(0) has no value'],
     ['glued 1', 'does not exist', '4 from the left, but 2 from the right: no limit'],
   ]) {
     open('near')
@@ -164,23 +165,104 @@ test('every question can be solved, and none is solved before', () => {
       $('#another').onclick()
       assert.ok(!solved(), `${example}: after "${question}", "${$('#ask').textContent}" is solved before`)
     }
-  assert.ok(heard.size > 9, 'only ' + heard.size + ' questions')
+  assert.ok(heard.size > 6, 'only ' + heard.size + ' questions')
 })
-test('a special function brings its own question', () => {
-  for (const [example, question, answer] of [
-    ['breaks 0', /same height\?/, /^No: 1 from the left and 3 from the right/],
-    ['breaks 2', /settle on\?/, /^No\. They grow without end.*= ∞, but ∞ is not a number/],
-    ['breaks 3', /settle on\?/, /two sides even go different ways/],
-    ['breaks 4', /boxes ever get low\?/, /^Never/],
-    ['tame 1', /wiggles without end, too/, /squeeze theorem/],
-    ['glued 1', /Which k joins the two pieces\?/, /^k = 2/],
-  ]) {
+test('people can guess first, and every answer says why', () => {
+  const pick = (i) => $('#chips').onclick({ target: { closest: () => ({ dataset: { i } }) } }),
+    labels = () => [...$('#chips').innerHTML.matchAll(/data-i="\d">(.*?)</g)].map(([, label]) => label),
+    numbers = new Set()
+  for (const example of examples) {
     open('near')
     choose(example)
-    assert.match($('#ask').textContent, question, example)
-    $('#show-me').onclick()
-    assert.match($('#ask').textContent, answer, example)
+    if ($('#chips').hidden) continue
+    assert.equal($('#ask-label').textContent, 'Guess first')
+    assert.match($('#ask').textContent, /^As x → .*, what does f\(x\) head for\?$/)
+    const found = limitOf(s),
+      right = {
+        up: '∞',
+        down: '−∞',
+        jump: 'no limit',
+        split: 'no limit',
+        wiggles: 'no limit',
+      }[found.kind],
+      all = labels(),
+      f = compile(read(s.text).tree, s)
+    assert.ok(all.length > 2 && all.length < 5 && new Set(all).size === all.length, example)
+    let good = 0
+    all.forEach((label, i) => {
+      open('near')
+      choose(example)
+      pick(i)
+      const why = $('#ask').textContent
+      assert.ok(why.length < 112, `${example}, ${label}: ${why.length} letters`)
+      // The film has shown why, and the paper has the guess.
+      assert.equal(s.t, 12)
+      check(`${example}, guess ${label}`)
+      if (solved()) {
+        good++
+        if (right) assert.equal(label, right, example)
+        else {
+          const value = compile(read(label).tree)(0)
+          assert.ok(Math.abs(value - found.limit) < 1e-9, `${example}: ${label} is not ${found.limit}`)
+        }
+      } else assert.equal($('#ask-label').textContent, 'Not quite')
+      // Every height in an answer is right.
+      for (const [, x, y] of why.matchAll(/at x\s=\s([−\d.]+) (?:the height|it) is ([−\d.,]*\d)/gi)) {
+        const [place, height] = [x, y].map((n) => +n.replace('−', '-').replace(',', '')),
+          digits = y.split('.')[1]?.length ?? 0
+        assert.ok(
+          Math.abs(f(place) - height) <= 0.5001 * 10 ** -digits,
+          `${example}, ${label}: f(${x}) is ${f(place)}`,
+        )
+        numbers.add(example + x)
+      }
+      // Another answer can follow, and the next question as well.
+      pick((i + 1) % all.length)
+      assert.notEqual($('#ask').textContent, why, example)
+      $('#show-me').onclick()
+      assert.ok(!solved() && s.t === 0, example)
+    })
+    assert.equal(good, 1, example + ' has one right answer')
   }
+  assert.ok(numbers.size > 15, 'only ' + numbers.size + ' heights')
+  // A function that somebody has typed gets answers as well.
+  for (const [text, place, wanted, chips] of [
+    ['(x² − 4)/(x − 2)', '2', '4', ['0', '4', '∞', 'no limit']],
+    ['x²', '3', '9', ['0', '9', '∞', 'no limit']],
+    ['1/(x − 1)²', '1', '∞', ['0', '∞', '−∞']],
+    ['ln(x)', '0', '−∞', ['0', '∞', '−∞']],
+    ['e^(1/x)', '0', 'no limit', ['0', '∞', 'no limit']],
+    ['atan(1/x)', '0', 'no limit', ['−π/2', 'π/2', 'no limit']],
+    ['cos(1/x)', '0', 'no limit', ['0', 'no limit']],
+    // Nobody can guess 0.8415.
+    ['sin(x)', '1', null, []],
+  ]) {
+    open('near')
+    type('#fx', text)
+    type('#x0-text', place)
+    assert.equal($('#chips').hidden, !wanted, text)
+    if (!wanted) continue
+    assert.deepEqual(labels(), chips, text)
+    chips.forEach((label, i) => {
+      open('near', { text, x0: s.x0, own: true })
+      pick(i)
+      assert.equal(solved(), label === wanted, `${text}: ${label}`)
+      check(`${text}, guess ${label}`)
+    })
+  }
+  // Questions lead from one example to the next one, but a typed function stays.
+  open('near')
+  const seen = new Set()
+  for (let i = 0; i < 40; i++) {
+    $('#show-me').onclick()
+    if (!$('#chips').hidden) $('#show-me').onclick()
+    else $('#another').onclick()
+    seen.add(s.text)
+  }
+  assert.equal(seen.size, examples.length)
+  type('#fx', 'x³')
+  for (let i = 0; i < 6; i++) $('#another').onclick()
+  assert.equal(s.text, 'x³')
 })
 test('people can type a place and a distance', () => {
   open('near')

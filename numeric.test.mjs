@@ -261,6 +261,13 @@ test('no line runs through a pole, a jump or a gap', () => {
     draw('x + 2step(x − 1)').jumps.map((jump) => jump.map((n) => +n.toFixed(4))),
     [[1, 1, 3]],
   )
+  // Where only one place is missing, both sides of a jump have an end. sin(1/x) has none at 0,
+  // because it swings faster and faster.
+  assert.deepEqual(draw('|x|/x').jumps, [[0, -1, 1]])
+  assert.deepEqual(draw('1/(1 + e^(1/x))').jumps, [[0, 1, 0]])
+  for (const text of ['sin(1/x)', 'cos(1/x)', '2 + cos(1/x²)'])
+    assert.deepEqual([draw(text).jumps, draw(text).holes], [[], []], text)
+  assert.equal(draw('x·sin(1/x)').holes.length, 1)
   // With a negative x, x^x has a value at a few single places only.
   assert.equal(draw('x^x').chains.length, 1)
   // A peak that fits between two places still has its height.

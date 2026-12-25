@@ -6,6 +6,8 @@ import {
   tints,
   clamp,
   ease,
+  cover,
+  narrow,
   W,
   H,
   view,
@@ -24,6 +26,7 @@ import { $, layer, formulaBox, put } from './lesson.js'
 import { limitAt, heightAt, reach } from './limits.mjs'
 import { poles, trace } from './numeric.mjs'
 import { holes, breaks, tame, glued } from './samples.mjs'
+import { near } from './guesses.mjs'
 import {
   known,
   now,
@@ -46,6 +49,7 @@ import {
   fly,
   closer,
   label,
+  drawGuess,
   playing,
   pythonStart,
   pythonNumber,
@@ -125,11 +129,14 @@ const brief = ({ kind, value, name }) =>
     ? (equals([value]) === '≈' && name) || small(value)
     : (endless[kind] ?? { none: '—', wiggles: 'no limit' }[kind] ?? '?')
 const both = ({ limit, name }) => (limit === undefined ? '' : brief({ kind: 'number', value: limit, name }))
-// = 2, = 1/6 ≈ 0.1667, ≈ 0.8415
+// = 2, = 1/4 = 0.25, = 1/6 ≈ 0.1667, ≈ 0.8415
 export function written({ value, name }) {
   const is = equals([value])
-  return is === '=' || !name ? `${is} ${small(value)}` : `= ${name} ≈ ${small(value)}`
+  return name && (is === '≈' || short(name)) ? `= ${name} ${is} ${small(value)}` : `${is} ${small(value)}`
 }
+// People write 1/4 for 0.25, but not 21/10 for 2.1.
+const short = (name) => /\/[23468]$/.test(name)
+const exactly = ({ value, name }) => (name && short(name) ? name : brief({ kind: 'number', value, name }))
 // lim with x → 1 below it. `way` is there if x can only come from one side.
 export const lim = (place, way) => {
   const sign = way ? `<sup>${way > 0 ? '+' : '−'}</sup>` : ''
@@ -373,7 +380,11 @@ function part(s, f, deep) {
   low = max(-1e7, min(low, ...seen))
   top = min(1e7, max(top, ...seen))
   const air = (top - low) * 0.14,
-    up = [low - air, top + air]
+    up = [low - air, top + air],
+    // In the film, the slip of paper at the top must not lie on the limit.
+    share = 66 / (H - margins.top - margins.bottom),
+    room = (max(...seen) - share * up[0]) / (1 - share)
+  if (seen.length && room > up[1]) up[1] += (room - up[1]) * ease(s.t, 0, 0.6)
   return [across, limit !== undefined ? zoom(...up, limit, deep && 1.3 * farAway(s, deep) * pull) : up]
 }
 export function drawNear(s) {
@@ -382,6 +393,8 @@ export function drawNear(s) {
     { x0 } = s,
     there = drawn()
   sheet(...part(s, f, deep), { names: ['x', 'y'], film: deep > 0 })
+  // The slip of paper at the top needs its place.
+  if (s.t) cover(W / 2, margins.top + 30, W / 2, 26)
   const X = view.sx(x0),
     // The place stays in sight, even when the x-axis does not.
     ground = clamp(margins.top + 8, view.sy(0), H - margins.bottom - 4),
@@ -394,7 +407,7 @@ export function drawNear(s) {
     line([l, ground], [r, ground], marks[1], 6)
   }
   graph(s.point ? (x) => (x === x0 ? NaN : f(x)) : f)
-  if (there && sure && settled()) drawGoals(s, X)
+  if (there && sure && settled()) drawGoals(s, f, X)
   const free = there && !deep
   grips.place(free ? [X, ground] : null)
   sides.forEach((way, i) => grips[way](free && h && spots[i] ? [spots[i].x, spots[i].y] : null))
@@ -402,6 +415,7 @@ export function drawNear(s) {
   if (!there) return
   if (deep) dot([X, ground], marks[0])
   if (h) labels(s, spots, h, deep, ground)
+  drawGuess(s)
   if (deep) closer(deep, 46)
   if (s.t) drawSlip(s)
 }
@@ -410,7 +424,6 @@ function spot(s, way, h) {
   const height = heightOf(s, s.x0 + way * h)
   if (Number.isNaN(height)) return null
   const [x, y] = at(s.x0 + way * h, height),
-    // The slip of paper needs its place, too.
     [top, low] = [margins.top + (s.t ? 58 : -6), H - margins.bottom + 6],
     inside = clamp(top, y, low)
   return { way, height, x, y: inside, out: Math.sign(y - inside) }
@@ -438,7 +451,7 @@ function drawBoxes(f, x0, h, X) {
   }
 }
 // What the sides are heading for, with a line to the y-axis
-function drawGoals(s, X) {
+function drawGoals(s, f, X) {
   const { left, right, limit, name, kind } = limitOf(s),
     axis = clamp(margins.side, view.sx(0), W - margins.side),
     goals =
@@ -479,8 +492,16 @@ function drawGoals(s, X) {
     ])
       if (side.kind in endless) {
         const up = side.kind === 'up',
-          y = up ? margins.top + 12 : H - margins.bottom - 12
-        text(endless[side.kind], X + way * 34, y, { size: 24, weight: 800, color: words[0] })
+          y = up ? margins.top + (s.t ? 74 : 12) : H - margins.bottom - 12,
+          edge = view.iy(y)
+        // The sign stands next to the curve, where it leaves the paper.
+        let x = X + way
+        while (x > 0 && x < W && (up ? f(view.ix(x)) > edge : f(view.ix(x)) < edge)) x += 2 * way
+        text(endless[side.kind], clamp(18, x + way * 24, W - 18), y, {
+          size: 24,
+          weight: 800,
+          color: words[0],
+        })
       }
 }
 function labels(s, spots, h, deep, ground) {
@@ -492,7 +513,7 @@ function labels(s, spots, h, deep, ground) {
     if (out) arrow([x, y - 24 * out], [x, y], marks[1], 2.6)
     else if (deep) dot([x, y], marks[1])
     label(
-      short(height, goal),
+      digits(height, goal),
       words[1],
       [
         [16, 0],
@@ -511,7 +532,7 @@ function labels(s, spots, h, deep, ground) {
   ])
 }
 // As many digits as it takes to see how far a height is from the limit
-function short(n, goal) {
+function digits(n, goal) {
   if (abs(n) === Infinity) return n > 0 ? 'over 10³⁰⁸' : 'below −10³⁰⁸'
   const off = abs(n - goal),
     few = abs(n) < 10 ? 2 : abs(n) < 100 ? 1 : 0
@@ -521,6 +542,8 @@ function short(n, goal) {
 function drawSlip(s) {
   const { t, x0 } = s,
     { kind, left, right, limit, name } = limitOf(s),
+    // A phone has less room.
+    from = narrow() ? 1 : 0,
     result =
       limit !== undefined
         ? both({ limit, name })
@@ -530,12 +553,12 @@ function drawSlip(s) {
       const goal = [left, right][j]
       return goal.kind === 'none'
         ? []
-        : stops.map((h, i) => ({
+        : stops.slice(from).map((h, j) => ({
             way,
-            i,
-            text: short(heightOf(s, x0 + way * h), limit ?? goal.value),
+            i: j + from,
+            text: digits(heightOf(s, x0 + way * h), limit ?? goal.value),
             color: words[1],
-            on: +(t >= 3 * i + 1.95),
+            on: +(t >= 3 * (j + from) + 1.95),
           }))
     }),
     gap = { text: '   ' },
@@ -573,6 +596,74 @@ const within = (s, h, far) => {
     .every((range) => !range || range.every((y) => abs(y - limit) < far))
 }
 const reads = (s, text) => s.text.replace(/\s|·/g, '') === text.replace(/\s|·/g, '')
+// The answers to choose from: those of an example, or some for a function that somebody has typed
+function answers(s) {
+  const example = [...holes, ...breaks, ...tame, ...glued].find(
+    ({ text, x0, a = s.a, b = s.b }) => reads(s, text) && x0 === s.x0 && a === s.a && b === s.b,
+  )
+  return near[example?.text] ?? plain(s)
+}
+function plain(s) {
+  const found = limitOf(s),
+    { kind, left, right, limit, name, value, way } = found,
+    x = nice(s.x0),
+    [a, b] = sides.map((way) => digits(heightOf(s, s.x0 + way * 0.01), limit)),
+    seen = way ? `the height is ${way > 0 ? b : a}` : `the heights are ${a} and ${b}`,
+    look = `At a distance of 0.01, ${seen}.`,
+    grows = `At a distance of 0.01, ${seen}, and closer to ${x} it goes on like that.`
+  if (limit !== undefined) {
+    // A question needs an answer that people can find.
+    if (!name && equals([limit]) === '≈') return null
+    const there = value !== null && !same(value, limit),
+      others = there ? [value] : [abs(limit) < 1e-9 ? 1 : 0]
+    return [
+      ...[
+        [
+          limit,
+          [exactly({ value: limit, name }), `${look} The closer x comes, the less that changes.`, true],
+        ],
+        ...others.map((n) => [
+          n,
+          [small(n), there ? `That is f(${x}). But a limit only asks about the heights next to ${x}.` : look],
+        ]),
+      ]
+        .sort(([a], [b]) => a - b)
+        .map(([, answer]) => answer),
+      ['∞', look],
+      [
+        'no limit',
+        value === null
+          ? `f(${x}) has no value. But a limit only asks about the heights next to ${x}.`
+          : `The heights do settle. ${look}`,
+      ],
+    ]
+  }
+  if (kind === 'up' || kind === 'down')
+    return [
+      ['0', look],
+      ['∞', kind === 'up' ? grows : look, kind === 'up'],
+      ['−∞', kind === 'down' ? grows : look, kind === 'down'],
+    ]
+  const [l, r] = [left, right].map(brief),
+    only = [
+      [l, `Only from the left. From the right, it is ${r}, and both sides have to agree.`],
+      [r, `Only from the right. From the left, it is ${l}, and both sides have to agree.`],
+    ],
+    neither = [
+      'no limit',
+      `${l} from the left and ${r} from the right. A limit has to be one number for both sides.`,
+      true,
+    ]
+  if (kind === 'split') return [...(l === '0' || r === '0' ? [] : [['0', look]]), ...only, neither]
+  if (kind === 'jump' && [left, right].every(({ value, name }) => name || equals([value]) === '='))
+    return [...(left.value < right.value ? only : only.toReversed()), neither]
+  return kind === 'wiggles'
+    ? [
+        ['0', 'The heights may come past 0, but they never stay there.'],
+        ['no limit', `However close x comes to ${x}, the heights go up and down.`, true],
+      ]
+    : null
+}
 const tasks = [
   {
     first: true,
@@ -584,60 +675,12 @@ const tasks = [
   },
   {
     first: true,
-    when: (s) => limitOf(s).kind === 'jump',
-    says: () => 'Come closer from both sides. Do the two sides head for the same height?',
-    done: (s) => {
-      const { left, right } = limitOf(s)
-      return (
-        sureOf(s) &&
-        `No: ${brief(left)} from the left and ${brief(right)} from the right. Without an agreement there is no limit.`
-      )
+    when: (s) => !!answers(s),
+    says: (s) => {
+      const { way } = limitOf(s)
+      return `As x → ${nice(s.x0)}${way ? ` from the ${way > 0 ? 'right' : 'left'}` : ''}, what does f(x) head for?`
     },
-    solve: () => ({ h: 0.001 }),
-  },
-  {
-    first: true,
-    when: (s) => ['up', 'down', 'split'].includes(limitOf(s).kind),
-    says: () => 'Play the film. Is there any number that the heights settle on?',
-    done: (s) => {
-      const { kind } = limitOf(s)
-      return (
-        s.t === end &&
-        (kind === 'split'
-          ? 'No. The two sides even go different ways, so there is no limit at all.'
-          : `No. They ${kind === 'up' ? 'grow' : 'fall'} without end. People write lim f(x) = ${endless[kind]}, but ${endless[kind]} is not a number.`)
-      )
-    },
-    solve: () => ({ t: end }),
-  },
-  {
-    first: true,
-    when: (s) => limitOf(s).kind === 'wiggles',
-    says: () => 'Make h as small as you like. Do the boxes ever get low?',
-    done: (s) =>
-      sureOf(s) &&
-      'Never. However close you come, the curve still goes all the way up and down. So the heights do not settle.',
-    solve: () => ({ h: 0.001 }),
-  },
-  {
-    first: true,
-    when: (s) => reads(s, 'x·sin(1/x)') && s.x0 === 0,
-    says: () => 'This curve wiggles without end, too. Does it have a limit at 0 anyway?',
-    done: (s) =>
-      sureOf(s) &&
-      'Yes, 0. Its waves lie between −|x| and |x|, and both head for 0. This is called the squeeze theorem.',
-    solve: () => ({ h: 0.001 }),
-  },
-  {
-    when: isNumber,
-    says: (s) => `Make h smaller and smaller. Which height is f heading for at x = ${nice(s.x0)}?`,
-    done: (s) => {
-      return (
-        sureOf(s) &&
-        `For ${both(limitOf(s))}. ${valueOf(s) === null ? `f(${nice(s.x0)}) has no value, but a limit only asks where the heights are heading.` : 'Close to the place, all heights are almost the same.'}`
-      )
-    },
-    solve: () => ({ h: 0.001 }),
+    chips: answers,
   },
   {
     when: (s) => limitOf(s).kind === 'hole' && !s.t,
@@ -663,18 +706,25 @@ const tasks = [
     }),
   },
   {
-    when: (s) => ['hole', 'jump'].includes(limitOf(s).kind) || limitOf(s).kind === 'smooth',
+    when: (s) => isNumber(s) && !answers(s),
+    says: (s) => `Make h smaller and smaller. Which height is f heading for at x = ${nice(s.x0)}?`,
+    done: (s) =>
+      sureOf(s) && `For about ${both(limitOf(s))}. Close to the place, all heights are almost the same.`,
+    solve: () => ({ h: 0.001 }),
+  },
+  {
     says: () => 'Find a place where the limit is simply the height that is there.',
     done: (s) =>
       !s.point &&
       sureOf(s) &&
       limitOf(s).kind === 'smooth' &&
       `At x = ${nice(s.x0)} the limit is f(${nice(s.x0)}). f is continuous there, so you find the limit by putting the number in.`,
-    solve: (s) => ({
-      x0: [0, 1, 2, -1, 0.5].map((x) => x + s.x0).find((x) => limitOf(s, x).kind === 'smooth') ?? s.x0,
-      h: 0.001,
-      point: false,
-    }),
+    solve: (s) => {
+      const x0 = [0, 1, 2, -1, 0.5, 3, -2, 5, -5, 10, -10]
+        .flatMap((x) => [x + s.x0, x])
+        .find((x) => limitOf(s, x).kind === 'smooth')
+      return { ...(x0 === undefined ? { text: 'x²', x0: 1, own: true } : { x0 }), h: 0.001, point: false }
+    },
   },
 ]
 

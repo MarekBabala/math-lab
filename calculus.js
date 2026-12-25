@@ -2,6 +2,7 @@
 // or pick, its constants, the two ends of an area, the film, and the pens for curves and areas.
 import {
   ink,
+  gray,
   marks,
   words,
   tints,
@@ -20,6 +21,7 @@ import {
   at,
   path,
   line,
+  arrow,
   shape,
   disc,
   cover,
@@ -317,6 +319,7 @@ export function begin(s, part) {
   faults = {}
   s.t = 0
   asked = null
+  heard.clear()
   later = clearTimeout(later)
   quiet = clearTimeout(quiet)
   if (!s.own) Object.assign(s, part.example)
@@ -324,7 +327,7 @@ export function begin(s, part) {
     ...part.look(s),
     panel:
       topRow(part.tables, part.plain) + part.panel(s) + filmRow.replace(/%(\w+)/g, (_, name) => icon(name)),
-    actions: `<button class="tool" id="another">Another question</button><button class="tool" id="show-me">Show me</button>`,
+    actions: `<span class="chips" id="chips" role="group" aria-label="Answers" hidden></span><button class="tool" id="another">Another question</button><button class="tool" id="show-me"></button>`,
   })
   bindFunction(s)
   $('#play').onclick = () => {
@@ -335,17 +338,34 @@ export function begin(s, part) {
   $('#rewind').onclick = () => rest(s, 0)
   $('#progress').oninput = (e) => rest(s, (e.target.value / 1000) * tab.film(s).end)
   $('#another').onclick = () => {
-    Object.assign(s, tab.fresh)
+    if (tab.fresh) {
+      stop(s, 0)
+      Object.assign(s, tab.fresh)
+      // Without a new question about this function, the next example has one.
+      const next = !ahead(() => unheard(s)).length && nextExample(s)
+      if (next) return choose(s, next)
+    }
     ahead(() => another(s))
     // The end of a film can answer a question before anybody has read it.
-    if (s.t && ahead(() => asked.done(s))) rest(s, 0)
+    if (s.t && ahead(() => solved(s, asked))) rest(s, 0)
     else update(s)
   }
   $('#show-me').onclick = () => {
-    const change = ahead(() => question(s).solve(s))
+    const { chips, solve } = ahead(() => question(s))
+    if (chips && ahead(() => chosen(s))) return $('#another').onclick()
+    if (chips)
+      return pick(
+        s,
+        ahead(() => chips(s)).findIndex(([, , right]) => right),
+      )
+    const change = ahead(() => solve(s))
     s.t = 0
     replace(s, change)
     if ('t' in change) rest(s, tab.film(s).end)
+  }
+  $('#chips').onclick = (e) => {
+    const chip = e.target.closest('button')
+    if (chip) pick(s, +chip.dataset.i)
   }
   part.bind(s)
   grown = calm.matches ? 1 : 0
@@ -360,23 +380,82 @@ export function begin(s, part) {
     })
 }
 // A question stays until somebody asks for another one, or until it makes no sense any more.
-let asked
+let asked,
+  heard = new Set(),
+  // The answer that somebody has chosen, and the question that it belongs to
+  picked = {}
 const fits =
   (s) =>
   ({ when }) =>
     !when || when(s)
+const solved = (s, task) => (task.chips ? task === asked && !!chosen(s) : task.done(s))
 function question(s) {
-  if (!asked || (!fits(s)(asked) && !asked.done(s))) another(s, urgent(s))
+  if (!asked || (!fits(s)(asked) && !solved(s, asked))) another(s, urgent(s))
   return asked
 }
 // A question that goes `first` is about a special kind of function, such as one with a corner.
-const urgent = (s) => tab.tasks.filter(fits(s)).find(({ first, done }) => first && !done(s))
+const urgent = (s) => tab.tasks.filter(fits(s)).find((task) => task.first && !solved(s, task))
 // The next question that makes sense now. Most of all, it should not be solved yet.
 function another(s, special) {
   const i = tab.tasks.indexOf(asked),
     list = [...tab.tasks.slice(i + 1), ...tab.tasks.slice(0, i + 1)].filter(fits(s))
-  asked = special ?? list.find(({ done }) => !done(s)) ?? list[0]
+  picked = {}
+  asked = special ?? unheard(s)[0] ?? list.find((task) => !solved(s, task)) ?? list[0]
+  heard.add(asked)
   asked.start?.(s)
+}
+// The questions after this one that nobody has heard yet. Where every question starts `fresh`,
+// they lead from one example to the next one.
+const unheard = (s) =>
+  tab.fresh
+    ? tab.tasks
+        .slice(tab.tasks.indexOf(asked) + 1)
+        .filter((task) => fits(s)(task) && !heard.has(task) && !solved(s, task))
+    : []
+function nextExample(s) {
+  const list = Object.values(examples()).flatMap(([, list]) => list),
+    i = list.findIndex((example) =>
+      ['text', 'g', 'rule'].every((key) => !(key in example) || example[key] === s[key]),
+    )
+  // Nobody wants to lose a function that they have typed.
+  if (i < 0) return null
+  // After the last example, everything starts again.
+  if (i === list.length - 1) heard.clear()
+  return list[(i + 1) % list.length]
+}
+
+// Some questions have a few answers to choose from. Every one of them knows what to say about it.
+const about = (s) => [s.text, asked.says(s), ...(asked.chips(s) ?? []).map(([label]) => label)].join('|')
+const chosen = (s) => (asked?.chips && picked.about === about(s) ? asked.chips(s)[picked.i] : null)
+function pick(s, i) {
+  const first = !ahead(() => chosen(s))
+  picked = { about: ahead(() => about(s)), i }
+  if (!first || playing()) return update(s)
+  // The film shows why.
+  stop(s, 0)
+  play(s)
+}
+function writeQuestion(s) {
+  const { says, done, chips } = ahead(() => question(s)),
+    list = ahead(() => chips?.(s)) ?? [],
+    [, why, right] = ahead(() => chosen(s)) ?? [],
+    told = right || (why && s.t === tab.film(s).end)
+  $('#chips').hidden = !chips
+  $('#another').hidden = !!chips
+  put('#chips', list.map(([label], i) => `<button class="tool" data-i="${i}">${label}</button>`).join(''))
+  $('#chips')
+    .querySelectorAll('button')
+    .forEach((chip, i) => {
+      chip.setAttribute('aria-pressed', !!why && i === picked.i)
+      chip.classList.toggle('right', !!told && !!list[i][2])
+    })
+  put('#show-me', why ? 'Next' + icon('next') : 'Show me')
+  $('#content .mission').classList.toggle('told', !!why)
+  // A calculation stays on one line.
+  const say = why?.replace(/ ([+−·÷=]) /g, '\u00a0$1\u00a0') ?? ahead(() => says(s))
+  if (chips) return ask(say, right && say, why ? (right ? 'You got it!' : 'Not quite') : 'Guess first')
+  const answer = ahead(() => done(s))
+  ask(say, settled() && answer)
 }
 // Questions look at the new function, even while the old one is still turning into it.
 function ahead(work) {
@@ -422,15 +501,7 @@ function bindFunction(s) {
       Object.assign(s, values, { own: true })
       return tab.leave(s)
     }
-    s.table = ''
-    // Another example is a good moment for another question.
-    const before = asked,
-      solved = ahead(() => before.done(s))
-    replace(s, { ...tab.pick?.(values), ...values, own: true })
-    const special = ahead(() => urgent(s))
-    if (asked !== before || (!special && ahead(() => fits(s)(before) && !solved))) return
-    ahead(() => another(s, special))
-    update(s)
+    choose(s, values)
   }
   if (tab.plain) return
   const fx = $('#fx')
@@ -458,6 +529,17 @@ function bindFunction(s) {
     e.preventDefault()
     $('#play').focus()
   }
+}
+// Another example is a good moment for another question.
+function choose(s, { name, ...values }) {
+  s.table = ''
+  const before = asked,
+    done = ahead(() => solved(s, before))
+  replace(s, { ...tab.pick?.(values), ...values, own: true })
+  const special = ahead(() => urgent(s))
+  if (asked !== before || (!special && ahead(() => fits(s)(before) && !done))) return
+  ahead(() => another(s, special))
+  update(s)
 }
 // The same with nicer signs: x² for x^2. If that is not the same, the text stays as it is.
 export function tidy(text) {
@@ -533,11 +615,14 @@ function play(s) {
 // they have to belong to the place that is written there.
 export const playing = () => goal !== null
 function rest(s, t) {
+  stop(s, t)
+  update(s)
+}
+function stop(s, t) {
   halt()
   goal = null
   share = grown = 1
   s.t = t
-  update(s)
 }
 
 // A layer that people switch on and off. What the film has changed is taken over before that.
@@ -706,11 +791,7 @@ function update(s) {
   $('#state').classList.toggle('alert', !!warn)
   $('#tip').textContent = t ? '' : tip
   showCode(code)
-  const [say, answer] = ahead(() => {
-    const { says, done } = question(s)
-    return [says(s), done(s)]
-  })
-  ask(say, settled() && answer)
+  writeQuestion(s)
   tell(running)
   repaint()
 }
@@ -915,6 +996,41 @@ export function slip(parts) {
 export function label(string, color, places) {
   const write = ([x, y, align], spare) => tag(string, x, y, color, align, spare)
   if (!places.some((place) => write(place, true))) write(places[0])
+}
+// What somebody has guessed, as a gray line at that height. A film shows how far away it is.
+export function drawGuess(s) {
+  const [guess = ''] = ahead(() => chosen(s)) ?? []
+  if (!s.t || !/^[−\d./πe∞]+$/.test(guess)) return
+  const words = 'Your guess: ' + guess
+  if (guess.endsWith('∞')) {
+    // The calculation at the top needs its room, and so does the place that everybody looks at. The
+    // curve has a sign of its own at both edges.
+    const way = guess === '∞' ? -1 : 1,
+      edge = way < 0 ? margins.top + 94 : H - margins.bottom - 40,
+      left = view.sx(s.x0) > W - 190,
+      x = left ? 34 : W - 34
+    arrow([x, edge - way * 34], [x, edge], gray, 2.4)
+    return tag(words, left ? x + 16 : x - 16, edge - way * 16, gray, left ? 'left' : 'right')
+  }
+  const y = view.sy(numberOf(guess))
+  if (y < margins.top || y > H - margins.bottom) return
+  // The line lies behind everything else, and it leaves room for the numbers at the y-axis.
+  const axis = clamp(margins.side, view.sx(0), W - margins.side),
+    end = W * ease(s.t, 0, 0.6)
+  ctx.save()
+  ctx.globalCompositeOperation = 'destination-over'
+  for (const [from, to] of [
+    [0, min(end, axis - 44)],
+    [axis, end],
+  ])
+    if (to > from) line([from, y], [to, y], gray, 1.6, { dash: [7, 6] })
+  ctx.restore()
+  label(words, gray, [
+    [10, y - 19, 'left'],
+    [10, y + 19, 'left'],
+    [W - 10, y - 19, 'right'],
+    [W - 10, y + 19, 'right'],
+  ])
 }
 // A label next to a point, on the side where it has room. The letter x stands above the end of
 // its axis.

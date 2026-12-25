@@ -1786,6 +1786,30 @@ h1 {
 #hint-btn:hover {
   background: var(--tint-edge);
 }
+/* Answers to choose from */
+.chips {
+  display: flex;
+  gap: 6px;
+}
+.challenge-actions .chips .tool {
+  min-width: 44px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.challenge-actions .chips [aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.challenge-actions .chips .right {
+  border-color: #00705f;
+  background: #e3faf4;
+  color: #00705f;
+}
+.told .task {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
 .solved {
   background: #e3faf4;
   border-color: #c5eae2;
@@ -2357,6 +2381,13 @@ dialog h3 {
   .challenge-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+  .challenge-actions:has(.chips:not([hidden])) {
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .chips .tool {
+    padding-inline: 11px;
   }
   .quiz {
     width: 100%;
