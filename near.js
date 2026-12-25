@@ -63,6 +63,8 @@ const { abs, max, min, log10, PI } = Math,
 let grips,
   // The function that the question about the limit was asked for last
   guessed = ''
+// A function stays the same when its field turns x^2 into x².
+const shape = (s) => JSON.stringify(known(s).tree)
 
 export const start = {
   // The function, its constants and the place that x comes closer to
@@ -130,7 +132,8 @@ export function look(s) {
   const { t } = s
   let { h } = s,
     deep = 0
-  if (!t) return { h, deep, sure: h <= 0.01, keep: 1, goal: +(h <= 0.01) }
+  // Where f has no heights next to the place, there is nothing to wait for.
+  if (!t) return { h, deep, sure: h <= 0.01 || limitOf(s).kind === 'none', keep: 1, goal: +(h <= 0.01) }
   stops.forEach((stop, i) => {
     h *= min(1, stop / h) ** ease(t, 3 * i + 0.2, 3 * i + 1.3)
     deep += ease(t, 3 * i + 1.9, 3 * i + 2.9)
@@ -204,7 +207,8 @@ function caption(s) {
   const { t } = s,
     { kind } = limitOf(s)
   if (t >= landed) return verdict(s)
-  if (t < 2.9) return `Two points come closer to x = ${where(s.x0)}. Watch their heights`
+  // Where the numbers do not tell, there is nothing to say about the heights until the end.
+  if (t < 2.9 || kind === 'unsure') return `Two points come closer to x = ${where(s.x0)}. Watch their heights`
   if (isNumber(s)) return 'The closer they come, the less the heights change'
   return kind === 'jump'
     ? 'However close they come, the heights stay apart'
@@ -305,7 +309,8 @@ function bind(s) {
   }
   document.querySelectorAll('[data-h] button').forEach((button, i) => {
     const h = rows[i] ?? 0.001
-    button.setAttribute('aria-label', i < rows.length ? 'Set the distance to ' + h : h + ', show the limit')
+    // A name begins with what the button shows, which is → 0 in the last row.
+    button.setAttribute('aria-label', i < rows.length ? 'Set the distance to ' + h : '→ 0, show the limit')
     button.onclick = () => touch(s, { h })
   })
   const step = () => max(s.h / 5, 0.002),
@@ -446,8 +451,9 @@ export function drawNear(s) {
   // The slip of paper at the top needs its place.
   if (s.t) cover(W / 2, margins.top + 30, W / 2, 26)
   const X = view.sx(x0),
-    // The place stays in sight, even when the x-axis does not. Its bar and dot keep above the numbers.
-    ground = clamp(margins.top + 8, view.sy(0), H - margins.bottom - (narrow() ? 18 : 4)),
+    // The place stays in sight, even when the x-axis does not. Its bar and dot keep above the numbers, and
+    // its tag below them has room between the bar and the caption.
+    ground = clamp(margins.top + 8, view.sy(0), H - margins.bottom - (narrow() ? 18 : 14)),
     spots = sides.map((way) => spot(s, way, h))
   if (there && h)
     fade(keep, () => {
@@ -587,6 +593,9 @@ function labels(s, spots, h, deep, ground, zoom) {
     [l - 12, ground + 26 * down, 'right'],
     [r + 12, ground - 26 * down, 'left'],
     [l - 12, ground - 26 * down, 'right'],
+    // On a phone, the letter x and the labels of the heights can take all four. Then there is a row more.
+    [r + 12, ground + 52 * down, 'left'],
+    [l - 12, ground + 52 * down, 'right'],
   ])
 }
 // As many digits as it takes to see how far a height is from the limit
@@ -606,7 +615,7 @@ function drawSlip(s) {
       limit !== undefined
         ? both({ limit, name })
         : (endless[kind] ??
-          (kind === 'jump' || kind === 'split' ? `${brief(left)} ≠ ${brief(right)}` : 'no limit')),
+          (kind === 'jump' || kind === 'split' ? `${brief(left)} ≠ ${brief(right)}` : brief({ kind }))),
     numbers = sides.map((way, j) => {
       const goal = [left, right][j]
       return goal.kind === 'none'
@@ -747,6 +756,8 @@ export function continuity(s) {
     value = valueOf(s),
     x = where(s.x0),
     f = `f(${x})`,
+    // Four answers stand side by side, so a long place gets its short name there.
+    there = x.length > 3 ? 'f(x₀)' : f,
     height = value === null ? '' : `${f} ${equals([value])} ${small(value)}`,
     L = both(found),
     has = limit !== undefined,
@@ -766,7 +777,7 @@ export function continuity(s) {
       equal,
     ],
     [
-      `No: ${f} has no value`,
+      `No: ${there} has no value`,
       value === null
         ? has
           ? `${f} has no value. The limit is ${L}, so this is a removable discontinuity.`
@@ -787,7 +798,7 @@ export function continuity(s) {
           ],
         ]),
     [
-      `No: ${f} is not the limit`,
+      `No: ${there} is not the limit`,
       value === null
         ? `${f} has no value, so there is nothing to compare with the limit.`
         : !has
@@ -811,7 +822,7 @@ const tasks = [
   {
     first: true,
     when: (s) => !!answers(s),
-    start: (s) => (guessed = s.text),
+    start: (s) => (guessed = shape(s)),
     says: (s) => {
       const { way } = limitOf(s)
       return `As x → ${where(s.x0)}${way ? ` from the ${way > 0 ? 'right' : 'left'}` : ''}, what does f(x) head for?`
@@ -820,7 +831,7 @@ const tasks = [
   },
   {
     // After the question about the limit. Where that one has answers to choose from, it comes first.
-    when: (s) => !!continuity(s) && (guessed === s.text || !answers(s)),
+    when: (s) => !!continuity(s) && (guessed === shape(s) || !answers(s)),
     says: (s) => `Is f continuous at ${where(s.x0)}?`,
     chips: continuity,
   },

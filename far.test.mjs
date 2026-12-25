@@ -29,7 +29,8 @@ const { start } = await import('./near.js'),
   { openFar, drawFar, farOf, farCode, spots } = await import('./far.js'),
   { percent } = await import('./lanes.js'),
   { ribbonShare, wavesAt } = await import('./swings.js'),
-  { ticks, grouped } = await import('./paper.js'),
+  paper = await import('./paper.js'),
+  { ticks, grouped } = paper,
   reachings = await import('./reach.mjs'),
   { far: guesses } = await import('./guesses.mjs'),
   { read, compile } = await import('./functions.mjs')
@@ -41,7 +42,15 @@ const examples = Object.entries({ lies, grows, swings, tuned }).flatMap(([group,
   cells = () =>
     table().map((row) => row.children.slice(1).map((cell) => cell.innerHTML.replace(/<.*?>/g, ''))),
   // The ends: the first button is x → ∞.
-  turn = (way) => ways()[way > 0 ? 0 : 1].onclick()
+  turn = (way) => ways()[way > 0 ? 0 : 1].onclick(),
+  // The number that a text of the page spells: −1,234 and 0.155 and 3.7·10⁻⁴⁴ and 10⁶
+  numeric = (text) => {
+    const [, sign, head = '1', power] =
+      /^(-?)(?:(\d[\d.]*)·)?10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)$/.exec(text.replace(/,/g, '').replace('−', '-')) ?? []
+    return power
+      ? +(sign + head + 'e' + [...power].map((c) => (c === '⁻' ? '-' : '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c))).join(''))
+      : +text.replace(/,/g, '').replace('−', '-')
+  }
 
 test('every moment of every film can be drawn, in both directions and with both lanes', () => {
   for (const example of examples)
@@ -161,7 +170,7 @@ test('the page says what a textbook says', () => {
     assert.ok(words('#numbers').endsWith(`x → ${sign} f(x) ${answer}`), `${example}: ${words('#numbers')}`)
     assert.match(
       words('#state'),
-      /^Nobody gets to −?∞, (but|and) beyond x |^f has no heights|^These heights/,
+      /^Nobody gets to −?∞, (but|and) beyond x |^f has no heights|^The numbers do not tell/,
       example,
     )
   }
@@ -501,6 +510,16 @@ test('the left end has its own terms, race and distance', () => {
     /^e⁻ˣ is about 10⁴³, then 2⁻ˣ about 10³⁰, and x¹⁰ about 10²⁰\. At x = −10, x¹⁰ was in front\./,
   )
   assert.match(race, /never keeps up with e⁻ˣ\.$/)
+  // f is "Your f" at the start of the sentence, and "your f" in the middle of it.
+  for (const [text, wanted] of [
+    ['e^(0.8x)', /^eˣ is about 10⁴³, then your f about 10³⁴, and 2ˣ/],
+    ['e^(1.5x)', /^Your f is about 10⁶⁵, then eˣ about 10⁴³/],
+  ]) {
+    open('far', { text, own: true })
+    for (let k = 0; k < 10 && !words('#ask').includes('Race'); k++) $('#another').onclick()
+    $('#show-me').onclick()
+    assert.match(words('#ask'), wanted)
+  }
   // The text of the lanes themselves at x = −100
   written.length = 0
   open('far', { lane: 'race', way: -1 })
@@ -578,6 +597,58 @@ test('a height that a computer cannot hold is a power of ten, and never a wrong 
   assert.equal(words('#state'), 'f(800) ≈ 2.9·10⁻³⁴⁵. But what happens beyond it?')
   open('far')
   assert.equal(words('#state'), 'f(10) ≈ 3.3789. But what happens beyond it?')
+  // = only where the number says all of the height. e^(−100) is not 0, and 100·e¹⁰ is not 2202646.5795.
+  const first = (text, x, way = 1) => {
+    open('far', { text, own: true, way })
+    type('#far-text', String(way * x))
+    return words('#state').replace(/\. But what happens beyond it\?$/, '')
+  }
+  assert.equal(first('e^(−x)', 100), 'f(100) ≈ 3.7·10⁻⁴⁴')
+  assert.equal(first('x²·e^(−x)', 10, -1), 'f(−10) ≈ 2.20265·10⁶')
+  assert.equal(first('x² − 1 + 1/(3x²)', 100), 'f(100) ≈ 9,999')
+  assert.equal(first('e^x', 10), 'f(10) ≈ 22,026')
+  assert.equal(first('√x', 100), 'f(100) = 10')
+  assert.equal(first('x³', 100), 'f(100) = 10⁶')
+  assert.equal(first('(3x + 1)/(2x²)', 10), 'f(10) = 0.155')
+  assert.equal(first('x²/(x + 1)', 1), 'f(1) = 0.5')
+  assert.equal(first('x^10/2^x', 10), 'f(10) ≈ 9.76563·10⁶')
+  // Whatever function and place: = is only there where the number that is written is the height itself.
+  for (const text of [
+    'x²',
+    'x³ + 1/3',
+    '√x',
+    'e^x',
+    '1/x',
+    'x/7',
+    '2^x',
+    'ln(x)',
+    'x·e^(−x)',
+    '(x² + 1)/(x² − 3)',
+    '1/x^5',
+    'x^10/2^x',
+  ])
+    for (const x of [1, 2, 3, 7, 10, 50, 100, 123.456, 999]) {
+      const sentence = first(text, x)
+      if (!/^f\(.*\) [=≈] /.test(sentence)) continue
+      const [, sign, number] = /^f\(.*?\) ([=≈]) (.*)$/.exec(sentence),
+        height = compile(read(text).tree)(x)
+      if (sign === '=') assert.ok(numeric(number) === height, `${text} at ${x}: ${sentence} is ${height}`)
+    }
+  // The table has the commas of the paper: 9,999, and 1,000 times more.
+  rows = column('x − 1', 1, 10000)
+  assert.deepEqual(
+    rows.map(([height]) => height),
+    ['9', '99', '999', '9,999', '∞'],
+  )
+  rows = column('x³', 1, 10000)
+  assert.deepEqual(
+    rows.map(([, more]) => more),
+    ['', '× 1,000', '× 1,000', '× 1,000', ''],
+  )
+  assert.equal(column('10000 + 1/x', 1, 10000)[0][0], '10,000.1')
+  open('far', { text: '1000x/(x + 1000)', own: true })
+  type('#far-text', '10000')
+  assert.equal(words('#state'), 'The curve lies down on y = 1,000, its asymptote')
   // The answers quote a place where f has a height, never a dash.
   for (const [text, way] of [
     ['1000x/(x + 1000)', -1],
@@ -603,9 +674,42 @@ test('the words hold for every function', () => {
   assert.equal(say('sin(x)'), 'However far x goes, the box stays as high')
   assert.equal(say('x·sin(x)'), 'However far x goes, the box has no top and no bottom')
   assert.equal(say('tan(x)'), 'However far x goes, the box has no top and no bottom')
+  // x·sin(x)² is never below 0, and −x·sin(x)² never above: they lack only one end of the box.
+  assert.equal(say('x·sin(x)²'), 'However far x goes, the box has no top')
+  assert.equal(say('−x·sin(x)²'), 'However far x goes, the box has no bottom')
+  assert.equal(say('x·cos(x)² − 5'), 'However far x goes, the box has no top')
+  const last = (text) => {
+    open('far', { text, own: true })
+    film(0.98)
+    return words('#state')
+  }
+  assert.equal(last('x·sin(x)'), 'Nobody gets to ∞, and beyond x the box has no top or bottom')
+  assert.equal(last('x·sin(x)²'), 'Nobody gets to ∞, and beyond x the box has no top')
+  assert.equal(last('−x·sin(x)²'), 'Nobody gets to ∞, and beyond x the box has no bottom')
   open('far', { text: 'x·sin(x)', own: true })
   type('#far-text', '1000')
   assert.equal(words('#state'), 'The swings grow wider and wider, so there is no limit')
+  // A formula is one piece: a phone does not break "y = x − 1" after the minus, or "y" from "= 3".
+  const html = () => $('#state').innerHTML
+  open('far', { text: 'x − 1', own: true })
+  type('#far-text', '1000')
+  assert.match(html(), /follows <span class="whole">y = x − 1<\/span><\/span>$/)
+  open('far', { text: '3x/(x + 1)', own: true })
+  type('#far-text', '1000')
+  assert.match(html(), /on <span class="whole">y = 3<\/span>, its/)
+  open('far')
+  assert.match(html(), /^<span><span class="whole">f\(10\) ≈ 3\.3789\.<\/span> But what/)
+  choose('lies 4')
+  turn(-1)
+  film(1)
+  assert.match(html(), /follows <span class="whole">y = −2x − 1\/2<\/span><\/span>$/)
+  // Where the numbers do not tell, the page says that, and it does not guess "slowly".
+  open('far', { text: 'sin(x)/x^0.0001', own: true })
+  type('#far-text', '1000')
+  assert.equal(farOf(s).kind, 'unsure')
+  assert.equal(words('#state'), 'The numbers do not tell where these heights are heading')
+  film(0.63)
+  assert.equal(words('#state'), 'The numbers do not tell where the box ends')
   // ≈ for a rounded line, and = for an exact one
   open('far', { text: '√2/10 + 1/x', own: true })
   type('#far-text', '1000')
@@ -718,6 +822,59 @@ test('the labels of the point never jump', () => {
   // An axis at the bottom has x above it, and the height of a point on the axis is above that.
   const low = spots({ ...look, py: bottom - 4, ground: bottom - 4 })
   assert.ok(low.under < bottom - 4 && low.above < low.under - 28, `${low.under} ${low.above}`)
+  // The paper is cut 16 pixels under its lower edge, so no label is lower than 2 pixels under it.
+  for (let ground = top; ground <= bottom; ground += 10)
+    for (let py = top - 6; py <= bottom + 6; py += 2) {
+      const found = spots({ ...look, py, ground })
+      assert.ok(
+        found.under <= bottom + 2 && found.above <= bottom + 2,
+        `${py} ${ground}: ${found.under} ${found.above}`,
+      )
+    }
+  // A point close to the lower edge has no room under it, and so its height is above it.
+  const edge = spots({ ...look, py: bottom - 10, ground: 200 })
+  assert.ok(edge.above < bottom - 10 - 25 && edge.other === 1, `${edge.above}`)
+  // On a short paper under a lane, a point near the top has no room above it, and none under it: its
+  // height is under it, as far as the paper goes, and not hidden under the slip of paper.
+  const short = spots({ top: 128, bottom: 183.4, py: 154.3, ground: 171.7, apart: true })
+  assert.ok(short.above > 154.3 + 20 && short.above <= 185.4, `${short.above}`)
+  // x does not lie on a curve that runs next to an axis at the bottom: it stands above the curve.
+  const along = spots({ ...look, py: bottom - 12, ground: bottom - 4 })
+  assert.ok(along.under + 14 <= bottom - 12 - 3, `${along.under}`)
+  // The lens at the top pushes the height of a point on the axis below it. x stands next to it, not on it.
+  const lens = spots({ ...look, top: 206, py: 200, ground: 200 })
+  assert.ok(lens.above > 200 && lens.other === 1 && lens.under > 220, JSON.stringify(lens))
+})
+test('no tag is cut at the lower edge of the paper', () => {
+  const bad = []
+  // The paper is cut 16 pixels under its lower edge, and a tag is 28 high. The middle of its text is 1
+  // pixel under the middle of the tag.
+  const check = (where) => {
+    for (const { text, y, font } of placed)
+      if (font.startsWith('700 15px') && y + 13 > paper.H - paper.margins.bottom + 16)
+        bad.push(`${where}: "${text}" at ${y}`)
+    placed.length = 0
+  }
+  for (const example of [...examples])
+    for (const way of [1, -1]) {
+      open('far')
+      choose(example)
+      if (s.way !== way) turn(way)
+      for (const t of [0.05, 0.25, 0.5, 0.75, 1]) {
+        placed.length = 0
+        film(t)
+        check(`${example} ${way} at ${t}`)
+      }
+      for (const x of [2, 100, 1e4]) {
+        type('#far-text', String(way * x))
+        check(`${example} ${way} at x = ${way * x}`)
+      }
+    }
+  // The first example, with x close to the pole, has a height far below the paper.
+  open('far')
+  type('#far-text', '2')
+  check('the first example at x = 2')
+  assert.deepEqual(bad, [])
 })
 test('a number flies from its label', () => {
   calm.matches = false
@@ -743,13 +900,14 @@ test('a number flies from its label', () => {
   )
   calm.matches = true
 })
+// The words of the lens: its strength, and how high the box is
+const lens = (text, x, changes = {}) => {
+  open('far', { text, own: true, ...changes })
+  written.length = 0
+  type('#far-text', String(x))
+  return written.filter((string) => /^× [\d,.·⁰¹²³⁴⁵⁶⁷⁸⁹]+$|^box .* high$/.test(string))
+}
 test('the box has a lens when it is too flat to see, and the answer waits', () => {
-  const lens = (text, x, changes = {}) => {
-    open('far', { text, own: true, ...changes })
-    written.length = 0
-    type('#far-text', String(x))
-    return written.filter((string) => /^× [\d,.]+$|^box .* high$/.test(string))
-  }
   assert.deepEqual(lens('(3x² + 2x + 1)/(x² − 5)', 10), [])
   const flat = lens('(3x² + 2x + 1)/(x² − 5)', 1000)
   assert.match(flat[0], /^× \d/)
@@ -769,6 +927,41 @@ test('the box has a lens when it is too flat to see, and the answer waits', () =
   assert.ok(beyond(f, 10, 1, null)[1] < Infinity && beyond(f, 10, 1, { kind: 'up' })[1] === Infinity)
   const g = compile(read('(3x² + 2x + 1)/(x² − 5)').tree)
   assert.ok(beyond(g, 1000, 1, null)[0] > 3 - 1e-9, 'it has only seen heights')
+})
+test('the lens has a strength for every paper, however high it is', () => {
+  // This curve climbs to 10¹⁷¹ before it falls to 0.
+  const [strength, box] = lens('x^100/2^x', 1000)
+  assert.match(strength, /^× \d(\.\d)?·10¹[⁰¹²³⁴⁵⁶⁷⁸⁹]+$/)
+  assert.equal(box, 'box 0.0933 high')
+})
+test('the lens says only what the numbers can tell: not the rounding of a computer far out', () => {
+  // (1 + 1/x)ˣ is e − e/(2x), and the box is e/(2x) high. A computer is off by 10⁻⁴ at x = 10¹², so a box
+  // that looked that far out was 0.000492 high at x = 10,000, and 0.0045 at x = 100,000.
+  const box = (text, x) => lens(text, x)[1]
+  assert.equal(box('(1 + 1/x)^x', 1e4), 'box 0.000136 high')
+  assert.equal(box('(1 + 1/x)^x', 1e5), 'box 0.000014 high')
+  assert.equal(box('√(x² + x) − x', 1e4), 'box 0.000013 high')
+  assert.equal(box('√(x² + x) − x', 1e5), 'box 1.3·10⁻⁶ high')
+  // Where the box is lost in the rounding, there is no lens.
+  assert.deepEqual(lens('(1 + 1/x)^x', 1e8), [])
+  assert.deepEqual(lens('√(x² + x) − x', 1e7), [])
+  // Waves: the tops are at x, and a box 30 % too low missed them.
+  assert.equal(box('sin(x)/x', 1e4), 'box 0.0002 high')
+  assert.equal(box('sin(x)/x', 1e3), 'box 0.002 high')
+  // Ten times farther, ten times flatter, never taller. Below 0.00001 there are two digits: 1.4·10⁻⁶.
+  const value = (string) => numeric(string.replace(/^box | high$/g, ''))
+  for (const text of ['(1 + 1/x)^x', '√(x² + x) − x', 'sin(x)/x', '(3x² + 2x + 1)/(x² − 5)']) {
+    const heights = [1e3, 1e4, 1e5, 1e6].map((x) => value(box(text, x)))
+    heights.slice(1).forEach((h, i) => assert.ok(h < heights[i] / 5, `${text}: ${heights}`))
+  }
+  assert.equal(box('(1 + 1/x)^x', 1e6), 'box 1.4·10⁻⁶ high')
+  assert.equal(box('sin(x)/x', 1e6), 'box 2·10⁻⁶ high')
+  // The film at its last stop, before the answer: the box is as low as the answer says.
+  open('far', { text: '(1 + 1/x)^x', own: true })
+  written.length = 0
+  film(0.7)
+  assert.equal(written.filter((string) => /^box /.test(string)).at(-1), 'box 0.000136 high')
+  assert.ok(!words('#numbers').includes('= e'), 'the answer is not there yet')
 })
 test('the numbers of an axis that goes far out', () => {
   assert.deepEqual([0, 5, 1000, 9999, 10000, -12500, 999999, 1e6, 2.5e6, -3e9, 1e15, 12345.5].map(grouped), [

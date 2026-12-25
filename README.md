@@ -9,6 +9,7 @@ Move a drawing, watch what changes and what stays the same, and find out why. Ev
 | [Point](https://marekbabala.github.io/math-lab/#point) | Put a dot on ½, ⅓, √2 or π, then go ten times closer, again and again, up to a hundred times. Or [hit the point exactly](https://marekbabala.github.io/math-lab/#point/exact) with a ruler, a compass or a wheel. |
 | [Equations](https://marekbabala.github.io/math-lab/#equations) | Drag lines and curves or type your own equations, then watch the numbers fly until x is alone. There are tabs for one variable (with x² and x³), for [two](https://marekbabala.github.io/math-lab/#equations/two) (lines, parabolas, circles and other curves) and for [three](https://marekbabala.github.io/math-lab/#equations/three), where every equation is a plane in 3D. |
 | [Algebra](https://marekbabala.github.io/math-lab/#algebra) | Change a parabola and watch its roots and its vertex. |
+| [Functions](https://marekbabala.github.io/math-lab/#functions) | Type any function, then move its graph, stretch it and flip it, with your hands or with four numbers. Guess first where it will stand, and see why f(x − 3) moves to the right. |
 | [Geometry](https://marekbabala.github.io/math-lab/#monge) | Move three circles of different sizes. The outer tangents of each pair meet in a point, and the three points lie on one line. |
 | [Triangles](https://marekbabala.github.io/math-lab/#triangles) | Draw any triangle and explore its angles, its area and its balance point. |
 | [Pythagorean theorem](https://marekbabala.github.io/math-lab/#pythagoras) | Rearrange four triangles, or [solve a puzzle](https://marekbabala.github.io/math-lab/#pythagoras/puzzle): five pieces of the two small squares fill the big one. |
@@ -62,13 +63,14 @@ The first command installs the exact packages in the lockfile. The second starts
 | `curves.js`, `lines.js`, `crossings.js`, `planes.js` | The graphs of the Equations lesson: one variable, two lines, two curves, three planes |
 | `functions.mjs` | Read functions of x that people type, and find their slope and their area as formulas |
 | `numeric.mjs` | Slopes, areas and zeros with numbers only, and the places where a curve breaks |
-| `samples.mjs`, `guesses.mjs` | The examples of Limits and Calculus, and the answers to choose from |
-| `limits.mjs` | Find out what a function is heading for, with numbers only |
+| `samples.mjs`, `guesses.mjs` | The examples of Limits and Calculus, and the answers to choose from in every lesson |
+| `move.js`, `movecode.js` | The Functions lesson: move and stretch a graph, and its Python program |
+| `limits.mjs` | Find out what a function is heading for, with numbers and a look at the bottoms of its fractions |
 | `near.js`, `laws.js` | The first two tabs of Limits: close to a place, and the rules for two functions |
 | `far.js`, `farinfo.js`, `asks.js`, `farcode.js`, `lanes.js`, `swings.js`, `reach.mjs`, `terms.mjs` | The third tab of Limits: x walks off to infinity, what the page says about it, its questions, its Python program, and the terms and the race below the graph |
 | `board.js`, `formula.js` | The fourth tab of Limits: a solution on the board, set like a printed book |
 | `steps.mjs`, `exact.mjs` | Solve a limit line by line, with fractions, roots, π and e that are never rounded |
-| `calculus.js` | What the tabs of Limits and Calculus share: the field for the function, the film, the questions, and the pens for curves and areas |
+| `calculus.js` | What Functions, Limits and Calculus share: the field for the function, the film, the questions, and the pens for curves and areas |
 | `slope.js`, `sums.js`, `table.js`, `sofar.js`, `calculator.js` | The tabs of Calculus: the slope, the strips, the table of measurements, the area so far, and the calculator |
 | `puzzle.js`, `pieces.mjs` | The puzzle about the Pythagorean theorem, and the shapes of its five pieces |
 | `lesson.js` | The parts that lessons are built from: sliders, steps of a proof, facts and the challenge |
@@ -93,7 +95,7 @@ npm run build
 npm run preview
 ```
 
-The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, 1,200 limits, every film and every question of the Limits and Calculus lessons, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
+The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, 1,200 limits, every film and every question of the Functions, Limits and Calculus lessons, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
 
 For optional local Python checks, use a Python environment with pip.
 

@@ -325,7 +325,7 @@ const filmRow = (
   ${steps ? '<div class="pair"><button class="tool" id="one">One step</button>' : ''}<button class="primary play" id="play">${'%play'}${'%pause'}<span></span></button>${steps ? '</div>' : ''}</div>`
 
 // Open a part of the lesson. `part` has the look of the lesson, what `update` writes, the
-// `film` with its name and length, and the questions.
+// `film` with its name and length, and the questions. A `check` can refuse a text before it is read.
 export function begin(s, part) {
   tab = part
   goal = null
@@ -335,6 +335,7 @@ export function begin(s, part) {
   asked = null
   trail = -1
   before = ''
+  made = false
   heard.clear()
   later = clearTimeout(later)
   quiet = clearTimeout(quiet)
@@ -396,6 +397,8 @@ export function begin(s, part) {
   part.bind(s)
   // A part that is `still` has no curve that could grow.
   grown = calm.matches || part.still ? 1 : 0
+  addEventListener('resize', fitTexts)
+  document.fonts?.load(fieldFont).then(fitTexts)
   // Nobody has changed anything yet, so there is nothing to tell.
   told = null
   update(s)
@@ -413,7 +416,9 @@ let asked,
   picked = {},
   // The example that the questions are about, and its functions when somebody last asked
   trail = -1,
-  before = ''
+  before = '',
+  // A function that somebody has typed belongs to no example, not even if an example looks the same.
+  made = false
 const fits =
   (s) =>
   ({ when }) =>
@@ -457,6 +462,7 @@ function nextExample(s) {
 // Which example are the questions about? A function that answers a question still belongs to the
 // example of that question.
 function follow(s) {
+  if (made) return (trail = -1)
   const now = parts.map((key) => s[key]).join('|'),
     open = listed().findIndex((example) => parts.every((key) => !(key in example) || example[key] === s[key]))
   if (open >= 0 || (now !== before && !(asked && solved(s, asked)))) trail = open
@@ -474,8 +480,9 @@ function pick(s, i) {
   const first = !ahead(() => chosen(s))
   picked = { about: ahead(() => about(s)), i }
   if (!first || playing()) return update(s)
-  // The film shows why.
+  // The film shows why, and a part can start it from a clean sheet.
   stop(s, 0)
+  tab.reveal?.(s, asked)
   play(s)
 }
 function writeQuestion(s) {
@@ -553,6 +560,9 @@ function bindFunction(s) {
       delete faults[id]
       later = clearTimeout(later)
       try {
+        // A part can keep letters for itself, such as a, b, c and d in Functions.
+        const refusal = tab.check?.(input.value)
+        if (refusal) throw new Mistake(refusal)
         const letters = lettersOf({ ...s, [key]: input.value })
         if (letters.length > most)
           throw new Mistake(
@@ -564,7 +574,12 @@ function bindFunction(s) {
         return update(s)
       }
       if (input.value === s[key]) update(s)
-      else replace(s, { [key]: input.value, own: true, table: '' })
+      else {
+        made = true
+        replace(s, { [key]: input.value, own: true, table: '' })
+        // The question that stands is about the new function now.
+        asked?.start?.(s)
+      }
     }
     input.onblur = () => {
       if (!faults[id]) s[key] = tidy(s[key])
@@ -589,6 +604,7 @@ const texts = () => [['fx', 'text'], ...(tab.pair ? [['gx', 'g']] : [])],
   }
 // Another example is a good moment for another question.
 function choose(s, { name, ...values }) {
+  made = false
   s.table = ''
   const before = asked,
     done = ahead(() => solved(s, before))
@@ -629,7 +645,7 @@ function replace(s, change) {
   const before = curves(s),
     shown = before.map((_, i) => now(s, i))
   halt()
-  adopt(s)
+  adopt(s, change)
   Object.assign(s, change)
   grown = 1
   changes++
@@ -654,8 +670,8 @@ export function touch(s, change) {
   Object.assign(s, change)
   update(s)
 }
-function adopt(s) {
-  if (s.t) Object.assign(s, tab.adopt?.(s))
+function adopt(s, change) {
+  if (s.t) Object.assign(s, tab.adopt?.(s, change))
   goal = null
   s.t = 0
 }
@@ -811,6 +827,19 @@ function writeFunction(s) {
     fillTrack(input)
   }
 }
+// A long function gets smaller letters, so that people can read all of it. The font can arrive
+// after the page, and with another font every text has another width.
+const fieldFont = '780 18px Manrope'
+function fitText(input) {
+  const now = [input.value, input.clientWidth, document.fonts?.check(fieldFont)].join()
+  if (input.fitted === now) return
+  input.fitted = now
+  for (let size = 1; size > 0.7; size -= 0.03) {
+    input.style.fontSize = size + 'em'
+    if (input.scrollWidth <= input.clientWidth) return
+  }
+}
+const fitTexts = () => document.querySelectorAll('.function > input').forEach(fitText)
 function update(s) {
   const active = document.activeElement
   if (!tab.plain) writeFunction(s)
@@ -825,8 +854,10 @@ function update(s) {
     if (input.show || id === 'fx' || id === 'gx') input.setAttribute('aria-invalid', !!faults[id])
   })
   // Nobody wants to be corrected in the middle of a word. Only another key starts the time again.
-  const [id, fault] = Object.entries(faults)[0] ?? []
-  if (!fault) {
+  const found = Object.entries(faults),
+    [id, fault] = found.find(([id]) => active === $('#' + id)) ?? found[0] ?? []
+  // A note lies over the field below its own. It goes away while somebody types there.
+  if (!fault || texts().some(([other]) => other !== id && active === $('#' + other))) {
     later = clearTimeout(later)
     complain('')
   } else later ??= setTimeout(() => complain(fault, id), active === $('#' + id) ? 700 : 0)
@@ -859,6 +890,7 @@ function update(s) {
   $('#state').classList.toggle('alert', !!warn)
   $('#tip').textContent = t ? '' : tip
   showCode(code)
+  fitTexts()
   writeQuestion(s)
   tell(running)
   repaint()
@@ -953,11 +985,12 @@ export function graph(
 }
 export const drawn = () => grown === 1
 
-// Fill pieces of area. What lies below the x-axis counts as negative, so it has stripes.
+// Fill pieces of area. What lies below the x-axis counts as negative, so it has stripes. Another
+// `base` line can take the place of the x-axis.
 let stripes
-export function fill(pieces, { edge, width = 1.8, strong = 1, flip = false } = {}) {
+export function fill(pieces, { edge, width = 1.8, strong = 1, flip = false, base = 0 } = {}) {
   if (!pieces.length || !strong) return
-  const y = clamp(0, view.sy(0), H)
+  const y = clamp(0, view.sy(base), H)
   if (!stripes) {
     const tile = document.createElement('canvas')
     tile.width = tile.height = 16
@@ -1017,7 +1050,7 @@ export const under = (f, from, to) =>
       ])
     : []
 
-// A white piece of paper for a text that lies on top of the drawing
+// A white piece of paper for a text that lies on top of the drawing, or for several lines
 export function paper(x, y, wide, high = 36) {
   ctx.beginPath()
   ctx.roundRect(x - 14, y - high / 2, wide + 28, high, 10)
@@ -1026,7 +1059,7 @@ export function paper(x, y, wide, high = 36) {
   ctx.strokeStyle = '#d9d1ff'
   ctx.lineWidth = 1.4
   ctx.stroke()
-  cover(x + wide / 2, y, wide / 2 + 30, high - 8)
+  cover(x + wide / 2, y, wide / 2 + 30, high / 2 + 10)
 }
 // How many times closer the drawing has come, below the letter of the y-axis, and below a slip of
 // paper if there is one

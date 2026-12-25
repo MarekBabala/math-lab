@@ -1573,11 +1573,29 @@ body:has(#knife) #ask {
   display: grid;
   gap: 11px;
 }
+/* Functions: four numbers, each in one row of a label, a slider and a field */
+.moves {
+  gap: 7px;
+}
+.moves .param {
+  grid-template-columns: 94px minmax(0, 1fr) auto;
+  align-items: center;
+}
+.moves [type='range'] {
+  grid-area: 1 / 2;
+}
+#to-calculus {
+  min-height: 34px;
+}
 .film .timeline {
   margin-top: 0;
 }
 .inspector:has(.film) {
   justify-content: space-between;
+}
+/* In Limits, the note about a mistake may lie on a field. People can still use it. */
+.inspector:has(.limits) .oops {
+  pointer-events: none;
 }
 .limits,
 .data {
@@ -2529,6 +2547,14 @@ dialog h3 {
   .draw-bottom {
     padding-inline: 14px;
   }
+}
+/* In "To Infinity and Beyond", a formula in a caption stays in one piece, also on a phone. */
+.whole {
+  white-space: nowrap;
+}
+/* The note about a wrong x lies on the film's slider and its button, and a click goes through it. */
+#panel:has(#far-text) .oops {
+  pointer-events: none;
 }
 /* In "To Infinity and Beyond", two ends and three layers do not fit beside the round buttons. The layers
    follow the ends in one row, and what does not fit goes to the second row with the round buttons. */

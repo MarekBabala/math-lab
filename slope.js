@@ -366,7 +366,7 @@ function labels(s, { P, Q, h, slope, z, y, x0, both, reach, f, deep, guess }) {
   if (both && !deep) {
     const m = bothSides(f, x0, reach),
       [x, py] = along(m, 118 * way)
-    tag('centered ' + show(m, 4), x, py + (m > 0 ? 40 : -40), words[2], 'center', true)
+    if (real(m)) tag('centered ' + show(m, 4), x, py + (m > 0 ? 40 : -40), words[2], 'center', true)
   }
 }
 // Every height of f′ is a slope of f. The curve appears behind the point.
@@ -499,6 +499,20 @@ const tasks = [
         ? 'Because f climbs everywhere on this paper, so every slope is positive.'
         : 'Because f falls everywhere on this paper, so every slope is negative.'),
     solve: () => ({ trail: true, t: 9 }),
+  },
+  {
+    // Every place that has a slope has a question above. So together, they never run out.
+    when: (s) => slopeOf(s, s.x0).kind !== 'smooth',
+    says: () => 'There is no slope at this place. Can you find a place that has one?',
+    done: (s) =>
+      slopeOf(s, s.x0).kind === 'smooth' &&
+      `At x₀ = ${nice(s.x0)} the curve goes smoothly in one direction, so it has a slope.`,
+    solve: (s) => {
+      const places = [...steps, ...steps.map((x) => 10 * x)]
+        .filter((x) => slopeOf(s, x).kind === 'smooth')
+        .sort((a, b) => abs(a - s.x0) - abs(b - s.x0))
+      return places.length ? { x0: places[0] } : { text: 'x²', own: true }
+    },
   },
 ]
 

@@ -9,6 +9,7 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
 | Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
 | Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
+| Functions | JavaScript, drawn on a canvas | [`move.js`](../move.js), [`movecode.js`](../movecode.js), [`functions.mjs`](../functions.mjs) |
 | Limits | JavaScript, drawn on a canvas | [`near.js`](../near.js), [`laws.js`](../laws.js), [`far.js`](../far.js), [`farinfo.js`](../farinfo.js), [`asks.js`](../asks.js), [`farcode.js`](../farcode.js), [`lanes.js`](../lanes.js), [`swings.js`](../swings.js), [`board.js`](../board.js), [`formula.js`](../formula.js), [`limits.mjs`](../limits.mjs), [`terms.mjs`](../terms.mjs), [`reach.mjs`](../reach.mjs), [`steps.mjs`](../steps.mjs), [`exact.mjs`](../exact.mjs), [`guesses.mjs`](../guesses.mjs) |
 | Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
@@ -79,7 +80,7 @@ Planes cut through each other, so none of them is completely in front. `planes.j
 
 ## Any function you like
 
-In **Limits** and **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
+In **Functions**, **Limits** and **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
 
 One tree is enough for everything else:
 
@@ -103,6 +104,16 @@ A new function does not just appear, either. For 0.6 seconds, the page mixes the
 The paper moves along as well. From one picture to the next, it always zooms by the same factor. So the way from x² to e^(8x), which is a billion times higher, takes no longer than any other.
 
 A table of measurements has no function between its points. [`table.js`](../table.js) adds up its strips, each with its own width, and never says that a sum is too low or too high, because nobody knows.
+
+### Move a graph
+
+In **Functions**, the new graph is g(x) = a · f(b(x − c)) + d. [`move.js`](../move.js) never moves a picture. It moves points: (p, f(p)) lands on (p ÷ b + c, a · f(p) + d). The film changes one number after the other, first b and c, which belong to x, then a and d, which belong to y.
+
+The two orange points turn this around. When a hand drops one of them, the page works out which numbers bring it there. The first point finds c and d, the second one b and a.
+
+`moved` in [`functions.mjs`](../functions.mjs) writes b(x − c) into the tree of f wherever there is an x. That gives the formula of g, which **Open g in Calculus** hands over to the next lesson.
+
+The dotted curve of the game is drawn by a counter instead of real chance. So everybody gets new curves, and the tests can play the same game again.
 
 ### Add an example or a question
 
@@ -131,7 +142,7 @@ All these methods can be wrong. A corner has no slope, but `nDeriv` finds one, a
 
 ### With numbers only
 
-[`limits.mjs`](../limits.mjs) knows no rules. It asks a function for its heights, like a calculator:
+[`limits.mjs`](../limits.mjs) knows no rules. It asks a function for its heights, like a calculator, and looks into the function only for what heights cannot show (below):
 
 1. Look at the heights next to the place through a small window. Then take a window that is four times closer, and again, until the 16 digits of the computer are used up.
 2. Write down the lowest and the highest height of every window. That makes two rows of numbers.
@@ -141,7 +152,17 @@ Far out, the same steps work with windows that are four times farther away each 
 
 Rounding is the hard part. For a computer, 1 − cos(x) is 0 as soon as x is tiny. So the page keeps track of how far off a height can be, and it stops looking before the rounding takes over. Other heights change so slowly that no row of numbers can tell where they end up. Then the page says that it does not know.
 
-As a test, we gave it 196 functions that it had never seen, close to two places and far out on both sides. We compared the answers with SymPy and with numbers of more than 60 digits. None of the 1,176 answers was wrong, and 22 times it said that it does not know.
+Two more things can hide from the windows.
+
+**Poles between the samples.** x · tan(1/x) has poles as close to 0 as you like, and the samples step over every one of them. So the page also looks into the function. Where the bottom of a fraction, the cosine in a tangent or the sine in a cosecant changes its sign between two neighbours, it is 0 in between. The page finds that place and looks at the two numbers of the computer on both sides of it. If the heights there are far above everything else in the window, that is a pole, unless the top is 0 there as well. Poles in all of the windows closest to the place mean that the heights do not head for a number.
+
+**Numbers that no computer can hold.** x¹⁰⁰/2ˣ climbs to 10¹⁷² and then falls, but a computer has no number for 2ˣ from x = 1,024 on. [`terms.mjs`](../terms.mjs) knows how large such a height is, because it works with logarithms. Where the height itself fits, the page takes it from there, and the windows go on. Where it does not, only the end counts: the biggest heights fall below 10⁻³⁰⁰ and keep falling, which is 0, or even the smallest ones climb above 10³⁰⁰ and keep climbing. If that does not tell, the page says that it does not know, unless the heights had settled on a number before.
+
+A number that holds out to x = 10³⁰ is looked at once more at 10¹⁰⁰, 10²⁰⁰ and 10³⁰⁰, because x/10³⁰⁰ + 1 is 1 for a computer until then.
+
+Some functions turn only beyond everything that a computer can hold. x^0.01/ln(x)¹⁰ falls for a very long time and climbs only after x = e¹⁰⁰⁰, which is about 10⁴³⁴. The numbers cannot tell, and the page is wrong there: it says 0.
+
+As a test, we gave it 158 functions that it had never seen, close to the places where each of them is interesting and far out on both sides. We compared the 330 answers with SymPy and with numbers of 120 digits, and checked by hand where both fail, as they do for poles. None of the answers was wrong, and once it said that it does not know. An earlier list of 609 functions had shown the poles and the large numbers: 36 of its 1,318 answers were wrong, and after the repairs one is (x^0.01/ln(x)¹⁰).
 
 ### Line by line
 
@@ -153,7 +174,7 @@ Before the page shows a solution, it compares it with the numbers from the first
 
 ### Far away
 
-In **To Infinity and Beyond**, x walks away: 10, 100, 1,000, 10,000. [`reach.mjs`](../reach.mjs) finds the lowest and the highest height that the curve still has beyond x. The film draws them as a box. When the box gets flatter and flatter, the curve has a limit. Soon the box is thinner than a line on the screen, so a lens shows the same piece of the paper many times larger.
+In **To Infinity and Beyond**, x walks away: 10, 100, 1,000, 10,000. [`reach.mjs`](../reach.mjs) finds the lowest and the highest height that the curve still has beyond x. The film draws them as a box. When the box gets flatter and flatter, the curve has a limit. Soon the box is thinner than a line on the screen, so a lens shows the same piece of the paper many times larger. Very far out, the rounding of the computer is larger than the box. Such heights do not count, and where none is left, there is no lens.
 
 [`terms.mjs`](../terms.mjs) splits a function into its terms and works out how much each of them counts at x. It works with logarithms, so it can also compare numbers with thousands of digits, and write down heights that are too small or too large for a computer, such as 5 · 10⁻⁴³⁵.
 
@@ -271,6 +292,6 @@ The goals were 8 ms at 1 million pixels, 14 ms at 1.5 million and 120 ms at 2560
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. For 300 functions, the page finds the same limits as SymPy with numbers only, from the left and from the right, and it solves 595 limits line by line with the right answer. In 227 films of the Calculus lesson and in every film of the Limits lesson, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The numbers of slices, rings and sheets fit their formulas, and the compiled Rust paints the same faces as an exact ray caster in 50 random scenes. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. For 300 functions, the page finds the same limits as SymPy with numbers only, from the left and from the right, and it solves 595 limits line by line with the right answer. In 227 films of the Calculus lesson and in every film of the Functions and Limits lessons, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The numbers of slices, rings and sheets fit their formulas, and the compiled Rust paints the same faces as an exact ray caster in 50 random scenes. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
 | `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. For solids: the four-pixel kernels give the hits of a plain one-pixel version, circles are round at every size, flat strips show from both sides, slices that touch leave no gap, glass tints and a solid wins over glass that lies on it, the table has grid lines on whole numbers and a shadow, a sheet is stable while it unrolls, a fading solid fades its shadow, a huge list is quick, and NaN, infinity, 1e300, zero radius and thickness, reversed ranges and exact quarter turns never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |

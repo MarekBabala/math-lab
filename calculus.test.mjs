@@ -243,6 +243,30 @@ test('a special function brings its own question', () => {
   choose('smooth 3')
   assert.notEqual($('#ask').textContent, question)
 })
+test('there is a question for every function, also where it has no slope or no height', () => {
+  for (const text of [
+    ...['ln(x − 1)', 'ln(0)', '√(−1)', '√(x − 3)', 'ln(−x)', 'arcsin(x − 4)', 'ln(ln(x))', 'ln(x − 12)'],
+    ...['|x − 1|', 'step(x − 1)', '1/(x − 1)', '√(x − 1)', '5', '0', 'tan(x)', 'x^x'],
+  ])
+    for (const [name, mode] of modes) {
+      open(name, { ...mode, text, from: 0, to: 2, x0: 1, own: true })
+      for (let i = 0; i < 4; i++) {
+        assert.ok($('#ask').textContent.length > 20, name + ', ' + text)
+        $('#show-me').onclick()
+        assert.ok(solved(), `${name}, ${text}: ${$('#ask').textContent}`)
+        check(name + ', ' + text)
+        $('#another').onclick()
+      }
+    }
+  // A hand can find the place, too.
+  open('slope', { text: 'ln(x − 1)', x0: 1, own: true })
+  assert.match($('#ask').textContent, /no slope at this place/)
+  // A height that is not there gives no slope, not a very large one.
+  for (const row of document.querySelectorAll('[data-h]'))
+    for (const cell of row.children.slice(1)) assert.match(cell.innerHTML, /—/)
+  type('#x0-text', '2')
+  assert.ok(solved())
+})
 test('people can type a function, and a mistake keeps the last one', () => {
   open('slope')
   type('#fx', 'x^3 − x')
@@ -404,4 +428,22 @@ test('a film plays by itself, and a hand can stop it', () => {
     check(name)
   }
   calm.matches = true
+})
+
+test('a long function gets smaller letters, so that people can read all of it', () => {
+  open('slope')
+  const field = $('#fx'),
+    size = () => parseFloat(field.style.fontSize)
+  // In this field, every sign takes 9 pixels as long as the letters have their full size.
+  field.clientWidth = 160
+  Object.defineProperty(field, 'scrollWidth', {
+    get: () => Math.max(field.clientWidth, 9 * field.value.length * size()),
+  })
+  type('#fx', '(3x^2+2x+1)/(x^2-5)')
+  assert.ok(size() < 1, 'the letters are smaller')
+  assert.equal(field.scrollWidth, field.clientWidth, 'nothing is cut off')
+  type('#fx', 'x+'.repeat(40) + '1')
+  assert.ok(size() > 0.7, 'but never too small to read')
+  type('#fx', 'x^2')
+  assert.equal(size(), 1)
 })
