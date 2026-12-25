@@ -632,7 +632,30 @@ export const bracket = (A, { pair, nice }) => {
 
 // Answers to choose from for the lesson Circle, a bank for each tab, so that several people can add to them at the
 // same time. A question looks its answers up by its own name.
-export const unroll = {}
+export const unroll = {
+  // How many times does the width of a circle fit around it?
+  guess: [
+    ['2', 'Across the middle and back is 2 widths. The rim bends away from that line, so it is longer.'],
+    ['3', 'Six slices have straight edges of 1/2 each, 3 in all. The rim is longer than those shortcuts.'],
+    [
+      'a bit more than 3',
+      'The hexagon inside gives 3, the square around gives 4. The film finds 3.14…, a bit more than 3.',
+      true,
+    ],
+    ['4', 'The square around the circle has a way around of 4. The circle fits inside it, so it is shorter.'],
+  ],
+  // Archimedes found π < 22/7 with 96 slices: 3.1410 < π < 3.1428.
+  seven: [
+    ['Yes', '22/7 = 3.142857…, but 96 slices show that π is less than 3.1428. So 22/7 is not π.'],
+    [
+      'No, π is a bit smaller',
+      '22/7 = 3.142857… is more than 3.1428, and 96 slices show π is less than 3.1428.',
+      true,
+    ],
+    ['No, π is a bit larger', '22/7 = 3.142857…, and π is less than 3.1428. So π is the smaller one.'],
+    ['Nobody knows', 'The slices decide it: π is less than 3.1428, and 22/7 = 3.142857…, so they differ.'],
+  ],
+}
 
 // Around: 2πr
 export const around = {}

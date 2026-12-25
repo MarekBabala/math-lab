@@ -1796,6 +1796,13 @@ h1 {
   .limits.near td {
     height: 24px;
   }
+  /* The table of the first part of Circle has five rows and a long panel around it. */
+  .limits.near.tight th {
+    padding-bottom: 0;
+  }
+  .limits.near.tight td {
+    height: 22px;
+  }
   .constants:not([hidden]) ~ .limits.near td {
     height: 19px;
   }

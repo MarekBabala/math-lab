@@ -33,13 +33,14 @@ export function doublings(n) {
 // The last five digits have small errors from the roots, so a number is rounded before anybody sees it.
 const text = (big) => String((big + 50000n) / 100000n).replace(/^(\d)/, '$1.')
 // The two ways around, and the digits that both of them share. These digits are certain.
-let kept = {}
+const kept = new Map()
 export function bounds(n) {
-  if (kept.n === n) return kept
+  if (kept.has(n)) return kept.get(n)
+  if (kept.size > 200) kept.clear()
   const how = doublings(n)
   if (!how) {
     const [inside, outside] = [n * sin(PI / n), n * tan(PI / n)]
-    return (kept = { n, inside, outside, known: shared(inside.toFixed(14), outside.toFixed(14)) })
+    return kept.set(n, { n, inside, outside, known: shared(inside.toFixed(14), outside.toFixed(14)) }).get(n)
   }
   let [inside, outside] = first[how.from]
   for (let k = 0; k < how.times; k++) {
@@ -47,7 +48,7 @@ export function bounds(n) {
     inside = root(inside * outside)
   }
   const [low, high] = [inside, outside].map(text)
-  return (kept = { n, inside: +low, outside: +high, known: shared(low, high), low, high })
+  return kept.set(n, { n, inside: +low, outside: +high, known: shared(low, high), low, high }).get(n)
 }
 // Both ways around with a few digits, rounded to the safe side: the inside one down and the outside one up. So
 // `3.1410 < π < 3.1428` stays true, whatever the next digits are.

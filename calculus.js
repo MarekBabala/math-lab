@@ -826,7 +826,7 @@ function fitText(input) {
   }
 }
 const fitTexts = () => document.querySelectorAll('.function > input').forEach(fitText)
-function update(s) {
+export function update(s) {
   const active = document.activeElement
   if (!tab.plain) writeFunction(s)
   document.querySelectorAll('#panel input').forEach((input) => {
