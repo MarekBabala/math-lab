@@ -187,10 +187,11 @@ const word = (found) =>
     wiggles: 'never settles',
     none: 'has no height at all',
   }
+// A number after a sign has brackets if it is negative or a fraction: 3 · (−1) and 1 − (−3).
+const second = (n, name) => (n < 0 || name.includes('/') ? `(${name})` : name)
 // The calculation as pieces of text. `mark` is the color of a number: 2 for f, 1 for g and 0 for the
 // result. The numbers can have a name, such as π.
 function pieces(s, [u, v], [U, V] = [small(u), small(v)]) {
-  const second = (n, name) => (n < 0 || name.includes('/') ? `(${name})` : name)
   if (s.rule === 'times') return [{ text: V + ' · ' }, { text: second(u, U), mark: 2 }]
   if (s.rule === 'power') return [{ text: second(u, U), mark: 2 }, { text: superscript(v) }]
   return [{ text: U, mark: 2 }, { text: ` ${rules[s.rule].sign} ` }, { text: second(v, V), mark: 1 }]
@@ -778,11 +779,11 @@ const exact = (value) => word({ limit: value, name: named({ kind: 'number', valu
 // limits as text.
 const mistakes = {
   sum: ([u, v], a, b) => [
-    [u * v, `That is ${a} · ${b}. But one bar stands on top of the other one, so add them.`],
+    [u * v, `That is ${a} · ${second(v, b)}. But one bar stands on top of the other one, so add them.`],
     [u - v, `That takes g away. But one bar stands on top of the other one, so add them.`],
   ],
   difference: ([u, v], a, b) => [
-    [v - u, `That is g − f. The order counts: ${a} − ${b}.`],
+    [v - u, `That is g − f. The order counts: ${a} − ${second(v, b)}.`],
     [u + v, `That adds g. But here, g is taken away from f.`],
   ],
   times: ([u, k], a, b) => [
@@ -790,13 +791,13 @@ const mistakes = {
     [u + k, `That adds ${b}. But every height is multiplied by ${b}.`],
   ],
   product: ([u, v], a, b) => [
-    [u + v, `That adds the sides. The area is one side times the other: ${a} · ${b}.`],
+    [u + v, `That adds the sides. The area is one side times the other: ${a} · ${second(v, b)}.`],
     [u, `That is f alone. But the area is ${b} wide, not 1.`],
     [v, `That is g alone. But the area is ${a} high, not 1.`],
   ],
   quotient: ([u, v], a, b) => [
-    [v / u, `Upside down! That is g ÷ f.`],
-    [u * v, `That is f · g. But here, f is the area and g is its base: ${a} ÷ ${b}.`],
+    [v / u, `Upside down: that is g ÷ f.`],
+    [u * v, `That is f · g. But here, f is the area and g is its base: ${a} ÷ ${second(v, b)}.`],
     [u, `That is f alone. But the area has a base of ${b}, not of 1.`],
   ],
   power: ([u, n], a, b) => {
@@ -879,7 +880,11 @@ const tasks = [
     says: () => 'Change g so that f + g heads for 10.',
     done: (s) => {
       const { L, M, T, why } = verdict(s)
-      return !why && T.limit === 10 && `${word(L)} + ${word(M)} = 10. Many other functions work as well.`
+      return (
+        !why &&
+        T.limit === 10 &&
+        `${word(L)} + ${second(M.limit, word(M))} = 10. Many other functions work as well.`
+      )
     },
     solve: (s) => {
       const rest = 10 - verdict(s).L.limit - s.x0
@@ -943,15 +948,18 @@ const tasks = [
       abs(verdict(s).L.limit) > 1 &&
       fourth(s) < 1000,
     says: (s) => `For which n does fⁿ head for ${small(fourth(s))}?`,
-    done: (s) => s.power === 4 && `For n = 4: ${word(verdict(s).L)}⁴ = ${small(fourth(s))}.`,
+    done: (s) =>
+      s.power === 4 && `For n = 4: ${second(verdict(s).L.limit, word(verdict(s).L))}⁴ = ${small(fourth(s))}.`,
     solve: () => ({ power: 4 }),
   },
   {
     when: (s) => !verdict(s).why && aim(s) < 1000,
     says: (s) =>
       `How close must x be, so that ${title(s)} is less than ${aim(s)} away from ${word(verdict(s).T)}?`,
+    // Where the rule says nothing, this question is not asked, and nothing solves it by chance.
     done: (s) =>
       !s.t &&
+      !verdict(s).why &&
       far(s, s.h) < aim(s) &&
       `x = ${small(xOf(s), 6)} is close enough. For any other distance, you would find an x as well.`,
     solve: (s) => ({
@@ -969,7 +977,7 @@ const tasks = [
         s.rule === 'sum' &&
         [L.limit, M.limit].every((limit) => limit === undefined) &&
         T.limit !== undefined &&
-        `Yes! f and g have no limit at ${where(s.x0)}, but f + g heads for ${word(T)}.`
+        `Yes, f and g have no limit at ${where(s.x0)}, but f + g heads for ${word(T)}.`
       )
     },
     // Whatever f does, −f does the opposite.

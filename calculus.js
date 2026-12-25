@@ -334,6 +334,7 @@ export function begin(s, part) {
   asked = null
   trail = -1
   before = ''
+  made = false
   heard.clear()
   later = clearTimeout(later)
   quiet = clearTimeout(quiet)
@@ -411,7 +412,9 @@ let asked,
   picked = {},
   // The example that the questions are about, and its functions when somebody last asked
   trail = -1,
-  before = ''
+  before = '',
+  // A function that somebody has typed belongs to no example, not even if an example looks the same.
+  made = false
 const fits =
   (s) =>
   ({ when }) =>
@@ -455,6 +458,7 @@ function nextExample(s) {
 // Which example are the questions about? A function that answers a question still belongs to the
 // example of that question.
 function follow(s) {
+  if (made) return (trail = -1)
   const now = parts.map((key) => s[key]).join('|'),
     open = listed().findIndex((example) => parts.every((key) => !(key in example) || example[key] === s[key]))
   if (open >= 0 || (now !== before && !(asked && solved(s, asked)))) trail = open
@@ -558,7 +562,12 @@ function bindFunction(s) {
         return update(s)
       }
       if (input.value === s[key]) update(s)
-      else replace(s, { [key]: input.value, own: true, table: '' })
+      else {
+        made = true
+        replace(s, { [key]: input.value, own: true, table: '' })
+        // The question that stands is about the new function now.
+        asked?.start?.(s)
+      }
     }
     input.onblur = () => {
       if (!faults[id]) s[key] = tidy(s[key])
@@ -583,6 +592,7 @@ const texts = () => [['fx', 'text'], ...(tab.pair ? [['gx', 'g']] : [])],
   }
 // Another example is a good moment for another question.
 function choose(s, { name, ...values }) {
+  made = false
   s.table = ''
   const before = asked,
     done = ahead(() => solved(s, before))
@@ -819,8 +829,10 @@ function update(s) {
     if (input.show || id === 'fx' || id === 'gx') input.setAttribute('aria-invalid', !!faults[id])
   })
   // Nobody wants to be corrected in the middle of a word. Only another key starts the time again.
-  const [id, fault] = Object.entries(faults)[0] ?? []
-  if (!fault) {
+  const found = Object.entries(faults),
+    [id, fault] = found.find(([id]) => active === $('#' + id)) ?? found[0] ?? []
+  // A note lies over the field below its own. It goes away while somebody types there.
+  if (!fault || texts().some(([other]) => other !== id && active === $('#' + other))) {
     later = clearTimeout(later)
     complain('')
   } else later ??= setTimeout(() => complain(fault, id), active === $('#' + id) ? 700 : 0)

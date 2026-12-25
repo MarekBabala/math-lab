@@ -1485,6 +1485,10 @@ h1 {
 .inspector:has(.film) {
   justify-content: space-between;
 }
+/* In Limits, the note about a mistake may lie on a field. People can still use it. */
+.inspector:has(.limits) .oops {
+  pointer-events: none;
+}
 .limits,
 .data {
   width: 100%;

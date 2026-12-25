@@ -28,7 +28,10 @@ export const near = {
       'Multiply the top and the bottom by √(x + 4) + 2. That leaves 1 ÷ (√(x + 4) + 2), or 1 ÷ 4.',
       true,
     ],
-    ['1/2', 'Almost! The fraction is the same as 1 ÷ (√(x + 4) + 2). Its bottom heads for 2 + 2, not for 2.'],
+    [
+      '1/2',
+      'Almost there. The fraction is the same as 1 ÷ (√(x + 4) + 2). Its bottom heads for 2 + 2, not for 2.',
+    ],
     ['no limit', 'f(0) has no value. But next to 0, the heights head for the same number from both sides.'],
   ],
   '(e^x − 1)/x': [
@@ -104,7 +107,7 @@ export const near = {
   'sin(a·x)/(b·x)': [
     ['0', 'The top gets tiny, but so does the bottom. At x = 0.1 the height is 1.4776.'],
     ['1', 'That is the limit of sin(x)/x. Here, the top is almost 3x and the bottom is 2x.'],
-    ['2/3', 'Upside down! For a tiny x, the top is almost 3x and the bottom is 2x.'],
+    ['2/3', 'Upside down: for a tiny x, the top is almost 3x and the bottom is 2x.'],
     ['3/2', 'For a tiny x, sin(3x) is almost 3x. And 3x ÷ 2x is 3/2.', true],
   ],
 }
