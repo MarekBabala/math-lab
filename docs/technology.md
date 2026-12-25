@@ -14,6 +14,8 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
+| Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs) |
+| The unit circle in Trigonometry | JavaScript, drawn on a canvas | [`circle.js`](../circle.js), [`circledraw.js`](../circledraw.js), [`circlefilm.js`](../circlefilm.js), [`circlewords.js`](../circlewords.js), [`circlecode.js`](../circlecode.js), [`circle.mjs`](../circle.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
 | Sphere | **Rust** paints the solids. JavaScript draws the labels, lines and handles on top | [`stage.js`](../stage.js), [`volume.js`](../volume.js), [`slicing.js`](../slicing.js), [`skin.js`](../skin.js), [`peel.js`](../peel.js), [`flat.js`](../flat.js), [`ball.mjs`](../ball.mjs), [`solids.mjs`](../solids.mjs) |
 | 3D mathematics | **Rust**, drawn on a canvas | [`crates/geom-kernel`](../crates/geom-kernel), [`kernel.js`](../kernel.js), `drawSpatial` in [`app.js`](../app.js) |
@@ -183,6 +185,22 @@ In **To Infinity and Beyond**, x walks away: 10, 100, 1,000, 10,000. [`reach.mjs
 
 Every tab asks for a guess before it shows an answer. The answers to choose from are in [`guesses.mjs`](../guesses.mjs). Each wrong one comes from a typical mistake and says what is wrong with it, with numbers that you can check. For a function that somebody types, the page makes up the answers itself.
 
+## How slices find π
+
+In **Circle**, a circle that is 1 wide rolls along a line, and its rim ends at π. The picture alone cannot say what the digits are, so the lesson measures two other ways around ([`slices.mjs`](../slices.mjs)):
+
+- The straight edges of the slices are shortcuts, so together they are shorter than the rim.
+- Straight pieces that touch the rim from outside are a detour, so together they are longer.
+
+With 6 slices these are exactly 3 and 2√3 ≈ 3.4642, so π is in between. When every slice is cut in two, the new numbers come from the old ones, without any angle and without π:
+
+1. The new way outside is 2 · inside · outside ÷ (inside + outside).
+2. The new way inside is the square root of the old way inside times the new way outside.
+
+This is what Archimedes did up to 96 slices. The lesson can go on to 2¹⁰⁰, with whole numbers of 70 digits (`BigInt`), as in **Point**. The number below is always rounded down and the number above always up, so 3.1410 < π < 3.1428 is true and not only nearly true. The digits that both numbers share are certain.
+
+The other two tabs do not need this. In **Around**, everything is counted in radii, so the picture for a coin is the picture for the Earth. In **Inside**, every slice and every ring is a shape with a place and a turn for each moment ([`proof.mjs`](../proof.mjs)). A test adds up their areas at many moments, because a proof with moving pieces is only right if nothing gets lost on the way.
+
 ## Pieces of paper
 
 [`pieces.mjs`](../pieces.mjs) calculates the five pieces of the puzzle for any right triangle. The canvas draws them. On top of each piece lies a button that you cannot see, cut to exactly the same shape. That makes a piece as easy to grab as it looks, and it also works with a finger and with the keyboard.
@@ -207,7 +225,7 @@ A new lesson gets the look, the full screen button, the challenge strip and the 
    - One returns the Python program with the numbers of the current drawing.
 3. Add an entry to `modules` at the top of [`app.js`](../app.js): the title, a sentence about the lesson, the start values and the three functions as `open`, `draw` and `code`.
 
-For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Pythagorean theorem**, **Limits**, **Calculus** and **Sphere** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
+For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Pythagorean theorem**, **Circle**, **Trigonometry**, **Limits**, **Calculus** and **Sphere** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
 
 ## Rust in the 3D lessons
 
@@ -293,6 +311,6 @@ The goals were 8 ms at 1 million pixels, 14 ms at 1.5 million and 120 ms at 2560
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. For 300 functions, the page finds the same limits as SymPy with numbers only, from the left and from the right, and it solves 595 limits line by line with the right answer. In 227 films of the Calculus lesson and in every film of the Functions, Limits and Sphere lessons, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The numbers of slices, rings and sheets fit their formulas, and the compiled Rust paints the same faces as an exact ray caster in 50 random scenes. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. For 300 functions, the page finds the same limits as SymPy with numbers only, from the left and from the right, and it solves 595 limits line by line with the right answer. In 227 films of the Calculus lesson and in every film of the Functions, Circle, Limits and Sphere lessons and of the unit circle, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The numbers of slices, rings and sheets fit their formulas, and the compiled Rust paints the same faces as an exact ray caster in 50 random scenes. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
 | `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. For solids: the four-pixel kernels give the hits of a plain one-pixel version, circles are round at every size, flat strips show from both sides, slices that touch leave no gap, glass tints and a solid wins over glass that lies on it, the table has grid lines on whole numbers and a shadow, a sheet is stable while it unrolls, a fading solid fades its shadow, a huge list is quick, and NaN, infinity, 1e300, zero radius and thickness, reversed ranges and exact quarter turns never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |

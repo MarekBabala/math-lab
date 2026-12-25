@@ -13,7 +13,8 @@ Move a drawing, watch what changes and what stays the same, and find out why. Ev
 | [Geometry](https://marekbabala.github.io/math-lab/#monge) | Move three circles of different sizes. The outer tangents of each pair meet in a point, and the three points lie on one line. |
 | [Triangles](https://marekbabala.github.io/math-lab/#triangles) | Draw any triangle and explore its angles, its area and its balance point. |
 | [Pythagorean theorem](https://marekbabala.github.io/math-lab/#pythagoras) | Rearrange four triangles, or [solve a puzzle](https://marekbabala.github.io/math-lab/#pythagoras/puzzle): five pieces of the two small squares fill the big one. |
-| [Trigonometry](https://marekbabala.github.io/math-lab/#trig) | Turn a point around a circle and watch it draw a wave. |
+| [Circle](https://marekbabala.github.io/math-lab/#circle) | Unroll a circle that is 1 wide and it is π long. Cut it into more and more slices, and the digits of π appear. Then see why a circle is [2πr around](https://marekbabala.github.io/math-lab/#circle/around), for a coin and for the Earth, and why it holds [πr² inside](https://marekbabala.github.io/math-lab/#circle/inside), with slices or with rings. |
+| [Trigonometry](https://marekbabala.github.io/math-lab/#trig) | Turn a point around a circle and watch it draw a wave. In the [unit circle](https://marekbabala.github.io/math-lab/#trig/circle), bend a ruler around the circle to see what a radian is, and roll out the arc next to sin θ and tan θ. |
 | [Limits](https://marekbabala.github.io/math-lab/#limits) | Guess which height a curve is heading for, then watch two points come closer and closer to find out. [See why the rules work](https://marekbabala.github.io/math-lab/#limits/rules) with bars and areas, go [to infinity and beyond](https://marekbabala.github.io/math-lab/#limits/infinity), or type any limit and see it [solved step by step](https://marekbabala.github.io/math-lab/#limits/steps). |
 | [Calculus](https://marekbabala.github.io/math-lab/#calculus) | Type any function and see its slope appear as two points of the curve come together. [Add up its area](https://marekbabala.github.io/math-lab/#calculus/sums) with strips, from rectangles to the parabolas of Simpson, or use a table of measurements. Watch how [the area becomes a function](https://marekbabala.github.io/math-lab/#calculus/area), and [look inside a calculator](https://marekbabala.github.io/math-lab/#calculus/calculator). |
 | [Sphere](https://marekbabala.github.io/math-lab/#sphere) | Cut a ball into coins and add them up to find its volume. Then [peel off its skin](https://marekbabala.github.io/math-lab/#sphere/skin) and see why it covers exactly four flat discs. Turn everything in 3D, and try a tennis ball, the Moon or the Earth. |
@@ -73,6 +74,11 @@ The first command installs the exact packages in the lockfile. The second starts
 | `steps.mjs`, `exact.mjs` | Solve a limit line by line, with fractions, roots, π and e that are never rounded |
 | `calculus.js` | What Functions, Limits and Calculus share: the field for the function, the film, the questions, and the pens for curves and areas |
 | `slope.js`, `sums.js`, `table.js`, `sofar.js`, `calculator.js` | The tabs of Calculus: the slope, the strips, the table of measurements, the area so far, and the calculator |
+| `pie.js`, `slices.mjs`, `rounds.mjs` | What the three tabs of Circle share: how a slice and a wheel look, the ways around a circle with any number of slices, and real circles and people with their sources |
+| `unroll.js`, `rolling.js` | The first tab of Circle: the number π, and its film |
+| `around.js`, `around.mjs`, `rope.js`, `rope.mjs` | The second tab of Circle: a wheel and its radius, and the rope around the Earth |
+| `inside.js`, `insidefilm.js`, `insidedraw.js`, `proof.mjs` | The third tab of Circle: the two proofs of πr² |
+| `circle.js`, `circle.mjs`, `circledraw.js`, `circlefilm.js`, `circlewords.js`, `circlecode.js` | The second tab of Trigonometry: the unit circle |
 | `volume.js`, `slicing.js` | The first tab of Sphere: a ball made of coins, and its film |
 | `skin.js`, `peel.js`, `flat.js` | The second tab of Sphere: the skin of a ball, its film, and the four flat discs at the end |
 | `ball.mjs` | Volumes and areas of balls with exact fractions of π, and the sizes of real balls |
@@ -100,7 +106,7 @@ npm run build
 npm run preview
 ```
 
-The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, 1,200 limits, every film and every question of the Functions, Limits, Calculus and Sphere lessons, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
+The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, 1,200 limits, every film and every question of the Functions, Circle, Limits, Calculus and Sphere lessons and of the unit circle, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
 
 For optional local Python checks, use a Python environment with pip.
 

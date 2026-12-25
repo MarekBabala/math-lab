@@ -1,22 +1,22 @@
 # How much of Math-Lab is written in which language
 
-Counted on December 25, 2026, with the new Sphere lesson. Comments and empty lines count as well.
+Counted on December 25, 2026, with the new Circle lesson. Comments and empty lines count as well.
 
 | Language | Files | Lines | Share | What it does |
 | :--- | ---: | ---: | ---: | :--- |
-| JavaScript | 96 | 42,800 | 81 % | The math, drawings and films of every lesson. 11,800 of the lines are tests. |
-| CSS | 1 | 2,800 | 5 % | Colors, sizes and places of everything on the page |
-| **Rust** | 13 | **6,700** | **13 %** | Paints the pictures in Sphere and in 3D mathematics. 1,200 of the lines are tests. |
-| Python | 9 | 310 | 1 % | Proofs and examples in the Python workspace. 80 of the lines are tests. |
-| HTML | 4 | 250 | 0.5 % | The frame of the page, written as `.astro` files |
+| JavaScript | 120 | 50,200 | 83 % | The math, drawings and films of every lesson. 15,300 of the lines are tests. |
+| CSS | 1 | 2,900 | 5 % | Colors, sizes and places of everything on the page |
+| **Rust** | 13 | **6,700** | **11 %** | Paints the pictures in Sphere and in 3D mathematics. 1,200 of the lines are tests. |
+| Python | 9 | 300 | 0.5 % | Proofs and examples in the Python workspace. 80 of the lines are tests. |
+| HTML | 4 | 250 | 0.4 % | The frame of the page, written as `.astro` files |
 | JSON | 1 | 23 | less than 0.1 % | `package.json`, the list of tools |
-| **Total** | 124 | **52,900** | | |
+| **Total** | 148 | **60,300** | | |
 
 Files that a tool writes are not in the table: the finished `index.html`, the compiled Rust and `package-lock.json` (3,900 lines of JSON).
 
 ## How far is Rust?
 
-Two of the twelve lessons run on Rust: **Sphere** and **3D mathematics**. While you turn a picture there, Rust calculates every pixel. In 3D mathematics that is almost three times as fast as the same method in JavaScript ([times](technology.md#why-rust-helps-here)). Both lessons share one compiled file of 157 KB, and only visitors who open one of them download it.
+Two of the thirteen lessons run on Rust: **Sphere** and **3D mathematics**. While you turn a picture there, Rust calculates every pixel. In 3D mathematics that is almost three times as fast as the same method in JavaScript ([times](technology.md#why-rust-helps-here)). Both lessons share one compiled file of 157 KB, and only visitors who open one of them download it.
 
 JavaScript does all other math on the site. Python runs only when somebody presses **Run Python**.
 
@@ -30,7 +30,7 @@ JavaScript does all other math on the site. Python runs only when somebody press
 
 ## Why GitHub shows other numbers
 
-GitHub shows about 62 % JavaScript, 32 % HTML, 2 % CSS and 2 % Rust. It counts characters instead of lines, and it takes the finished `index.html` for HTML that somebody wrote. Most of that file is JavaScript, packed by a tool.
+GitHub shows about a quarter HTML and less Rust than this table. It counts characters instead of lines, and it takes the finished `index.html` for HTML that somebody wrote. Most of that file is JavaScript, packed by a tool.
 
 ## Count again
 
