@@ -10,12 +10,13 @@ import {
   nodes,
   gauss,
   poles,
-  gap,
+  gaps,
   area,
   oneSide,
   bothSides,
   slopeAt,
   turns,
+  crosses,
   zeros,
   trace,
 } from './numeric.mjs'
@@ -23,7 +24,7 @@ import {
 // Every run gets the same random numbers.
 let seed = 7
 Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-const { abs, PI, E, sqrt } = Math,
+const { abs, max, min, PI, E, sqrt } = Math,
   some = (low, high) => low + Math.random() * (high - low),
   f = (text) => compile(read(text).tree),
   near = (a, b, most, words) => assert.ok(abs(a - b) <= most * (1 + abs(b)), `${words}: ${a}, ${b}`)
@@ -85,6 +86,14 @@ test('the captions know what a function does between two places', () => {
   assert.equal(look('5', 0, 4), 'flat line')
   assert.equal(look('x³ − 3x', -2, 2), '')
   assert.equal(look('ln(x)', -1, 1), '')
+  // A single missing place changes nothing.
+  assert.equal(look('(x² − 1)/(x − 1)', 0, 2), 'rises line')
+  assert.equal(look('ln(x)', 0, 1), 'rises down')
+  assert.equal(look('1/√x', 0, 1), 'falls up')
+  assert.equal(look('sin(x)/x', 0, 3), 'falls')
+  assert.equal(look('x + 2step(x − 1)', 0, 3), 'rises breaks')
+  // Steep, but without a jump
+  for (const text of ['atan(1000x)', 'cbrt(x)']) assert.equal(look(text, -1, 1), 'rises', text)
 })
 
 test('Gauss and Kronrod are exact for long polynomials', () => {
@@ -129,6 +138,12 @@ test('areas are right, also next to difficult places', () => {
     // High, but so thin that there is an area
     ['1/√x', 0, 1, 2],
     ['ln(x)', 0, 1, -1],
+    ['x^(−0.9)', 0, 1, 10],
+    // The same beside other numbers, where a computer sees less
+    ['1/√(1 − x)', 0, 1, 2],
+    ['1/(x − 1)^(2/3)', 0, 3, 3 * (1 + 2 ** (1 / 3))],
+    ['(1 − x)^(−0.8)', 0, 1, 5],
+    ['1/√(1 − x²)', -1, 1, PI],
     ['√x', 0, 1, 2 / 3],
     // The careful way does not miss the spike.
     ['e^(−10000(x − 0.25)²)', 0, 1, sqrt(PI) / 100],
@@ -148,18 +163,23 @@ test('without an area, there is a reason', () => {
     ['1/(x − 3)', 0, 3, 3],
     ['1/(x² − 2)', 0, 2, sqrt(2)],
   ])
-    near(area(f(text), from, to).pole, pole, 1e-6, `${text} from ${from} to ${to}`)
-  for (const [text, from, to, low, high] of [
+    near(area(f(text), from, to).poles[0], pole, 1e-6, `${text} from ${from} to ${to}`)
+  assert.equal(area(f('tan(x)'), 0, 10).poles.length, 3)
+  for (const [text, from, to, ...wanted] of [
     ['√x', -1, 1, -1, 0],
     ['ln(x)', -2, 3, -2, 0],
+    ['ln(x)', -2, -1, -2, -1],
     ['√(x² − 1)', -2, 2, -1, 1],
     ['asin(x)', 0, 3, 1, 3],
+    // Two parts, one on each side
+    ['√(1 − x²)', -2, 2, -2, -1, 1, 2],
+    ['√(sin(x))', 0, 20, PI, 2 * PI, 3 * PI, 4 * PI, 5 * PI, 6 * PI],
   ]) {
-    const found = area(f(text), from, to).gap
-    near(found[0], low, 1e-6, text)
-    near(found[1], high, 1e-6, text)
+    const found = area(f(text), from, to).gaps.flat()
+    assert.equal(found.length, wanted.length, text)
+    found.forEach((x, i) => near(x, wanted[i], 1e-6, text))
   }
-  assert.equal(gap(f('x²'), -1, 1), null)
+  assert.deepEqual(gaps(f('x²'), -1, 1), [])
   // A steep mountain is no pole.
   assert.deepEqual(poles(f('1/(x² + 0.001)'), -1, 1), [])
   assert.deepEqual(poles(f('e^(5x)'), -1, 3), [])
@@ -172,7 +192,15 @@ test('slopes know when there is none', () => {
     ['x^(1/3)', 1, 'smooth', 1 / 3],
     ['e^(5x)', 2, 'smooth', 5 * Math.exp(10)],
     ['1000x²', 1, 'smooth', 2000],
+    // Sharp peaks are no corners.
+    ['e^(−10000(x − 0.25)²)', 0.25, 'smooth', 0],
+    ['sin(300x)', PI / 600, 'smooth', 0],
+    ['x|x|', 0, 'smooth', 0],
+    ['x^(4/3)', 0, 'smooth', 0],
+    ['x^(6/5)', 0, 'smooth', 0],
     ['|x|', 0, 'corner'],
+    ['0.001|x|', 0, 'corner'],
+    ['|x − 1000|', 1000, 'corner'],
     ['|x|', 1, 'smooth', 1],
     ['|x² − 1|', 1, 'corner'],
     ['x^(1/3)', 0, 'steep'],
@@ -180,6 +208,8 @@ test('slopes know when there is none', () => {
     ['x + 2step(x − 1)', 1, 'jump'],
     ['1/x', 0, 'none'],
     ['√x', -1, 'none'],
+    ['√x', 0, 'end'],
+    ['√(1 − x²)', 1, 'end'],
   ]) {
     const found = slopeAt(f(text), x)
     assert.equal(found.kind, kind, `${text} at ${x}`)
@@ -198,6 +228,10 @@ test('zeros are where a curve crosses the axis', () => {
   assert.deepEqual(list('x² − 2', -2, 2), [-1.414214, 1.414214])
   assert.deepEqual(list('x³ − 3x', -2, 2), [-1.732051, 0, 1.732051])
   assert.deepEqual(list('sin(x)', 1, 10), [3.141593, 6.283185, 9.424778])
+  // A zero can be as steep as a wall.
+  assert.deepEqual(list('cbrt(x − 1)', -1, 4), [1])
+  assert.deepEqual(list('x^(1/5)', -1, 2), [0])
+  assert.ok(crosses(f('cbrt(x)'), 0) && !crosses(f('2step(x) − 1'), 0) && !crosses(f('1/x'), 0))
   // It only touches, or it jumps, or it goes around the other way.
   assert.deepEqual(list('x²', -1, 1), [])
   assert.deepEqual(list('1/x', -1, 2), [])
@@ -229,6 +263,19 @@ test('no line runs through a pole, a jump or a gap', () => {
   )
   // With a negative x, x^x has a value at a few single places only.
   assert.equal(draw('x^x').chains.length, 1)
+  // A peak that fits between two places still has its height.
+  for (const [text, high] of [
+    ['e^(−10000(x − 0.25)²)', 1],
+    ['3 − 3e^(−10000(x − 0.25)²)', 3],
+    ['sin(50x)', 1],
+  ])
+    near(max(...draw(text).chains.flatMap((chain) => chain.map(([, y]) => y))), high, 1e-9, text)
+  near(
+    min(...draw('−e^(−10000(x − 0.25)²)').chains.flatMap((chain) => chain.map(([, y]) => y))),
+    -1,
+    1e-9,
+    'dip',
+  )
   // Steep is not broken.
   for (const text of ['x³', 'e^(3x)', '50sin(3x)', 'x^(1/3)', 'atan(50x)'])
     assert.equal(draw(text).chains.length, 1, text)

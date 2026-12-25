@@ -77,9 +77,11 @@ export function sharpen(most = Infinity) {
   if (canvas.width !== size[0] || canvas.height !== size[1]) [canvas.width, canvas.height] = size
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0)
 }
+// A phone has less room around the drawing.
+export const narrow = () => W < 560
 // The buttons and captions get higher when their text wraps or their font arrives.
 export function measure() {
-  const [side, air] = W < 560 ? [22, 18] : [44, 30]
+  const [side, air] = narrow() ? [22, 18] : [44, 30]
   const cover = (row) => canvas.parentElement.querySelector(row).offsetHeight / zoom + air
   margins = { side, top: cover('.draw-tools'), bottom: cover('.draw-bottom') }
 }
@@ -182,11 +184,19 @@ function glide(goal) {
   const now = performance.now(),
     part = 1 - Math.exp(-Math.min(now - last || 16, 32) / 70)
   last = now
-  const far = goal.some((v, i) => Math.abs(v - camera[i]) > (i < 2 ? 0.4 / goal[i + 2] : goal[i] * 0.001))
-  if (!far) return goal
+  const near = goal.every((v, i) => Math.abs(v - camera[i]) <= (i < 2 ? 0.4 / goal[i + 2] : goal[i] * 0.001))
+  if (near) return goal
   cancelAnimationFrame(next)
   next = requestAnimationFrame(redraw)
-  return camera.map((v, i) => v + (goal[i] - v) * part)
+  // Like coming closer to a picture: the scale changes by a factor, and one place stands still. So
+  // the way from x² to e^(8x) is not longer than any other one.
+  const [x, y] = [0, 1].map((i) => {
+    const [middle, scale] = [camera[i], camera[i + 2]],
+      factor = goal[i + 2] / scale,
+      way = Math.abs(factor - 1) < 1e-3 ? part : (factor ** -part - 1) / (1 / factor - 1)
+    return [middle + (goal[i] - middle) * way, scale * factor ** part]
+  })
+  return [x[0], y[0], x[1], y[1]]
 }
 const round = (x) => [1, 2, 5, 10, 20, 50].map((k) => k * 10 ** Math.floor(Math.log10(x)))
 // Dots sit on round numbers, about 28 pixels apart as in Triangles.
@@ -201,18 +211,23 @@ export function spread(dot, scale, room = 45) {
   )
   return dot >= 1 && step * scale > 130 && 2 * dot * scale > room ? 2 * dot : step
 }
+// The first whole step from there on. Too far out, a computer cannot count in steps any more.
+const first = (low, step) => {
+  const i = Math.ceil(low / step)
+  return Number.isSafeInteger(i) ? i : Infinity
+}
 export function ticks(step, low, high) {
   const list = [],
     digits = Math.max(4, Math.ceil(-Math.log10(step)))
-  for (let i = Math.ceil(low / step); i * step <= high; i++)
+  for (let i = first(low, step); i * step <= high; i++)
     list.push([i * step, String(+(i * step).toFixed(digits)).replace('-', '−')])
   return list
 }
 export function dots(stepX, stepY) {
   if (!grid) return
   ctx.beginPath()
-  for (let i = Math.ceil(view.ix(0) / stepX); view.sx(i * stepX) < W; i++)
-    for (let j = Math.ceil(view.iy(H) / stepY); view.sy(j * stepY) > 0; j++) {
+  for (let i = first(view.ix(0), stepX); view.sx(i * stepX) < W; i++)
+    for (let j = first(view.iy(H), stepY); view.sy(j * stepY) > 0; j++) {
       const [x, y] = at(i * stepX, j * stepY)
       ctx.moveTo(x + 1.15, y)
       ctx.arc(x, y, 1.15, 0, 7)
@@ -231,14 +246,16 @@ function drawAxes(xs, ys, names) {
   const x = Math.round(view.sx(0)) + 0.5,
     y = Math.round(view.sy(0)) + 0.5
   if (names) {
-    const [right, up] = [W - 14, top - 18],
+    const [right, up] = [W - 14, top - (narrow() ? 2 : 18)],
       // When an axis is out of sight, its letter stays at the edge with the numbers.
       across = [right - 6, y < top ? top + 21 : Math.min(y, H - bottom - 3) - 19],
       along = [clamp(18, x + 19, W - 18), up + 5]
     arrow([0, y], [right, y])
     arrow([x, H], [x, up])
-    titles.push([names[0], ...across], [names[1], ...along])
-    covered.push([across[0], across[1] + 19, 26, 24], [along[0] - 19, along[1], 24, 20])
+    // Below its axis, the letter x has another place in case a curve runs through the first one.
+    titles.push([names[0], ...across, y < top ? 0 : 38], [names[1], ...along, 0])
+    // The numbers of the y-axis are on its left, or right of its letter when the axis is out of sight.
+    covered.push([across[0], across[1] + 19, 26, 24], [along[0] + (x < 0 ? 22 : -19), along[1], 24, 20])
   } else {
     axis([0, y], [W, y])
     axis([x, 0], [x, H])
@@ -246,7 +263,7 @@ function drawAxes(xs, ys, names) {
   // Long numbers need more room at the left edge.
   ctx.font = small
   const wide = Math.max(24, ...ys.map(([, label]) => ctx.measureText(label).width)),
-    row = clamp(top, y + 15, H - bottom + 12),
+    row = clamp(top, y + 15, H - bottom + (narrow() ? 2 : 12)),
     column = clamp(wide + 6, x - 9, W - 10)
   for (const [v, label] of xs) if (v && view.sx(v) > 16 && view.sx(v) < W - 16) number(label, view.sx(v), row)
   for (const [v, label] of ys)
@@ -258,17 +275,21 @@ export const cover = (x, y, wide, high) => covered.push([x, y, wide, high])
 // The names of the axes come last, so that no curve hides them, and then the numbers. Where a
 // value, a handle, a curve or another number is in the way, the number is left out.
 export function writeNumbers() {
-  for (const title of titles) text(...title, { size: 20, weight: 800 })
-  for (const [label, x, y, align] of numbers) {
-    const middle = align === 'right' ? x - 8 : x
-    const crossed = curves.some((points) =>
+  const crossed = (x, y, wide, high) =>
+    curves.some((points) =>
       points.some(([px, py], i) => {
         const [, before] = points[i - 1] ?? [px, py]
-        return Math.abs(px - middle) < 13 && Math.min(py, before) < y + 9 && Math.max(py, before) > y - 9
+        return Math.abs(px - x) < wide && Math.min(py, before) < y + high && Math.max(py, before) > y - high
       }),
     )
+  for (const [name, x, y, down] of titles) {
+    const moved = down && crossed(x, y, 8, 9) && !crossed(x, y + down, 8, 9)
+    text(name, x, y + (moved ? down : 0), { size: 20, weight: 800 })
+  }
+  for (const [label, x, y, align] of numbers) {
+    const middle = align === 'right' ? x - 8 : x
     if (
-      !crossed &&
+      !crossed(middle, y, 13, 9) &&
       !covered.some(([X, Y, wide, high]) => Math.abs(middle - X) < wide && Math.abs(y - Y) < high)
     ) {
       text(label, x, y, { size: 12.5, weight: 560, color: gray, align })
@@ -373,6 +394,9 @@ export function text(string, x, y, { color = ink, size = 17, weight = 720, align
   ctx.fillStyle = color
   ctx.fillText(string, x, y)
 }
+// Is there still nothing at this place that a text must not touch?
+export const free = (x, y, wide, high) =>
+  !covered.some(([X, Y, w, h]) => Math.abs(x - X) < w + wide && Math.abs(y - Y) < h + high)
 // A value on its own slip of paper, which keeps it readable on top of lines. A
 // `spare` value is left out when it would cover another one or a handle. The result
 // tells whether it is there.
@@ -382,16 +406,12 @@ export function tagWidth(string) {
 }
 export function tag(string, x, y, color, align = 'center', spare = false) {
   const { top, bottom } = margins,
-    w = tagWidth(string)
+    w = tagWidth(string),
+    // Close to the buttons and captions, the drawing fades out.
+    air = narrow() ? 0 : 12
   x = clamp(8, x - w * { left: 0, center: 0.5, right: 1 }[align], W - w - 8)
-  y = clamp(top - 12, y, H - bottom + 14)
-  if (
-    spare &&
-    covered.some(
-      ([X, Y, wide, high]) => Math.abs(x + w / 2 - X) < wide + w / 2 - 12 && Math.abs(y - Y) < high + 6,
-    )
-  )
-    return false
+  y = clamp(top - air, y, H - bottom + 2 + air)
+  if (spare && !free(x + w / 2, y, w / 2 - 12, 6)) return false
   covered.push([x + w / 2, y, w / 2 + 14, 22])
   ctx.beginPath()
   ctx.roundRect(x, y - 14, w, 28, 8)

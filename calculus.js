@@ -24,8 +24,13 @@ import {
   disc,
   cover,
   fillTrack,
+  narrow,
+  text,
+  tag,
+  tagWidth,
+  handle,
 } from './paper.js'
-import { $, show, safe, icon, shell, ask, showCode } from './lesson.js'
+import { $, show, safe, icon, shell, ask, put, showCode } from './lesson.js'
 import {
   Mistake,
   constants,
@@ -38,6 +43,8 @@ import {
   python,
   hasX,
   number,
+  reckon,
+  superscript,
 } from './functions.mjs'
 import { area, poles, slopeAt, trace } from './numeric.mjs'
 import { smooth, sliders, trouble, tables } from './samples.mjs'
@@ -80,9 +87,12 @@ export const start = {
 
 // ── The function ────────────────────────────────────────────────────────────
 let last = {},
-  // While a new function replaces an old one: the old one, and how much of the new one is there
+  // While a new function replaces an old one: the old one, and how much of the new one is there.
+  // People type fast, so the old one can still be on its way itself. `layers` counts how often.
   old = null,
   share = 1,
+  layers = 0,
+  changes = 0,
   // How much of the curve is drawn yet
   grown = 1
 
@@ -99,13 +109,16 @@ export function known(s) {
 export function now(s) {
   const { f } = known(s)
   if (share === 1) return f
-  const p = ease(share, 0, 1)
+  const [before, p] = [old, ease(share, 0, 1)]
   return (x) => {
-    const [u, v] = [old(x), f(x)]
+    const [u, v] = [before(x), f(x)]
     return real(u) ? u + (v - u) * p : v
   }
 }
 export const settled = () => share === 1
+// One picture asks for the same long calculation many times. This is a name for everything that it
+// depends on, so that its result can be kept, but never for too long.
+export const stamp = (s) => [known(s).id, s.from, s.to, share, changes].join('|')
 // The slope at x: a number, or the reason why there is none
 export function slopeOf(s, x) {
   const found = slopeAt(now(s), x)
@@ -115,57 +128,79 @@ export function slopeOf(s, x) {
   return abs(exact - found.slope) < 1e-3 * (1 + abs(exact)) ? { ...found, slope: exact } : found
 }
 
-// The area between two places: as a fraction, by a formula, or by adding up very carefully
+// The area between the two ends: the best number that this page can find, the same as a text if it
+// is a fraction or a part of π, and a formula F if there is one. Or the `gaps` or `poles` that
+// leave no number at all.
 let areas = {}
-export function areaOf(s, from = s.from, to = s.to) {
-  if (share < 1) return { ...area(now(s), from, to), text: '' }
-  const id = [known(s).id, from, to].join('|')
+export function areaOf(s) {
+  const id = stamp(s)
   if (areas[id]) return areas[id]
   if (Object.keys(areas).length > 40) areas = {}
-  const best = area(known(s).f, from, to),
-    fraction = 'value' in best && exactly(polynomial(known(s).own), from, to)
-  return (areas[id] = {
-    ...best,
-    ...(fraction && { value: fraction.v }),
-    text: fraction && fraction.q < 1e4 ? signed(fraction.q ? fraction.p + '/' + fraction.q : fraction.v) : '',
-  })
+  const best = area(now(s), s.from, s.to)
+  return (areas[id] = 'value' in best && share === 1 ? { ...best, ...exactArea(s, best.value) } : best)
+}
+function exactArea(s, sum) {
+  const { own } = known(s),
+    fraction = fractionOf(polynomial(own), s.from, s.to),
+    F = antiderivative(s, sum),
+    [low, high] = F?.ends ?? [NaN, NaN],
+    value = fraction
+      ? fraction.v
+      : // The formula has more digits, unless it takes one large number away from another one.
+        max(abs(low), abs(high)) < 100 * abs(high - low)
+        ? high - low
+        : sum,
+    name = nice(value)
+  return {
+    value,
+    F,
+    text: fraction?.q < 1e4 ? signed(fraction.p + '/' + fraction.q) : name.includes('π') ? name : '',
+  }
 }
 // The exact area as a text. A number that is only close gets a sign for it.
-export function areaText({ value, text }) {
-  if (!real(value)) return '—'
-  const short = +value.toFixed(4)
-  return text || (abs(value - short) < 1e-11 * (1 + abs(value)) ? '' : '≈ ') + small(value)
+export const areaText = ({ value, text }) =>
+  real(value) ? text || (equals([value]) === '=' ? '' : '≈ ') + small(value) : '—'
+// What lies below the x-axis counts as negative. Then people call the result a net area.
+export function areaName(s) {
+  const [low, high] = heights(now(s), s.from, s.to)
+  return low < -1e-6 * (high - low) ? 'net area' : 'area'
 }
 const signed = (n) => String(n).replace('-', '−')
-// The exact area under a polynomial, as a fraction. The powers and the ends have to be fractions.
-function exactly(powers, from, to) {
+// The area under a polynomial. The powers and the ends have to be fractions.
+function fractionOf(powers, from, to) {
   const ends = [from, to].map((x) => number(Math.round(x * 1000), 1000))
   if (!powers || ends.some(({ v }, i) => abs(v - [from, to][i]) > 1e-12)) return null
-  const pair = (n) => (n.q ? [n.p, n.q] : [n.v, 1]),
-    times = (a, b) => number(pair(a)[0] * pair(b)[0], pair(a)[1] * pair(b)[1]),
-    plus = (a, b) => number(pair(a)[0] * pair(b)[1] + pair(b)[0] * pair(a)[1], pair(a)[1] * pair(b)[1])
-  let all = number(0)
-  powers.forEach((power, i) => {
-    const [low, high] = ends.map((x) => Array.from({ length: i + 1 }).reduce((n) => times(n, x), power))
-    all = plus(all, times(plus(high, times(low, number(-1))), number(1, i + 1)))
-  })
+  const all = powers.reduce((all, power, i) => {
+    const [low, high] = ends.map((x) =>
+        Array.from({ length: i + 1 }).reduce((n) => reckon(n, x, '*'), power),
+      ),
+      part = reckon(high, reckon(low, number(-1), '*'), '+')
+    return reckon(all, reckon(part, number(i + 1), '/'), '+')
+  }, number(0))
   return Number.isInteger(all.v) || all.q ? all : null
 }
-// A formula F whose slope is f, but only if it gives the right area here
-export function formula(s) {
+// A formula F whose slope is f, but only if it gives the right area here. With a, b, c and k in it,
+// it is nicer. But some formulas do not work for every number, such as 1/k for k = 0.
+function antiderivative(s, sum) {
   const all = known(s)
-  if (all.F === undefined) {
-    all.F = integrate(all.tree)
-    all.sum = all.F && compile(all.F, Object.fromEntries(all.used.map((name) => [name, s[name]])))
+  all.formulas ??= [all.tree, ...(all.used.length ? [all.own] : [])].map((tree) => integrate(tree))
+  for (const tree of all.formulas) {
+    if (!tree) continue
+    const f = compile(tree, Object.fromEntries(all.used.map((name) => [name, s[name]]))),
+      // Where F has no value itself, such as x·ln(x) at 0, the closest place next to it will do.
+      F = (x) => [0, 1, -1].map((way) => f(x + way * max(4e-16 * abs(x), 1e-150))).find(real) ?? NaN,
+      ends = [s.from, s.to].map(F)
+    if (abs(ends[1] - ends[0] - sum) < 1e-7 * (1 + abs(sum))) return { tree, F, ends }
   }
-  const { F, sum } = all,
-    { value } = areaOf(s)
-  return F && abs(sum(s.to) - sum(s.from) - value) < 1e-7 * (1 + abs(value)) ? { tree: F, F: sum } : null
+  return null
 }
+export const formula = (s) => areaOf(s).F
 // Why there is no number for the area
-export function problem(s, { pole, gap } = areaOf(s)) {
-  if (pole !== undefined) return `No area here: f shoots up or down without end at x = ${nice(pole)}.`
-  return gap && `No area here: f has no value between ${nice(gap[0], 2)} and ${nice(gap[1], 2)}.`
+export function problem(s, { gaps, poles } = areaOf(s)) {
+  const all = (list) => list.slice(0, 2).join(' and ') + (list.length > 2 ? ' and in other places' : '')
+  if (gaps)
+    return `No area here: f has no value ${all(gaps.map((gap) => 'from ' + gap.map((x) => nice(x, 2)).join(' to ')))}.`
+  return poles && `No area here: f shoots up or down without end at x = ${all(poles.map((x) => nice(x)))}.`
 }
 
 // ── Numbers for people ──────────────────────────────────────────────────────
@@ -186,9 +221,7 @@ export function small(n, digits = 4, least = 1e-12) {
   if (!extreme(n, digits, least)) return show(n, digits)
   const [head, power] = n.toExponential(1).split('e')
   return (
-    (abs(+head) === 1 ? signed(head[0] === '-' ? '-' : '') : signed(+head) + '·') +
-    '10' +
-    [...String(+power)].map((d) => (d === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[d])).join('')
+    (abs(+head) === 1 ? signed(head[0] === '-' ? '-' : '') : signed(+head) + '·') + '10' + superscript(+power)
   )
 }
 const extreme = (n, digits, least = 1e-12) =>
@@ -202,15 +235,21 @@ export const equals = (...numbers) =>
   })
     ? '='
     : '≈'
+// An integral as in a book, with its two ends above and below the sign. `inside` is f(x) dx.
+export const integral = (from, to, inside) =>
+  `<span class="integral" role="math" aria-label="Integral from ${from} to ${to} of ${inside}"><span>∫</span><span><sup>${to}</sup><sub>${from}</sub></span> ${inside}</span>`
 // A number inside a longer formula
-export const inside = (n, digits) => (n < 0 ? `(${show(n, digits)})` : show(n, digits))
+export const inside = (n, digits, write = show) => (n < 0 ? `(${write(n, digits)})` : write(n, digits))
 
 // ── The panel ───────────────────────────────────────────────────────────────
 let tab,
   goal = null,
   later,
   // What is wrong with the text in a field
-  faults = {}
+  faults = {},
+  // What people have heard who listen to the page
+  told = '',
+  quiet
 
 const options = (list, group) =>
   list.map(({ name }, i) => `<option value="${group} ${i}">${safe(name)}</option>`).join('')
@@ -223,8 +262,14 @@ const topRow = (withTables, table) => `<div class="function">${
 }
   <span class="tool sq select-wrap" title="Examples">${icon('down')}<select id="examples" aria-label="Examples"><option value="" hidden>Examples</option>
   <optgroup label="Functions">${options(smooth, 'smooth')}</optgroup><optgroup label="With sliders">${options(sliders, 'sliders')}</optgroup><optgroup label="With a problem">${options(trouble, 'trouble')}</optgroup>
-  ${withTables ? `<optgroup label="Tables">${Object.entries(tables).map(([id, { name }]) => `<option value="table ${id}">${name}</option>`)}</optgroup>` : ''}</select></span></div>
-  <p class="note warn oops" id="oops" role="status" hidden></p><div class="constants" id="constants" hidden></div>`
+  ${
+    withTables
+      ? `<optgroup label="Tables">${Object.entries(tables)
+          .map(([id, { name }]) => `<option value="table ${id}">${name}</option>`)
+          .join('')}</optgroup>`
+      : ''
+  }</select></span></div>
+  <p class="note warn oops" id="oops" role="status" hidden></p><p class="unseen" id="told" role="status"></p><div class="constants" id="constants" hidden></div>`
 // A small field for a number. π/2 is fine, too.
 export const field = (id, label) =>
   `<label class="field"><span>${label}</span><input id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="oops"></label>`
@@ -232,7 +277,7 @@ export const field = (id, label) =>
 export const dial = (id, label, low, high, step, mark) =>
   `<div class="param" style="--t:${words[mark]};--mark:${marks[mark]}"><label for="${id}">${label}</label>
   <input class="amount" id="${id}-text" aria-label="${label}, typed" autocomplete="off" spellcheck="false" aria-describedby="oops"><input type="range" id="${id}" min="${low}" max="${high}" step="${step}"></div>`
-export const filmRow = `<div class="film"><div class="timeline"><button class="rewind" id="rewind" aria-label="Back to the start" title="Back to the start">${'%reset'}</button><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Progress of the film"></div>
+const filmRow = `<div class="film"><div class="timeline"><button class="rewind" id="rewind" aria-label="Back to the start" title="Back to the start">${'%reset'}</button><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Progress of the film"></div>
   <button class="primary play" id="play">${'%play'}${'%pause'}<span></span></button></div>`
 
 // Open a part of the lesson. `part` has the look of the lesson, what `update` writes, the
@@ -245,12 +290,13 @@ export function begin(s, part) {
   s.t = 0
   asked = null
   later = clearTimeout(later)
+  quiet = clearTimeout(quiet)
   if (!s.own) Object.assign(s, part.example)
   shell({
     ...part.look(s),
     panel:
       topRow(part.tables, part.plain) + part.panel(s) + filmRow.replace(/%(\w+)/g, (_, name) => icon(name)),
-    actions: `<button class="tool" id="another">Another question</button><button class="tool" id="hint">Show me</button>`,
+    actions: `<button class="tool" id="another">Another question</button><button class="tool" id="show-me">Show me</button>`,
   })
   bindFunction(s)
   $('#play').onclick = () => {
@@ -262,9 +308,11 @@ export function begin(s, part) {
   $('#progress').oninput = (e) => rest(s, (e.target.value / 1000) * tab.film(s).end)
   $('#another').onclick = () => {
     ahead(() => another(s))
-    update(s)
+    // The end of a film can answer a question before anybody has read it.
+    if (s.t && ahead(() => asked.done(s))) rest(s, 0)
+    else update(s)
   }
-  $('#hint').onclick = () => {
+  $('#show-me').onclick = () => {
     const change = ahead(() => question(s).solve(s))
     s.t = 0
     replace(s, change)
@@ -272,6 +320,8 @@ export function begin(s, part) {
   }
   part.bind(s)
   grown = calm.matches ? 1 : 0
+  // Nobody has changed anything yet, so there is nothing to tell.
+  told = null
   update(s)
   if (!grown)
     move((ms) => {
@@ -312,21 +362,29 @@ export const rescue = {
   first: true,
   when: (s) => !!problem(s),
   says: () => 'This area does not exist. Can you move the ends so that it does?',
-  done: (s) => !problem(s) && 'Now f has a value everywhere between the two ends, and there is an area.',
+  done: (s) => !problem(s) && 'Now there is an area between the two ends.',
   solve: (s) => {
-    const { pole, gap } = areaOf(s),
-      [low, high] = gap ?? [pole, pole]
-    // Keep the larger one of the two parts beside the trouble.
-    return high >= s.to || (low > s.from && low - s.from > s.to - high)
-      ? { to: +(low - 0.2).toFixed(1), from: min(s.from, +(low - 1.2).toFixed(1)), own: true }
-      : { from: +(high + 0.2).toFixed(1), to: max(s.to, +(high + 1.2).toFixed(1)), own: true }
+    const { gaps = [], poles = [] } = areaOf(s),
+      { f } = known(s),
+      bad = [...gaps, ...poles.map((x) => [x, x])],
+      wide = max(1, Math.ceil(s.to - s.from)),
+      // The parts between the bad places, a bit away from them. The widest one comes first.
+      free = [...bad, null]
+        .map((next, i) => [
+          i ? Math.ceil(10 * bad[i - 1][1] + 2) / 10 : s.from,
+          next ? Math.floor(10 * next[0] - 2) / 10 : s.to,
+        ])
+        .sort(([a, b], [c, d]) => d - c - (b - a)),
+      // If none of them is any good, look farther to the right and to the left.
+      apart = [1, -1, 2, -2, 3, -3].map((k) => [s.from, s.to].map((x) => +(x + k * wide).toFixed(1))),
+      found = [...free, ...apart].find(([a, b]) => b - a > 0.25 && 'value' in area(f, a, b))
+    return found ? { from: found[0], to: found[1], own: true } : { text: 'x²', from: 0, to: 2, own: true }
   },
 }
 
 function bindFunction(s) {
   $('#examples').onchange = (e) => {
     const [group, i] = e.target.value.split(' ')
-    e.target.value = ''
     faults = {}
     if (group === 'table') return tab.table(s, i)
     const { name, ...values } = groups[group][i]
@@ -335,6 +393,7 @@ function bindFunction(s) {
       Object.assign(s, values, { own: true })
       return tab.leave(s)
     }
+    s.table = ''
     // Another example is a good moment for another question.
     const before = asked,
       solved = ahead(() => before.done(s))
@@ -357,35 +416,54 @@ function bindFunction(s) {
       return update(s)
     }
     if (fx.value === s.text) update(s)
-    else replace(s, { text: fx.value, own: true })
+    else replace(s, { text: fx.value, own: true, table: '' })
   }
   fx.onblur = () => {
     if (!faults.fx) s.text = tidy(s.text)
     update(s)
   }
   fx.onkeydown = (e) => {
-    if (e.key !== 'Enter' || faults.fx) return
+    if (e.key !== 'Enter') return
+    if (faults.fx) return complain(faults.fx, 'fx')
     // Otherwise the button would feel the same key.
     e.preventDefault()
     $('#play').focus()
   }
 }
-const tidy = (text) =>
-  text
-    .trim()
-    .replace(/(?:\^|\*\*) ?([2-9])(?![\d.^/])/g, (_, power) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[power])
-    .replace(/[-–]/g, '−')
-    .replace(/\*/g, '·')
+// The same with nicer signs: x² for x^2. If that is not the same, the text stays as it is.
+export function tidy(text) {
+  const nicer = text
+      .trim()
+      .replaceAll('**', '^')
+      .replace(/\^ ?([2-9])(?![\d.^/])/g, (_, power) => superscript(power))
+      .replace(/[-–]/g, '−')
+      .replace(/\*/g, '·'),
+    [a, b] = [text, nicer].map((text) => {
+      try {
+        return JSON.stringify(read(text).tree)
+      } catch (e) {
+        if (!(e instanceof Mistake)) throw e
+        return ''
+      }
+    })
+  return a === b ? nicer : text
+}
+// Is this example open, with all its numbers?
+const isOpen = (s, { name, ...values }) => Object.entries(values).every(([key, value]) => s[key] === value)
 
 // Put another function in place of this one. The curve and all numbers move over to it.
-export function replace(s, change) {
-  const before = known(s).f
+function replace(s, change) {
+  const before = known(s).f,
+    shown = now(s)
   halt()
   adopt(s)
   Object.assign(s, change)
   grown = 1
+  changes++
   if (known(s).f !== before && !calm.matches) {
-    old = before
+    // The curve on the screen can still be on its way. After a few times, that is too much work.
+    layers = share < 1 && layers < 6 ? layers + 1 : 0
+    old = layers ? shown : before
     share = 0
     move((ms) => {
       share = min(1, share + ms / 600)
@@ -436,11 +514,16 @@ function rest(s, t) {
 // A layer that people switch on and off. What the film has changed is taken over before that.
 export const bindLayer = (s, id) => ($('#' + id).onchange = (e) => touch(s, { [id]: e.target.checked }))
 
-// The number that somebody types
-export function numberOf(text) {
-  const { tree, used } = read(text)
-  if (used.length || hasX(tree)) throw new Mistake('Type a number here, such as 2 or π/2.')
-  const n = compile(tree)(0)
+// The number that somebody types. Calculators write 0.001 as 1E−3.
+function numberOf(text) {
+  const typed = text.trim().replace(/[−–]/g, '-').replace(',', '.')
+  let n = +typed
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(typed)) {
+    // What the reader says about an open bracket helps here as well, but nothing about functions.
+    const strange = /[a-z]/i.test(typed.replace(/pi|sqrt|exp|arc|sin|cos|tan|ln|log|e/gi, ''))
+    if (strange || !/[\dπie]/i.test(typed)) throw new Mistake('Type a number here, such as 2 or π/2.')
+    n = compile(read(typed).tree)(0)
+  }
   if (!real(n)) throw new Mistake('That is not a number.')
   if (abs(n) > 1000) throw new Mistake('That is too far out. Stay between −1000 and 1000.')
   return n
@@ -467,7 +550,12 @@ export function bindField(s, id, value, use) {
     update(s)
   }
   input.onkeydown = (e) => {
-    if (e.key === 'Enter') input.blur()
+    if (e.key !== 'Enter') return
+    if (faults[id]) return complain(faults[id], id)
+    // The next number can follow at once. On a touch screen, the keyboard has to go away.
+    if (matchMedia('(pointer: coarse)').matches) return input.blur()
+    input.value = input.show()
+    input.select()
   }
   input.show = value
 }
@@ -494,6 +582,28 @@ export function bindEnds(s) {
         touch(s, { [id]: n, own: true })
       },
     )
+}
+// Handles for both ends of an area. For waves, they snap to parts of π.
+export function endGrips(s) {
+  const snap = (x) => {
+      const wave = (Math.round((x / PI) * 4) * PI) / 4
+      return /sin|cos|tan/.test(s.text) && abs(wave - x) < 0.06 ? wave : +x.toFixed(1)
+    },
+    beside = (x, way) => +(x + way * 0.1).toFixed(4)
+  return [
+    handle(
+      'Start of the area',
+      marks[0],
+      (x) => touch(s, { from: min(snap(x), beside(s.to, -1)), own: true }),
+      0.1,
+    ),
+    handle(
+      'End of the area',
+      marks[0],
+      (x) => touch(s, { to: max(snap(x), beside(s.from, 1)), own: true }),
+      0.1,
+    ),
+  ]
 }
 
 function writeFunction(s) {
@@ -537,7 +647,7 @@ function update(s) {
   if (!fault) {
     later = clearTimeout(later)
     complain('')
-  } else later ??= setTimeout(() => complain(fault), active === $('#' + id) ? 700 : 0)
+  } else later ??= setTimeout(() => complain(fault, id), active === $('#' + id) ? 700 : 0)
 
   const film = tab.film(s),
     running = goal !== null,
@@ -555,8 +665,15 @@ function update(s) {
   $('#progress').setAttribute('aria-valuetext', Math.round((t / film.end) * 100 || 0) + ' percent')
   fillTrack($('#progress'))
 
+  // The table, the example that is open, or no name at all
+  $('#examples').value = tab.plain
+    ? 'table ' + s.table
+    : (Object.entries(groups)
+        .flatMap(([group, list]) => list.map((example, i) => isOpen(s, example) && `${group} ${i}`))
+        .find(Boolean) ?? '')
+
   const { state, tip, code, warn } = tab.update(s)
-  $('#state').textContent = state
+  put('#state', state)
   $('#state').classList.toggle('alert', !!warn)
   $('#tip').textContent = t ? '' : tip
   showCode(code)
@@ -565,14 +682,38 @@ function update(s) {
     return [says(s), done(s)]
   })
   ask(say, settled() && answer)
+  tell(running)
   repaint()
 }
-function complain(fault) {
+// People who listen to the page hear what a film says, and after every change the result. That
+// comes when everything has been quiet for a moment.
+function tell(running) {
+  const [state, result] = ['#state', '#numbers .formula'].map((what) => $(what)?.innerHTML ?? ''),
+    words = running || !result ? state : `${result}. ${state}`
+  if (told === null) told = words
+  if (words === told) return
+  told = words
+  clearTimeout(quiet)
+  quiet = setTimeout(
+    () => {
+      if ($('#told')) $('#told').innerHTML = words
+    },
+    running ? 0 : 900,
+  )
+}
+function complain(fault, id) {
   const note = $('#oops')
   // The visitor may have left the lesson in the meantime.
   if (!note) return
   note.hidden = !fault
   note.textContent = fault
+  if (!fault) return
+  // It belongs right below the field with the mistake. On large screens the panel is zoomed.
+  const panel = note.offsetParent,
+    [box, row] = [panel, $('#' + id).closest('.function, .field, .param, tr')].map((el) =>
+      el.getBoundingClientRect(),
+    )
+  note.style.top = ((row.bottom - box.top) * panel.offsetHeight) / box.height + 8 + 'px'
 }
 
 // ── Pens ────────────────────────────────────────────────────────────────────
@@ -588,11 +729,22 @@ export function heights(f, from, to, { most = false, floor = true, tame = false 
   // The x-axis belongs to the drawing, unless the curve is far away from it.
   if (floor || low < 2 * (high - low)) low = min(low, 0)
   if (floor || -high < 2 * (high - low)) high = max(high, 0)
-  if (high - low < 1e-6) [low, high] = [low - 1, high + 1]
+  // A flat curve needs some room as well, and a very high one needs more of it.
+  const large = max(abs(low), abs(high))
+  if (high - low < max(1e-6, 1e-9 * large)) {
+    const room = max(1, 1e-3 * large)
+    return [low - room, high + room]
+  }
   return [low, high]
 }
-// The graph of f with its breaks, its holes and the lines that it never touches
-export function graph(f, color = purple, width = 3.5, { from = -Infinity, to = Infinity, dash, bare } = {}) {
+// The graph of f with its breaks, its holes and the lines that it never touches. A `bare` one is
+// only the line, and one that lies `behind` everything leaves the numbers at the axes alone.
+export function graph(
+  f,
+  color = purple,
+  width = 3.5,
+  { from = -Infinity, to = Infinity, dash, bare, behind } = {},
+) {
   const [l, r] = [max(view.ix(0), from), min(view.ix(W), to)]
   if (!(r > l)) return
   const end = l + (r - l) * ease(grown, 0, 1)
@@ -601,7 +753,7 @@ export function graph(f, color = purple, width = 3.5, { from = -Infinity, to = I
   if (!bare)
     for (const x of poles(f, l, end)) line([view.sx(x), 0], [view.sx(x), H], '#aeadc4', 1.4, { dash: [6, 7] })
   const lines = chains.map((points) => ({ points: points.map(([x, y]) => at(x, y)) }))
-  if (dash) lines.forEach(({ points }) => path(points, color, width, { dash }))
+  if (dash || behind) lines.forEach(({ points }) => path(points, color, width, { dash }))
   else shape(lines, color, width)
   if (bare) return
   for (const [x, y] of holes) disc(at(x, y), 5, '#fff', color, 2.5)
@@ -675,14 +827,34 @@ export const under = (f, from, to) =>
       ])
     : []
 
+// A white piece of paper for a text that lies on top of the drawing
+function paper(x, y, wide) {
+  ctx.beginPath()
+  ctx.roundRect(x - 14, y - 18, wide + 28, 36, 10)
+  ctx.fillStyle = '#fffffff5'
+  ctx.fill()
+  ctx.strokeStyle = '#d9d1ff'
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+  cover(x + wide / 2, y, wide / 2 + 30, 28)
+}
+// How many times closer the drawing has come, below the letter of the y-axis
+export function closer(deep) {
+  const times = '× ' + Math.round(10 ** deep),
+    [x, y] = [max(26, margins.side - 14), margins.top + (narrow() ? 38 : 24)]
+  ctx.font = '800 22px DM, Greek, sans-serif'
+  paper(x, y, ctx.measureText(times).width)
+  text(times, x, y + 1, { size: 22, weight: 800, align: 'left' })
+}
 // A calculation on a slip of paper at the top. Every part is a text with a color, and `on`
 // tells how much of it is there. The result has the middle of every part, so that numbers can
-// fly to it.
-export function slip(parts, y = margins.top + 2) {
+// fly to it. It is below the letter of the y-axis.
+export function slip(parts) {
   const fits = (size) => {
     ctx.font = `720 ${size}px DM, Greek, sans-serif`
     return parts.map(({ text }) => ctx.measureText(text).width)
   }
+  const y = margins.top + (narrow() ? 34 : 20)
   let size = 17,
     wide = fits(size),
     all = wide.reduce((a, b) => a + b, 0)
@@ -692,14 +864,7 @@ export function slip(parts, y = margins.top + 2) {
     all = wide.reduce((a, b) => a + b, 0)
   }
   let x = W / 2 - all / 2
-  ctx.beginPath()
-  ctx.roundRect(x - 14, y - 18, all + 28, 36, 10)
-  ctx.fillStyle = '#fffffff5'
-  ctx.fill()
-  ctx.strokeStyle = '#d9d1ff'
-  ctx.lineWidth = 1.4
-  ctx.stroke()
-  cover(W / 2, y, all / 2 + 30, 28)
+  paper(x, y, all)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   return parts.map(({ text, color = ink, on = 1 }, i) => {
@@ -712,8 +877,19 @@ export function slip(parts, y = margins.top + 2) {
     return [x - wide[i] / 2, y]
   })
 }
+// A label that has to be there. It takes the first of these places that is still free.
+export function label(string, color, places) {
+  const write = ([x, y, align], spare) => tag(string, x, y, color, align, spare)
+  if (!places.some((place) => write(place, true))) write(places[0])
+}
+// A label next to a point, on the side where it has room. The letter x stands above the end of
+// its axis.
+export function beside(label, [x, y], color, far = 16) {
+  const right = x + far + tagWidth(label) > W - (abs(y - view.sy(0)) < 40 ? 40 : 8)
+  tag(label, x + (right ? -far : far), y, color, right ? 'right' : 'left')
+}
 // A number on its way from one place to another, with a trail
-export function fly(string, from, to, p, color, size = 17) {
+export function fly(string, from, to, p, color) {
   if (p <= 0 || p >= 1) return
   for (const [late, strong] of [
     [0.09, 0.16],
@@ -724,7 +900,7 @@ export function fly(string, from, to, p, color, size = 17) {
       bend = Math.sin(q * PI) * min(70, abs(to[0] - from[0]) / 4 + 20)
     ctx.save()
     ctx.globalAlpha *= strong
-    ctx.font = `720 ${size}px DM, Greek, sans-serif`
+    ctx.font = '720 17px DM, Greek, sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.lineJoin = 'round'
@@ -750,7 +926,7 @@ ${used.length ? `${used.join(', ')} = ${used.map((name) => +s[name].toFixed(4)).
 height = sp.lambdify(x, f)   # f(x) as an ordinary number`
 }
 // Does f have corners, jumps or odd roots? SymPy adds up such functions very slowly.
-const rugged = (t) =>
+export const rugged = (t) =>
   !!t &&
   (['abs', 'step', 'cbrt'].includes(t.name) ||
     (t.op === '^' && t.b.q % 2 === 1 && hasX(t.a)) ||

@@ -38,6 +38,8 @@ test('what people type means what they expect', () => {
     ['2^3^2', 0, 512],
     ['x^-2', 2, 0.25],
     ['2^-x', 1, 0.5],
+    ['x⁻¹²', 10, 1e-12],
+    ['x¹⁰', 2, 1024],
     ['sin(x)', 1, Math.sin(1)],
     ['sin x', 1, Math.sin(1)],
     ['sin 2x', 1, Math.sin(2)],
@@ -54,8 +56,15 @@ test('what people type means what they expect', () => {
     ['xe^x', 1, Math.E],
     ['ln x', Math.E, 1],
     ['log(x)', 1000, 3],
+    ['log2(x)', 8, 3],
+    ['log_2 x', 8, 3],
+    ['log_3(x)', 9, 2],
+    ['log10(x)', 100, 2],
     ['√x', 9, 3],
     ['√(x+1)', 8, 3],
+    ['√2(x + 1)', 3, 4 * Math.SQRT2],
+    // An x from Word
+    ['𝑥²', 3, 9],
     ['sqrt 2x', 8, 4],
     ['|x − 3|', 1, 2],
     ['2|x|', -3, 6],
@@ -113,7 +122,9 @@ test('mistakes get a short answer that helps', () => {
     ['*x', /missing before ·/],
     ['x + * 2', /missing after \+/],
     ['1/0', /divided by 0/],
-    ['sin^-1(x)', /asin/],
+    ['sin^-1(x)', /arcsin/],
+    ['sin2(x)', /sin\(2x\) or sin\(x\)\^2/],
+    ['x + 🙂', /What does 🙂/],
     ['a + b + c + k', /three letters/],
     ['x!', /What does !/],
     ['12345678x', /too long/],
@@ -249,7 +260,7 @@ test('the slope of an area formula is the function again', () => {
   }
   assert.ok(checked > 5000, String(checked))
   // Nobody can write these areas with the usual functions, or this page does not know how.
-  for (const text of ['e^(−x^2)', 'sin(x)/x', 'x sin(x)', 'e^x/x'])
+  for (const text of ['e^(−x^2)', 'sin(x)/x', 'x^x', 'e^x/x', 'x tan(x)', '1/ln(x)'])
     assert.equal(integrate(read(text).tree), null)
 })
 test('formulas look like the ones in a book', () => {
@@ -266,14 +277,24 @@ test('formulas look like the ones in a book', () => {
     ['1/x^2', '1/x²', '−2/x³', '−1/x'],
     ['sqrt x', '√x', '1/(2√x)', '2x^(3/2)/3'],
     ['sin 2x', 'sin(2x)', '2 cos(2x)', '−cos(2x)/2'],
-    ['a sin(bx)+c', 'a sin(bx) + c', 'ab cos(bx)', '−a cos(bx)/b + cx'],
-    ['e^(-x^2)', 'e^(−x²)', '−2xe^(−x²)', null],
+    ['a sin(bx)+c', 'a sin(bx) + c', 'a·b cos(bx)', 'cx − a cos(bx)/b'],
+    ['e^(-x^2)', 'e^(−x²)', '−2x·e^(−x²)', null],
     ['ln x', 'ln(x)', '1/x', 'x ln(x) − x'],
-    ['ln|x|', 'ln|x|', '1/x', null],
+    ['ln|x|', 'ln|x|', '1/x', 'x ln|x| − x'],
     ['ax^2+bx+c', 'ax² + bx + c', '2ax + b', 'ax³/3 + bx²/2 + cx'],
     ['0.5x^2', '0.5x²', 'x', 'x³/6'],
     ['1/2x', '1/2 · x', '1/2', 'x²/4'],
     ['7', '7', '0', '7x'],
+    ['x e^x', 'x·e^x', 'e^x + x·e^x', '(x − 1)e^x'],
+    ['x sin(x)', 'x sin(x)', 'sin(x) + x cos(x)', 'sin(x) − x cos(x)'],
+    ['(x+1)/(x^2+1)', '(x + 1)/(x² + 1)', '−(x² + 2x − 1)/(x² + 1)²', 'ln|x² + 1|/2 + arctan(x)'],
+    ['1/(x^2-1)', '1/(x² − 1)', '−2x/(x² − 1)²', 'ln|x − 1|/2 − ln|x + 1|/2'],
+    ['x sqrt(x^2+1)', 'x √(x² + 1)', '√(x² + 1) + x²/√(x² + 1)', '(x² + 1)^(3/2)/3'],
+    ['1/sqrt(1-x^2)', '1/√(1 − x²)', 'x/(1 − x²)^(3/2)', 'arcsin(x)'],
+    ['a e^(-kx)', 'a·e^(−kx)', '−a·k·e^(−kx)', '−a·e^(−kx)/k'],
+    ['(x-1)^2', '(x − 1)²', '2x − 2', '(x − 1)³/3'],
+    ['(2x+1)^5', '(2x + 1)⁵', '10(2x + 1)⁴', '(2x + 1)⁶/12'],
+    ['(2x+1)^10', '(2x + 1)¹⁰', '20(2x + 1)⁹', '(2x + 1)¹¹/22'],
   ])
     assert.deepEqual(both(text), wanted, text)
   const set = settle(read('ax^2 + bx + c').tree, { a: 0.5, b: -2, c: 0 })

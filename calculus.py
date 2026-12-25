@@ -10,8 +10,8 @@ def derivative(x: float) -> float:
     return 2*x
 
 
-def slope_from_both_sides(x: float, h: float = 0.001) -> float:
-    """Estimate the derivative like a graphing calculator."""
+def centered_slope(x: float, h: float = 0.001) -> float:
+    """The symmetric difference quotient, which graphing calculators use."""
     return (f(x + h) - f(x - h))/(2*h)
 
 
@@ -21,6 +21,18 @@ def strip_width(n: int, start: float, end: float) -> float:
     return (end - start)/n
 
 
+def left_area(n: int, start: float = 0, end: float = 2) -> float:
+    """The left Riemann sum: every strip is as high as f on its left side."""
+    dx = strip_width(n, start, end)
+    return sum(f(start + i*dx)*dx for i in range(n))
+
+
+def right_area(n: int, start: float = 0, end: float = 2) -> float:
+    """The right Riemann sum: every strip is as high as f on its right side."""
+    dx = strip_width(n, start, end)
+    return sum(f(start + (i + 1)*dx)*dx for i in range(n))
+
+
 def midpoint_area(n: int, start: float = 0, end: float = 2) -> float:
     """Estimate the integral with n strips that are as high as f in their middle."""
     dx = strip_width(n, start, end)
@@ -28,9 +40,8 @@ def midpoint_area(n: int, start: float = 0, end: float = 2) -> float:
 
 
 def trapezoid_area(n: int, start: float = 0, end: float = 2) -> float:
-    """Estimate the integral with n strips that have slanted lids."""
-    dx = strip_width(n, start, end)
-    return sum((f(start + i*dx) + f(start + (i + 1)*dx))/2*dx for i in range(n))
+    """Estimate the integral with n slanted lids. It is halfway between left and right."""
+    return (left_area(n, start, end) + right_area(n, start, end))/2
 
 
 def simpson_area(n: int, start: float = 0, end: float = 2) -> float:
@@ -42,7 +53,9 @@ def simpson_area(n: int, start: float = 0, end: float = 2) -> float:
 
 if __name__ == "__main__":
     print("Exact integral:", 8/3)
+    print("Left:          ", left_area(8))
+    print("Right:         ", right_area(8))
     print("Midpoint:      ", midpoint_area(8))
     print("Trapezoid:     ", trapezoid_area(8))
     print("Simpson:       ", simpson_area(8))
-    print("Slope at 1.5:  ", slope_from_both_sides(1.5))
+    print("Slope at 1.5:  ", centered_slope(1.5))

@@ -15,7 +15,7 @@ export const number = (top, bottom = 1) => {
     [p, q] = [top / shared, bottom / shared]
   return q === 1 ? { op: 'num', v: p } : { op: 'num', v: p / q, p, q }
 }
-export const X = { op: 'x' }
+const X = { op: 'x' }
 const e = { op: 'num', v: Math.E, name: 'e' },
   pi = { op: 'num', v: Math.PI, name: 'π' },
   zero = number(0),
@@ -28,7 +28,7 @@ const plain = (t, v) => t.op === 'num' && !t.name && (v === undefined || t.v ===
 export const hasX = (t) => t.op === 'x' || (!!t.a && hasX(t.a)) || (!!t.b && hasX(t.b))
 
 // Two plain numbers, exact as long as both are fractions
-function reckon(a, b, op) {
+export function reckon(a, b, op) {
   const [x, y] = [parts(a), parts(b)]
   if (x && y && (op !== '/' || y[0])) {
     const n =
@@ -42,39 +42,41 @@ function reckon(a, b, op) {
   return number(op === '+' ? a.v + b.v : op === '*' ? a.v * b.v : a.v / b.v)
 }
 // These build a tree and keep it tidy: they add numbers, drop 0 and 1, and sort products.
-const neg = (a) => (plain(a) ? reckon(a, number(-1), '*') : a.op === 'neg' ? a.a : { op: 'neg', a }),
-  add = (a, b) =>
-    plain(a, 0)
-      ? b
-      : plain(b, 0)
-        ? a
-        : plain(a) && plain(b)
-          ? reckon(a, b, '+')
-          : b.op === 'neg'
-            ? less(a, b.a)
-            : { op: '+', a, b },
-  less = (a, b) =>
-    plain(b, 0)
-      ? a
-      : plain(a, 0)
-        ? neg(b)
-        : plain(a) && plain(b)
-          ? reckon(a, neg(b), '+')
-          : b.op === 'neg'
-            ? add(a, b.a)
-            : { op: '-', a, b },
-  pow = (a, b) =>
-    plain(b, 0)
-      ? one
-      : plain(b, 1)
-        ? a
-        : plain(a) && plain(b) && Number.isInteger(b.v) && b.v > 0
-          ? number(a.v ** b.v)
-          : // (x²)² is x⁴.
-            a.op === '^' && [a.b, b].every((n) => plain(n) && Number.isInteger(n.v))
-            ? pow(a.a, number(a.b.v * b.v))
-            : { op: '^', a, b },
-  call = (name, a) => (name === 'ln' && a.name === 'e' ? one : { op: 'f', name, a })
+const neg = (a) => (plain(a) ? reckon(a, number(-1), '*') : a.op === 'neg' ? a.a : { op: 'neg', a })
+const minus = (t) => t.op === 'neg' || (plain(t) && t.v < 0)
+function add(a, b) {
+  if (plain(a, 0)) return b
+  if (plain(b, 0)) return a
+  if (plain(a) && plain(b)) return reckon(a, b, '+')
+  if (minus(b)) return less(a, neg(b))
+  // Brackets are not needed here, and 1 − x is nicer than −x + 1.
+  if (b.op === '+') return add(add(a, b.a), b.b)
+  if (b.op === '-') return less(add(a, b.a), b.b)
+  if (minus(a)) return less(b, neg(a))
+  return together(a, b, one) ?? { op: '+', a, b }
+}
+function less(a, b) {
+  if (plain(b, 0)) return a
+  if (plain(a, 0)) return neg(b)
+  if (plain(a) && plain(b)) return reckon(a, neg(b), '+')
+  if (minus(b)) return add(a, neg(b))
+  if (b.op === '+') return less(less(a, b.a), b.b)
+  if (b.op === '-') return add(less(a, b.a), b.b)
+  return together(a, b, number(-1)) ?? { op: '-', a, b }
+}
+function pow(a, b) {
+  if (plain(b, 0)) return one
+  if (plain(b, 1)) return a
+  if (plain(b) && Number.isInteger(b.v)) {
+    if (plain(a) && b.v > 0) return number(a.v ** b.v)
+    // (−k)² is k², (x²)² is x⁴, and (√x)² is x.
+    if (a.op === 'neg') return (b.v % 2 ? neg : (t) => t)(pow(a.a, b))
+    if (a.op === '^' && plain(a.b) && Number.isInteger(a.b.v)) return pow(a.a, number(a.b.v * b.v))
+    if (a.name === 'sqrt' && b.v % 2 === 0) return pow(a.a, number(b.v / 2))
+  }
+  return { op: '^', a, b }
+}
+const call = (name, a) => (name === 'ln' && a.name === 'e' ? one : { op: 'f', name, a })
 
 // A product is a sign, the factors above the line and the factors below it.
 function factors(t) {
@@ -85,7 +87,11 @@ function factors(t) {
   if (t.op !== '*' && t.op !== '/') return { sign: 1, top: [t], bottom: [] }
   const [a, b] = [factors(t.a), factors(t.b)],
     [up, down] = t.op === '*' ? [b.top, b.bottom] : [b.bottom, b.top]
-  return { sign: a.sign * b.sign, top: [...a.top, ...up], bottom: [...a.bottom, ...down] }
+  return {
+    sign: a.sign * b.sign,
+    top: [...a.top, ...up],
+    bottom: [...a.bottom, ...down],
+  }
 }
 // Numbers first, then letters that stand for numbers, then x and its powers
 const rank = (t) =>
@@ -98,7 +104,8 @@ function join({ sign, top, bottom }) {
     [bottom, -1],
   ])
     for (const t of list) {
-      let [base, n] = t.op === '^' && plain(t.b) ? [t.a, t.b] : [t, one]
+      let [base, n] =
+        t.op === '^' && plain(t.b) ? [t.a, t.b] : t.name === 'sqrt' ? [t.a, number(1, 2)] : [t, one]
       // (x²)³ is x⁶.
       while (base.op === '^' && [base.b, n].every((n) => plain(n) && Number.isInteger(n.v)))
         [base, n] = [base.a, number(base.b.v * n.v)]
@@ -114,7 +121,12 @@ function join({ sign, top, bottom }) {
   let c = one
   for (const { base, n } of loose) {
     const whole = Number.isInteger(n.v) && Math.abs(n.v) < 20
-    if (!whole) (n.v > 0 ? above : below).push({ op: '^', a: base, b: n.v > 0 ? n : neg(n) })
+    if (!whole)
+      (n.v > 0 ? above : below).push({
+        op: '^',
+        a: base,
+        b: n.v > 0 ? n : neg(n),
+      })
     else for (let i = 0; i < Math.abs(n.v); i++) c = reckon(c, base, n.v > 0 ? '*' : '/')
   }
   if (plain(c, 0)) return zero
@@ -141,6 +153,16 @@ function join({ sign, top, bottom }) {
 }
 const times = (a, b) => join(factors({ op: '*', a, b })),
   over = (a, b) => join(factors({ op: '/', a, b }))
+// 2x·e^x and x·e^x are alike: together they are 3x·e^x. `way` is −1 to take b away.
+function together(a, b, way) {
+  const [p, q] = [a, b].map((t) => {
+    const { sign, top, bottom } = factors(t),
+      only = (which) => [top, bottom].map((list) => list.filter((u) => plain(u) === which)),
+      [[up, down], [above, below]] = [true, false].map(only)
+    return { c: join({ sign, top: up, bottom: down }), rest: join({ sign: 1, top: above, bottom: below }) }
+  })
+  return same(p.rest, q.rest) ? times(reckon(p.c, reckon(q.c, way, '*'), '+'), p.rest) : null
+}
 
 // ── Polynomials ─────────────────────────────────────────────────────────────
 // The numbers before 1, x, x² and so on, when there is nothing else in the function
@@ -170,11 +192,28 @@ function product(a, b) {
   a.forEach((n, i) => b.forEach((m, j) => (all[i + j] = reckon(all[i + j], reckon(n, m, '*'), '+'))))
   return all
 }
-// The highest power goes first.
-const ordered = (list) => list.reduceRight((all, n, i) => add(all, times(n, pow(X, number(i)))), zero)
+// The highest power goes first, but 1 − x² is nicer than −x² + 1.
+const ordered = (list) => {
+  const all = list.map((n, i) => times(n, pow(X, number(i)))).filter((t) => !plain(t, 0)),
+    turned = all.length === 2 && minus(all[1]) && !minus(all[0])
+  if (!all.length) return zero
+  return (turned ? all : all.reverse()).reduce((sum, t) =>
+    minus(t) ? { op: '-', a: sum, b: neg(t) } : { op: '+', a: sum, b: t },
+  )
+}
+// Without its brackets, a function can be shorter: 2x − 2 instead of 2(x − 1). But 10(2x + 1)⁴ stays.
+const shorter = (a, b) => (b && write(b).length < write(a).length ? b : a)
 const tidy = (t) => {
   const list = polynomial(t)
-  return list ? ordered(list) : t
+  return list ? shorter(ordered(list), t) : t
+}
+// The same with whole numbers inside the bracket: (2x − 1)/4 and not x/2 − 1/4
+const whole = (t, by = one) => {
+  const list = polynomial(t)
+  if (!list) return times(t, by)
+  const bottom = list.map((n) => n.q ?? 1).reduce((a, b) => (a * b) / gcd(a, b)),
+    c = number(list.findLast(({ v }) => v)?.v < 0 ? -1 : 1, bottom)
+  return times(c, times(ordered(list.map((n) => reckon(n, c, '/'))), by))
 }
 // A number as somebody writes it: 0.5 stays a half, exactly
 export const exactly = (n) => {
@@ -229,14 +268,6 @@ const work = {
     '·': '*',
     '÷': '/',
     ':': '/',
-    '²': '^2',
-    '³': '^3',
-    '⁴': '^4',
-    '⁵': '^5',
-    '⁶': '^6',
-    '⁷': '^7',
-    '⁸': '^8',
-    '⁹': '^9',
     '½': '(1/2)',
     '⅓': '(1/3)',
     '⅔': '(2/3)',
@@ -247,8 +278,13 @@ const work = {
     π: ' pi ',
     '√': ' sqrt ',
   },
+  // Small raised signs are a power: x² and 10⁻¹²
+  small = '⁻⁰¹²³⁴⁵⁶⁷⁸⁹',
+  lowered = (power) => '^' + [...power].map((c) => '-0123456789'[small.indexOf(c)]).join(''),
   digit = (part) => /^[\d.]/.test(part ?? ''),
   nice = (part) => ({ '-': '−', '*': '·' })[part] ?? part
+
+export const superscript = (n) => [...String(n)].map((c) => small['-0123456789'.indexOf(c)]).join('')
 
 // One letter more, less or different, or two that changed places
 function alike(a, b) {
@@ -286,11 +322,23 @@ function letters(word) {
 
 // Turn text into a tree. `used` are the letters that need a slider.
 export function read(text) {
-  let line = [...String(text).toLowerCase().replaceAll('**', '^')]
+  // Word and some books have letters of their own for math, such as 𝑥.
+  const usual = String(text).replace(/[\u{1D400}-\u{1D7FF}]/gu, (c) => c.normalize('NFKC'))
+  let line = [
+    ...usual
+      .toLowerCase()
+      .replaceAll('**', '^')
+      .replace(/[⁻⁰¹²³⁴-⁹]+/g, lowered),
+  ]
     .map((c) => signs[c] ?? c)
     .join('')
     .replace(/^\s*(?:[a-z]\s*\(\s*[a-z]\s*\)|y)\s*=/, '')
     .replace(/[\s.;,]+$/, '')
+    // log_2 x and log_2(x) are log2(x).
+    .replace(
+      /log_\s*(\d+)\s*(?:([a-z])(?![a-z(])|(?=\())/g,
+      (_, base, x) => 'log' + base + (x ? `(${x})` : ''),
+    )
   if (!line.trim()) throw new Mistake('Type a function, such as x^2 or sin(x).')
   if (line.length > 80) throw new Mistake('That is too long. Up to 80 signs fit here.')
   if (line.includes('=')) throw new Mistake('Type only what stands behind f(x) =, for example x^2 − 3.')
@@ -298,7 +346,7 @@ export function read(text) {
   if (/(^|[^a-z])t($|[^a-z])/.test(line) && !/(^|[^a-z])x($|[^a-z])/.test(line))
     line = line.replace(/(^|[^a-z])t(?![a-z])/g, '$1x')
   const list = []
-  for (const [part] of line.matchAll(/\d+(?:[.,]\d+)?|[.,]\d+|[a-z]+|\S/g))
+  for (const [part] of line.matchAll(/\d+(?:[.,]\d+)?|[.,]\d+|[a-z]+|\S/gu))
     if (/^[a-z]/.test(part)) list.push(...letters(part))
     else if (/^[\d.,]/.test(part)) list.push(part.replace(',', '.'))
     else if ('+-*/^()|'.includes(part)) list.push(part)
@@ -325,6 +373,12 @@ export function read(text) {
     return all
   }
   function term() {
+    // −k·x is −(k·x).
+    if (is('-')) {
+      at++
+      const a = term()
+      return plain(a) ? neg(a) : { op: 'neg', a }
+    }
     let all = signed()
     for (;;) {
       if (is('*') || is('/')) {
@@ -336,7 +390,7 @@ export function read(text) {
       else if (digit(list[at]))
         throw new Mistake(
           list[at - 1] === 'x' && /^[2-9]$/.test(list[at])
-            ? `For ${'x' + small[list[at]]}, type x^${list[at]}.`
+            ? `For x${superscript(list[at])}, type x^${list[at]}.`
             : `Put a sign before ${list[at]}. A number goes before its letter.`,
         )
       else return all
@@ -402,12 +456,18 @@ export function read(text) {
       n = list[++at]
       if (n === '-')
         throw new Mistake(
-          `For the inverse of ${name}, type a${name}(x). For 1 over ${name}, type 1/${name}(x).`,
+          `For the inverse of ${name}, type arc${name}(x). For 1 over ${name}, type 1/${name}(x).`,
         )
       if (!/^[1-9]$/.test(n ?? '')) throw new Mistake(`Write the power after the brackets: ${name}(x)^2.`)
       at++
     }
-    let a
+    // log2(x) has the base 2. But sin2(x) could mean two things, and √2(x + 1) is a product.
+    let a, base
+    if (digit(list[at]) && list[at + 1] === '(' && !/^(sqrt|cbrt)$/.test(name)) {
+      base = list[at++]
+      if (name !== 'log' || !(base > 1) || !Number.isInteger(+base))
+        throw new Mistake(`Do you mean ${name}(${base}x) or ${name}(x)^${base}?`)
+    }
     if (is('(')) {
       at++
       const again = bars
@@ -422,7 +482,7 @@ export function read(text) {
       a = raised()
       while (simple() && !digit(list[at])) a = { op: '*', a, b: raised() }
     }
-    const t = { op: 'f', name, a }
+    const t = base && +base !== 10 ? over(call('ln', a), call('ln', number(+base))) : { op: 'f', name, a }
     return n ? { op: '^', a: t, b: number(+n) } : t
   }
   const tree = sum()
@@ -475,7 +535,14 @@ function slope(t) {
   if (op === '+') return add(u, slope(b))
   if (op === '-') return less(u, slope(b))
   if (op === '*') return add(times(u, b), times(a, slope(b)))
-  if (op === '/') return hasX(b) ? over(less(times(u, b), times(a, slope(b))), pow(b, two)) : over(u, b)
+  if (op === '/') {
+    if (!hasX(b)) return over(u, b)
+    // The quotient rule for a / vⁿ
+    const [v, n] =
+        b.op === '^' && plain(b.b) ? [b.a, b.b] : b.name === 'sqrt' ? [b.a, number(1, 2)] : [b, one],
+      top = less(times(u, v), times(times(n, a), slope(v)))
+    return over(whole(top), pow(v, add(n, one)))
+  }
   if (op === '^') {
     // The power rule and the chain rule
     if (!hasX(b)) return times(times(b, pow(a, less(b, one))), u)
@@ -520,84 +587,230 @@ function straight(u) {
     return !hasX(u.a) ? b.map((n) => times(u.a, n)) : !hasX(u.b) ? a.map((n) => times(u.b, n)) : null
   return hasX(u.b) ? null : a.map((n) => over(n, u.b))
 }
-// A small table like the one in a textbook. Many functions have no such formula, and for others
-// this page does not know it. Then the result is null, and only the number is left.
-export function integrate(t) {
+// The table of a textbook: functions of u whose slope is sin(u), cos(u) and so on
+const lnAbs = (u) => call('ln', call('abs', u)),
+  root = (u) => call('sqrt', u),
+  book = {
+    sin: (u) => neg(call('cos', u)),
+    cos: (u) => call('sin', u),
+    tan: (u) => neg(lnAbs(call('cos', u))),
+    cot: (u) => lnAbs(call('sin', u)),
+    sec: (u) => lnAbs(add(call('sec', u), call('tan', u))),
+    csc: (u) => neg(lnAbs(add(call('csc', u), call('cot', u)))),
+    exp: (u) => call('exp', u),
+    ln: (u) => less(times(u, call('ln', u)), u),
+    log: (u) => less(times(u, call('log', u)), over(u, call('ln', number(10)))),
+    abs: (u) => over(times(u, call('abs', u)), two),
+    step: (u) => times(u, call('step', u)),
+    sqrt: (u) => times(number(2, 3), pow(u, number(3, 2))),
+    cbrt: (u) => times(number(3, 4), pow(u, number(4, 3))),
+    asin: (u) => add(times(u, call('asin', u)), root(less(one, pow(u, two)))),
+    acos: (u) => less(times(u, call('acos', u)), root(less(one, pow(u, two)))),
+    atan: (u) => less(times(u, call('atan', u)), over(call('ln', add(one, pow(u, two))), two)),
+  },
+  // The squares have a table of their own.
+  squares = {
+    sin: (u) => less(over(u, two), over(times(call('sin', u), call('cos', u)), two)),
+    cos: (u) => add(over(u, two), over(times(call('sin', u), call('cos', u)), two)),
+    tan: (u) => less(call('tan', u), u),
+    sec: (u) => call('tan', u),
+    csc: (u) => neg(call('cot', u)),
+  },
+  // u to a fixed power
+  power = (u, n) => (plain(n, -1) ? lnAbs(u) : over(pow(u, add(n, one)), add(n, one)))
+
+// A function whose slope is t. Many functions have no such formula, and for others this page does
+// not find it. Then the result is null, and only the number is left. A step can lead to another
+// area, but not to more than a few.
+export function integrate(t, steps = 4) {
   const list = polynomial(t)
-  if (list) return ordered([zero, ...list.map((n, i) => reckon(n, number(i + 1), '/'))])
+  if (list) return shorter(grown(list), chain(t))
   if (!hasX(t)) return times(t, X)
-  const { op, a, b } = t,
-    log = (u) => call('ln', call('abs', u))
-  if (op === 'x') return over(pow(X, two), two)
-  if (op === 'neg') {
-    const A = integrate(a)
-    return A && neg(A)
-  }
+  const { op, a, b } = t
   if (op === '+' || op === '-') {
-    const [A, B] = [integrate(a), integrate(b)]
+    const [A, B] = [integrate(a, steps), integrate(b, steps)]
     return A && B && (op === '+' ? add : less)(A, B)
   }
-  if (op === '*') {
-    const [n, u] = hasX(a) ? [b, a] : [a, b],
-      A = !hasX(n) && integrate(u)
-    return A ? times(n, A) : null
+  // Numbers and letters wait outside.
+  const { sign, top, bottom } = factors(t),
+    [still, moving] = [(u) => !hasX(u), hasX].map((which) => [top.filter(which), bottom.filter(which)]),
+    c = join({ sign, top: still[0], bottom: still[1] })
+  if (!plain(c, 1)) {
+    const A = integrate(join({ sign: 1, top: moving[0], bottom: moving[1] }), steps)
+    return A && scaled(c, A)
   }
-  if (op === '/') {
-    if (!hasX(b)) {
-      const A = integrate(a)
-      return A && over(A, b)
+  return chain(t) ?? fraction(t) ?? arc(t) ?? waves(t) ?? (steps ? byParts(t, steps - 1) : null)
+}
+// c times a sum, one part after the other
+const scaled = (c, t) =>
+  t.op === '+' || t.op === '-' ? (t.op === '+' ? add : less)(scaled(c, t.a), scaled(c, t.b)) : times(c, t)
+const grown = (list) => ordered([zero, ...list.map((n, i) => reckon(n, number(i + 1), '/'))])
+
+// The chain rule backwards. If t is c · h(u) · u′, and the slope of H is h, then it is c · H(u).
+function chain(t) {
+  // Equal factors come together first, also the ones from inside a bracket.
+  const merged = (t) => join(factors(t)),
+    { sign, top, bottom } = factors(merged(merged(t))),
+    list = [...top.map((part) => [part, 1]), ...bottom.map((part) => [part, -1])]
+  for (const [part, way] of list) {
+    const others = (all) => all.filter((other) => other !== part),
+      rest = join({ sign, top: others(top), bottom: others(bottom) })
+    for (const [u, H] of insides(part, way)) {
+      const c = hasX(u) && ratio(rest, derive(u))
+      if (c) return scaled(c, H)
     }
-    if (hasX(a)) return null
-    if (b.op === '^' && !hasX(b.b)) {
-      const A = integrate(pow(b.a, neg(b.b)))
-      return A && times(a, A)
-    }
-    if (b.op === 'f' && b.name === 'sqrt') {
-      const A = integrate(pow(b.a, number(-1, 2)))
-      return A && times(a, A)
-    }
-    const line = straight(b)
-    if (line) return times(a, over(log(b), line[0]))
-    // 1/(1 + x²)
-    const [n, q] = plain(b.a, 1) ? [b.a, b.b] : [b.b, b.a]
-    return b.op === '+' && plain(n, 1) && q.op === '^' && plain(q.b, 2) && q.a.op === 'x'
-      ? times(a, call('atan', X))
-      : null
+    // sec(x) tan(x) is the slope of sec(x).
+    const c = hasX(part) && ratio(t, derive(part))
+    if (c) return times(c, part)
   }
-  if (op === '^') {
-    const line = straight(a),
-      up = straight(b)
-    if (!hasX(b) && line)
-      return plain(b, -1) ? over(log(a), line[0]) : over(pow(a, add(b, one)), times(add(b, one), line[0]))
-    if (!hasX(a) && up && !plain(a, 1)) return over(t, times(up[0], call('ln', a)))
-    if (a.op !== 'f' || !plain(b, 2)) return null
-    // sin², cos² and sec²
-    const inside = straight(a.a)
-    if (!inside) return null
-    if (a.name === 'sec') return over(call('tan', a.a), inside[0])
-    if (a.name !== 'sin' && a.name !== 'cos') return null
-    const wave = over(times(call('sin', a.a), call('cos', a.a)), times(two, inside[0]))
-    return (a.name === 'sin' ? less : add)(over(X, two), wave)
+  return null
+}
+// All ways to see one factor as h(u), each with its u and its H
+function insides(t, way) {
+  const { op, name, a, b } = t,
+    list = [[t, power(t, number(way))]],
+    up = (u) => (way > 0 ? u : neg(u))
+  if (op === '^' && !hasX(b)) list.unshift([a, power(a, up(b))])
+  if (op === '^' && !hasX(a)) list.unshift([b, over(pow(a, up(b)), times(number(way), call('ln', a)))])
+  if (name === 'sqrt') list.unshift([a, power(a, number(way, 2))])
+  if (name === 'exp') list.unshift([a, times(number(way), call('exp', up(a)))])
+  else if (way > 0 && book[name]) list.unshift([a, book[name](a)])
+  if (way > 0 && op === '^' && plain(b, 2) && squares[a.name]) list.unshift([a.a, squares[a.name](a.a)])
+  return list
+}
+// a over b, but only if there is no x left in it
+function ratio(a, b) {
+  if (plain(b, 0)) return null
+  const c = over(a, b)
+  if (!hasX(c)) return c
+  // 4x + 2 is twice 2x + 1, even if it does not look like that.
+  const [p, q] = [a, b].map((t) => trim(polynomial(t) ?? []))
+  if (!p.length || p.length !== q.length) return null
+  const n = reckon(p.at(-1), q.at(-1), '/')
+  return p.every((m, i) => m.v === reckon(q[i], n, '*').v) ? n : null
+}
+const trim = (list) => list.slice(0, list.findLastIndex(({ v }) => v) + 1)
+
+// One polynomial over another one: a long division, and then the table for what is left
+function fraction(t) {
+  const { sign, top, bottom } = factors(t),
+    [P, Q] = [top, bottom].map((list) => trim(polynomial(list.reduce(times, one)) ?? []))
+  if (!P.length || Q.length < 2 || Q.length > 3) return null
+  const divided = [zero]
+  let rest = P
+  while (rest.length >= Q.length) {
+    const n = reckon(rest.at(-1), Q.at(-1), '/'),
+      up = rest.length - Q.length
+    divided[up] = n
+    rest = trim(rest.slice(0, -1).map((m, i) => reckon(m, neg(reckon(Q[i - up] ?? zero, n, '*')), '+')))
   }
-  const line = straight(a)
-  if (!line) return null
-  const A = {
-    sin: () => neg(call('cos', a)),
-    cos: () => call('sin', a),
-    tan: () => neg(log(call('cos', a))),
-    exp: () => t,
-    ln: () => less(times(a, t), a),
-    abs: () => over(times(a, t), two),
-    step: () => times(a, t),
-    sqrt: () => times(number(2, 3), pow(a, number(3, 2))),
-    cbrt: () => times(number(3, 4), pow(a, number(4, 3))),
-    atan: () => less(times(a, t), over(call('ln', add(one, pow(a, two))), two)),
-  }[t.name]?.()
-  return A ? over(A, line[0]) : null
+  const left = leftOver(rest, Q),
+    all = grown(Array.from(divided, (n) => n ?? zero))
+  return left && (sign < 0 ? neg(add(all, left)) : add(all, left))
+}
+// (m·x + n) over p·x² + q·x + r, or over q·x + r
+function leftOver([n = zero, m = zero], [r, q, p]) {
+  if (!p) return times(over(n, q), lnAbs(ordered([r, q])))
+  const plus = (a, b) => reckon(a, b, '+'),
+    by = (a, b) => reckon(a, b, '*'),
+    // m·x + n is c times the slope of the lower part, and `more` is left.
+    c = reckon(m, by(two, p), '/'),
+    more = plus(n, neg(by(c, q))),
+    logs = times(c, lnAbs(ordered([r, q, p]))),
+    [place, d] = square([r, q, p])
+  // The lower part is p · place².
+  if (!d.v) return less(times(times(two, c), lnAbs(place)), over(more, times(p, place)))
+  if (d.v > 0) return add(logs, times(over(more, times(p, side(d))), call('atan', over(place, side(d)))))
+  const wide = side(neg(d))
+  if (!plain(wide)) return null
+  // It is 0 at two places, and each one has its own logarithm.
+  return [wide, neg(wide)].reduce((all, way) => {
+    const x = plus(way, neg(reckon(q, by(two, p), '/')))
+    return add(all, times(reckon(plus(by(m, x), n), by(by(two, p), way), '/'), lnAbs(less(X, x))))
+  }, zero)
+}
+// p·x² + q·x + r is p · ((x + h)² + d). The result has x + h and d.
+function square([r, q, p]) {
+  const h = reckon(q, reckon(two, p, '*'), '/')
+  return [ordered([h, one]), reckon(reckon(r, p, '/'), neg(reckon(h, h, '*')), '+')]
+}
+// The square root of a number, as a fraction if there is one
+function side(n) {
+  const [top, bottom] = (parts(n) ?? [n.v, 1]).map(Math.sqrt)
+  return Number.isInteger(top) && Number.isInteger(bottom) ? number(top, bottom) : root(n)
+}
+// 1 over the root of p·x² + q·x + r, when the parabola opens down
+function arc(t) {
+  const { sign, top, bottom } = factors(t),
+    [u] = bottom,
+    list = bottom.length === 1 && (u.name === 'sqrt' || (u.op === '^' && plain(u.b, 0.5))) && polynomial(u.a)
+  if (!list || list.length !== 3 || !(list[2].v < 0) || top.some(hasX)) return null
+  const [place, d] = square(list),
+    A = over(call('asin', over(place, side(neg(d)))), side(neg(list[2])))
+  return d.v < 0 ? times(number(sign), A) : null
+}
+
+// e^u and 2^u with a straight line u grow by a fixed share all the time. This is the share.
+function growth(t) {
+  const [u, by] = t.name === 'exp' ? [t.a, one] : t.op === '^' && !hasX(t.a) ? [t.b, call('ln', t.a)] : [],
+    line = u && straight(u)
+  return line ? times(line[0], by) : null
+}
+// A polynomial times e^u, sin(u) or cos(u), and e^u times sin(v) or cos(v). Here, u and v are
+// straight lines. This is the product rule backwards, as often as it takes.
+function waves(t) {
+  const { sign, top, bottom } = factors(t),
+    hard = top.filter((u) => !polynomial(u)),
+    P = polynomial(top.filter((u) => polynomial(u)).reduce(times, number(sign))),
+    [g, other] = hard.toSorted((a, b) => !!growth(b) - !!growth(a))
+  if (bottom.length || !g || hard.length > 2) return null
+  const share = growth(g),
+    wave = (t) => (/^(sin|cos)$/.test(t.name) ? straight(t.a)?.[0] : null)
+  if (other) {
+    const m = P.length < 2 && wave(other)
+    if (!share || !m) return null
+    const [s, k] = ['sin', 'cos'].map((name) => call(name, other.a)),
+      both = other.name === 'sin' ? less(times(share, s), times(m, k)) : add(times(share, k), times(m, s))
+    return times(P[0], over(times(g, both), add(pow(share, two), pow(m, two))))
+  }
+  const m = share ?? wave(g)
+  if (!m) return null
+  // P, its slope, the slope of that one, and so on, each one divided by m once more
+  const list = []
+  for (let row = P; row.length; row = row.slice(1).map((n, i) => reckon(n, number(i + 1), '*')))
+    list.push(over(ordered(row), pow(m, number(list.length + 1))))
+  // The sum of them with these signs, times a function
+  const part = (signs, t) =>
+    whole(
+      list.reduce((all, u, i) => add(all, times(number(signs[i % 4]), u)), zero),
+      t,
+    )
+  if (share) return part([1, -1, 1, -1], g)
+  const [s, k] = ['sin', 'cos'].map((name) => call(name, g.a))
+  return g.name === 'sin'
+    ? add(part([0, 1, 0, -1], s), part([-1, 0, 1, 0], k))
+    : add(part([1, 0, -1, 0], s), part([0, 1, 0, -1], k))
+}
+// The product rule backwards, once: a logarithm or an arcus function goes, and its slope comes. A
+// product with a sum in it becomes two areas.
+function byParts(t, steps) {
+  const { sign, top, bottom } = factors(t),
+    without = (i) => join({ sign, top: top.toSpliced(i, 1), bottom }),
+    i = top.findIndex(({ name }) => /^(ln|log|asin|acos|atan)$/.test(name)),
+    j = top.findIndex(({ op }) => op === '+' || op === '-')
+  if (i >= 0) {
+    const A = integrate(without(i), steps),
+      B = A && integrate(times(A, derive(top[i])), steps)
+    return B && less(times(A, top[i]), B)
+  }
+  if (j < 0) return null
+  const { op, a, b } = top[j],
+    [A, B] = [a, b].map((u) => integrate(times(u, without(j)), steps))
+  return A && B && (op === '+' ? add : less)(A, B)
 }
 
 // ── Writing ─────────────────────────────────────────────────────────────────
-const small = { 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' },
+const titles = { asin: 'arcsin', acos: 'arccos', atan: 'arctan' },
   // How tightly the parts hold together. A looser part needs brackets inside a tighter one.
   holds = (t) =>
     t.op === 'num'
@@ -626,6 +839,8 @@ export function write(t) {
   if (t.op === '*') {
     const [a, b] = [part(t.a, 2), part(t.b, 2.1)],
       word = /^[a-z]{2}/.test(b)
+    // Two letters are no word: a·b and x·e^x, but 2ax.
+    if (/[abcekx]$/.test(a) && /^[abcek](?![a-z])/.test(b)) return a + '·' + b
     // 2x and 3 sin(x), but 2 · 3 and x/2 · x and √x · x
     if (/^\d/.test(b) || /√(?:\d+|[a-zπ])$/.test(a) || /\/[^()]*$/.test(a)) return a + ' · ' + b
     return (
@@ -633,12 +848,14 @@ export function write(t) {
     )
   }
   if (t.op === '^') {
-    const n = plain(t.b) && small[t.b.v]
+    const { v } = t.b,
+      n = plain(t.b) && Number.isInteger(v) && v > 1 && v < 100 && superscript(v)
     if (n && t.a.op === 'f' && !['sqrt', 'abs', 'cbrt'].includes(t.a.name))
-      return `${t.a.name}${n}(${write(t.a.a)})`
+      return `${titles[t.a.name] ?? t.a.name}${n}(${write(t.a.a)})`
     // The root of x³ is not the same as the root of x, three times.
     const low = t.a.name === 'sqrt' ? `(${write(t.a)})` : part(t.a, 5)
     if (n) return low + n
+    if (t.b.p === 1 && t.b.q === 2 && !t.b.dec) return write(call('sqrt', t.a))
     const top = write(t.b)
     return low + '^' + (/^(?:\d+|[a-zπ])$/.test(top) ? top : `(${top})`)
   }
@@ -646,7 +863,7 @@ export function write(t) {
   if (t.name === 'ln' && /^\|[^|]*\|$/.test(inside)) return 'ln' + inside
   if (t.name === 'sqrt') return '√' + (/^(?:\d+|[a-zπ])$/.test(inside) ? inside : `(${inside})`)
   if (t.name === 'abs' && !inside.includes('|')) return `|${inside}|`
-  return `${t.name}(${inside})`
+  return `${titles[t.name] ?? t.name}(${inside})`
 }
 // The same function for SymPy
 export function python(t) {

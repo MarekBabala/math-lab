@@ -1358,8 +1358,34 @@ h1 {
   position: absolute;
   z-index: 3;
   inset: auto 14px auto;
-  top: 72px;
   box-shadow: 0 8px 22px #28205e24;
+}
+/* For people who listen to the page */
+.unseen {
+  position: absolute;
+  clip-path: inset(50%);
+}
+/* An integral sign with its two ends */
+.integral {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.integral > span:first-child {
+  font-size: 1.45em;
+  line-height: 0.8;
+}
+.integral > span + span {
+  display: grid;
+  margin-right: 3px;
+  font-size: 0.72em;
+  line-height: 1.05;
+}
+.integral :is(sup, sub) {
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
 }
 .constants {
   display: grid;
@@ -1503,6 +1529,14 @@ h1 {
   color: #6343dc;
   font-weight: 740;
 }
+/* A division and its result belong together. */
+.data ~ #numbers .facts div:first-child {
+  padding-bottom: 1px;
+}
+.data ~ #numbers .facts div:last-child {
+  padding-top: 0;
+  border-top: 0;
+}
 .even {
   grid-template-columns: 1fr 1fr;
 }
@@ -1555,7 +1589,7 @@ h1 {
 }
 /* In a low window, a dial takes only one row as soon as a, b and c have sliders as well. */
 @media (max-height: 959px) and (min-width: 761px) {
-  .inspector:has(> .constants:not([hidden])) {
+  .inspector:has(> :is(.data, .constants:not([hidden]))) {
     gap: 11px;
     padding-block: 18px;
   }
@@ -1570,6 +1604,12 @@ h1 {
 @media (max-height: 740px) and (min-width: 761px) {
   .inspector:has(> :is(.data, .constants:not([hidden]))) {
     gap: 8px;
+  }
+  .data td {
+    height: 25px;
+  }
+  .data input {
+    height: 22px;
   }
   .display {
     gap: 1px;

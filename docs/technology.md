@@ -9,7 +9,7 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
 | Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
 | Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
-| Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs) |
+| Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
@@ -94,9 +94,26 @@ The letters a, b, c and k stay letters in the tree. A slider only changes the nu
 2. For a polynomial, work with fractions. The area under x² from 0 to 2 is 8/3, not 2.6667.
 3. For any other function, cut the area into 32 pieces and look at 15 places in each. Two different sums come out of these places. Where they are the farthest apart, cut again, until they agree in about 12 digits.
 
-Every tab has a film, and it works like the ones in Equations: the drawing depends only on the time that the film shows. When a hand moves something, the film stops, and what it has changed stays.
+Every tab has a film, and it works like the ones in Equations: the drawing follows the time that the film shows. When a hand moves something, the film stops, and what it has changed stays.
 
-A new function does not just appear, either. For half a second, the page mixes the old curve with the new one, and it measures the mixture for every picture. That is why all the numbers run along.
+A new function does not just appear, either. For 0.6 seconds, the page mixes the old curve with the new one, and it measures the mixture for every picture. That is why all the numbers run along.
+
+The paper moves along as well. From one picture to the next, it always zooms by the same factor. So the way from x² to e^(8x), which is a billion times higher, takes no longer than any other.
+
+A table of measurements has no function between its points. [`table.js`](../table.js) adds up its strips, each with its own width, and never says that a sum is too low or too high, because nobody knows.
+
+### Add an example or a question
+
+The examples are in [`samples.mjs`](../samples.mjs). Each one has a name, a function, two ends and a point, and shows up in the menu of every tab.
+
+Every tab has a list called `tasks`. One question has up to four parts:
+
+- `says` returns the question.
+- `done` returns the answer as soon as the drawing is right.
+- `solve` returns what **Show me** changes.
+- `when` tells for which functions the question makes sense. Leave it out if it always does.
+
+`npm test` tries every question with every example. It fails if one cannot be solved, or if it is solved before anybody has done something.
 
 ### What a calculator does
 
@@ -187,6 +204,6 @@ The first build downloads the exact compiler named in `rust-toolchain.toml` and 
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,300 random functions and the area formulas of 1,100 fit their curves. In 227 films of the Calculus lesson, the pen never gets a wrong number, and each of its questions can be solved. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. In 227 films of the Calculus lesson, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
 | `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |

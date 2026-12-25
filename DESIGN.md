@@ -178,7 +178,7 @@ White paper on a cool, very light gray page, one purple for actions, and three b
 
 - **Orange** (#fa873b), **teal** (#08b5a1) and **violet** (#7757fa): the first, second and third thing in a drawing, always in this order. They are the corners A, B and C, the circles A, B and C, and the sides a, b and c.
 - Words and numbers use the darker partner of each color: #bd4b06, #007d6e and #6343dc. The bright shades are too pale to read as text.
-- In Calculus, each color belongs to a kind of number: orange to heights, slopes and everything that a hand holds, teal to widths and steps, violet to sums and areas. The function itself is purple. Gray parts are an error. An area below the x-axis has stripes, because it counts as negative.
+- In Calculus, each color belongs to a kind of number: orange to heights, the slope of the tangent and everything that a hand holds, teal to widths, steps and the slope between two points, violet to sums, areas and the centered slope. The function itself is purple. Gray parts are an error. An area below the x-axis has stripes, because it counts as negative.
 
 ### Neutral
 
@@ -225,7 +225,7 @@ The first screen holds a whole lesson: the heading, the tabs, the drawing with i
 
 - Up to 820px high: tighter gaps in the heading, the panel and the menu.
 - Up to 899px high: also a smaller heading (28px) and a lower challenge strip.
-- Up to 959px high, in Calculus: when the letters of a function have sliders, the other sliders take one row instead of two.
+- Up to 959px high, in Calculus: when the letters of a function have sliders, the sliders of Slope and Calculator take one row instead of two. The gaps get smaller there, and next to a table as well.
 - Up to 1240px wide: a 220px menu and a 310px panel.
 - Up to 1120px wide: the menu slides in from the side.
 - Up to 760px wide: one column, for phones.
@@ -283,7 +283,7 @@ A number that is worth typing stands in a small field above the slider, and both
 
 ### Function
 
-The first thing in the panel of Calculus: "f(x) =" and a text field, 44px high, with a small arrow for the examples. The drawing follows every key. While the text has a mistake, the last good function stays, and after a short pause a peach note says what to change. The letters a, b, c and k in the text get a slider right below it.
+The first thing in the panel of Calculus: "f(x) =" and a text field, 44px high, with a small arrow for the examples. The drawing follows every key. While the text has a mistake, the last good function stays, and after a short pause a peach note right below the field says what to change. A field for a number does the same. The letters a, b, c and k in the text get a slider right below it.
 
 ### Film
 

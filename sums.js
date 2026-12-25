@@ -19,15 +19,16 @@ import {
   dot,
   text,
   tag,
-  handle,
+  narrow,
 } from './paper.js'
 import { show, formulaBox, measures, facts, put } from './lesson.js'
 import { polynomial } from './functions.mjs'
-import { strips, lid, total, nature } from './numeric.mjs'
+import { strips, lid, total, nature, gauss } from './numeric.mjs'
 import {
   known,
   now,
   areaOf,
+  areaName,
   areaText,
   problem,
   rescue,
@@ -43,12 +44,15 @@ import {
   dial,
   bindDial,
   bindEnds,
+  endGrips,
   begin,
   touch,
   nice,
   small,
   equals,
   inside,
+  integral,
+  rugged,
   pythonStart,
   pythonArea,
   pythonNumber,
@@ -84,8 +88,7 @@ export function openSums(s) {
         .join(''),
       picture:
         'The graph of f with labeled x- and y-axes. Strips between the two ends of the area stand for the area under the curve.',
-      insight:
-        '<h2>Add up thin strips</h2><p>Cut the area into strips, read one height for each of them, and add up height times width. The rule says where to read: at the left end, at the right end or in the middle. The trapezoid takes the average of both ends. For a curve that only climbs, the left sum is too low and the right sum is too high, so the area is trapped between them.</p><p>How far can they be apart? Slide the boxes between the two staircases into one column. It is as wide as one strip, and as tall as the curve climbs: <span class="math">R − L = Δx · (f(to) − f(from))</span>. Cut the strips in half, and the column is half as wide. So both sums close in on one number, the area, and it is written <span class="math">∫ f(x) dx</span>.</p><p>Simpson’s rule puts a parabola on top of every two strips. Its sum is ⅔ of a midpoint sum and ⅓ of a trapezoid sum, both with strips twice as wide. It is not part of the AP course.</p>',
+      insight: `<h2>Add up thin strips</h2><p>Cut the area into strips, read one height for each of them, and add up height times width. That is a <strong>Riemann sum</strong>. The rule says where to read: at the left end, at the right end or in the middle. The trapezoid takes the average of both ends. What lies below the x-axis counts as negative, so the sums give the net area.</p><p>For a curve that only climbs, the left sum is too low and the right sum is too high, so the area is trapped between them. How far can they be apart? Slide the boxes between the two staircases into one column. It is as wide as one strip, and as tall as the curve climbs. For an area from a to b, that is <span class="math">R − L = Δx · (f(b) − f(a))</span>. Cut the strips in half, and the column is half as wide. So both sums close in on one number. It is called the <strong>definite integral</strong>, ${integral('a', 'b', 'f(x) dx')}.</p><p>Simpson’s rule puts a parabola on top of every two strips. Its sum is ⅔ of a midpoint sum and ⅓ of a trapezoid sum, both with strips twice as wide. It is not part of the AP course.</p>`,
     }),
     panel:
       () => `<div class="fields">${field('from', 'from')}${field('to', 'to')}</div><div id="numbers"></div>
@@ -105,7 +108,7 @@ function film(s) {
         : [s.from, (s.from + s.to) / 2, s.to].every((x) => real(f(x)))
   return stairs(s)
     ? { name: 'Squeeze', end: works ? 16 : 0 }
-    : { name: 'Tilt the lid', end: works ? 13.5 : 0 }
+    : { name: s.rule === 'simpson' ? 'Build Simpson' : 'Tilt the lid', end: works ? 13.5 : 0 }
 }
 function bind(s) {
   document.querySelectorAll('[data-rule]').forEach((b) => {
@@ -121,40 +124,17 @@ function bind(s) {
       touch(s, { n })
     },
   )
-  grips = ends(s)
-}
-// Handles for both ends of an area. For waves, they snap to parts of π.
-export function ends(s) {
-  const snap = (x) => {
-      const wave = (round((x / Math.PI) * 4) * Math.PI) / 4
-      return /sin|cos|tan/.test(s.text) && abs(wave - x) < 0.06 ? wave : +x.toFixed(1)
-    },
-    beside = (x, way) => +(x + way * 0.1).toFixed(4)
-  return [
-    handle(
-      'Start of the area',
-      marks[0],
-      (x) => touch(s, { from: min(snap(x), beside(s.to, -1)), own: true }),
-      0.1,
-    ),
-    handle(
-      'End of the area',
-      marks[0],
-      (x) => touch(s, { to: max(snap(x), beside(s.from, 1)), own: true }),
-      0.1,
-    ),
-  ]
+  grips = endGrips(s)
 }
 
 // ── The panel ───────────────────────────────────────────────────────────────
+// Smaller than this, an error is only what rounding leaves.
+const noise = (size) => 1e-12 * (1 + abs(size))
 // Too low or too high, and why. The reason counts only if it fits the error.
-export function verdict(rule, { rises, falls, up, down, line }, off, size, powers) {
-  if (abs(off) < 1e-9 * (1 + abs(size))) {
-    if (line) return 'Exactly right: the curve is a straight line'
-    return rule === 'simpson' && powers && powers.length < 5
-      ? 'Exactly right, as for every polynomial up to x³'
-      : 'Exactly right'
-  }
+function verdict(s, f, list, off, exact) {
+  const { rule, from, to } = s,
+    { rises, falls, up, down, line, breaks } = nature(f, from, to)
+  if (abs(off) < noise(exact)) return 'Exactly right' + exactly(s, f, list)
   const word = off < 0 ? 'Too low' : 'Too high',
     [way, why] =
       {
@@ -172,8 +152,30 @@ export function verdict(rule, { rises, falls, up, down, line }, off, size, power
           (down && [-1, 'f bends down, so it bulges above the slanted lids']),
       }[rule] || []
   if (way === sign(off)) return `${word}: ${why}`
-  if (rule === 'simpson') return `${word}, but only a little: the lids are parabolas`
-  return `${word}, by luck: f ${/left|right/.test(rule) ? 'climbs and falls' : 'bends both ways'} here`
+  if (breaks) return `${word}: no lid can follow the jump of f`
+  if (rule === 'simpson') {
+    // Compared with everything that f encloses, above and below the axis
+    const all = total(strips((x) => abs(f(x)), from, to, 200, 'mid'))
+    return abs(off) < 0.01 * all
+      ? `${word}, but only a little: parabolas follow the curve well`
+      : `${word}: the parabolas cannot follow this curve yet`
+  }
+  // Without a value everywhere, nobody knows what f does.
+  if (line === undefined) return word
+  return /left|right/.test(rule)
+    ? `${word}, by luck: f climbs and falls here`
+    : `${word}, by luck: f bends both ways here`
+}
+// Is every single strip right, or do their errors cancel each other?
+function exactly(s, f, list) {
+  const powers = polynomial(known(s).own)
+  if (powers?.length < 3 && /mid|trap|simpson/.test(s.rule)) return ': the curve is a straight line'
+  if (powers?.length < 5 && s.rule === 'simpson') return ', as for every polynomial up to x³'
+  const each = list.every(({ a, b, area }) => {
+    const { value } = gauss(f, a, b)
+    return abs(area - value) < noise(value)
+  })
+  return each ? ', in every single strip' : ', because the errors of the strips cancel each other'
 }
 const stairCaptions = [
     [0, () => 'Left sum: every strip is as high as its left end'],
@@ -184,11 +186,11 @@ const stairCaptions = [
       8,
       (rise) =>
         abs(rise) < 1e-9
-          ? 'Boxes that go down cancel boxes that go up'
+          ? 'R − L is 0 here. But both sums can still be off'
           : `One column, one strip wide and as tall as f ${rise > 0 ? 'climbs' : 'falls'}`,
     ],
     [9.8, () => 'Strips half as wide make a column half as wide'],
-    [14.7, () => 'Both sums close in on one number: the area'],
+    [14.7, (rise, name) => `Both sums close in on one number: the ${name}`],
   ],
   lidCaptions = [
     [0, () => 'One strip with a flat lid, as high as the middle'],
@@ -196,7 +198,7 @@ const stairCaptions = [
     [4.8, () => 'The trapezoid has a slanted lid from one end to the other'],
     [7, () => 'Lift the first lid one third of the way to the other'],
     [9.6, () => 'Bend it through the three points: the area stays the same'],
-    [11.3, () => 'So the middle counts four times, and each end once'],
+    [11.3, () => '⅔ of M and ⅓ of T: the middle counts four times, each end once'],
   ]
 
 function update(s) {
@@ -209,27 +211,32 @@ function update(s) {
     sum = issue ? NaN : total(list),
     off = sum - best.value,
     half = total(strips(f, from, to, 2 * n, rule)) - best.value,
-    exact = ['Exact area', areaText(best), ink],
-    error = (off) => (real(off) ? small(abs(off) < 1e-12 * (1 + abs(best.value)) ? 0 : off) : '—')
+    name = areaName(s),
+    exact = ['Exact ' + name, areaText(best), ink],
+    error = (off) => (real(off) ? small(abs(off) < noise(best.value) ? 0 : off) : '—')
   let numbers
   if (t && stairs(s)) {
     const { name, value, L, R } = stairNumbers(s, f)
     numbers =
       big(name, value) +
       measures(['Left', real(L) ? small(L) : '…', words[2]], ['Right', real(R) ? small(R) : '…', words[2]]) +
-      facts(['Exact area', areaText(best)])
+      facts(exact)
   } else if (t) {
     const { name, value } = lidNumbers(s, f)
-    numbers = big(name, value) + measures(exact, ['Error', error(value - best.value), gray])
+    // An empty row keeps everything below it in its place.
+    numbers =
+      big(name, value) +
+      measures(exact, ['Error', error(value - best.value), gray]) +
+      facts(['&nbsp;', '&nbsp;'])
   } else
     numbers =
       big(letters[rule] + low(n), sum) +
       measures(exact, ['Error', error(off), gray]) +
       facts([
         'Twice as many strips',
-        !real(half / off) || abs(off) < 1e-11 * (1 + abs(sum))
+        !real(half / off) || abs(off) < 10 * noise(best.value)
           ? '—'
-          : abs(half) < 1e-13
+          : abs(half) < noise(best.value)
             ? 'no error'
             : `error ÷ ${show(abs(off / half), 1)}`,
       ])
@@ -245,10 +252,10 @@ function update(s) {
   const warn = !!state
   if (!state && t) {
     const [, say] = (stairs(s) ? stairCaptions : lidCaptions).findLast(([start]) => start <= t)
-    state = say(f(to) - f(from))
+    state = say(f(to) - f(from), name)
   }
   return {
-    state: state || verdict(rule, nature(f, from, to), off, sum, polynomial(known(s).own)),
+    state: state || verdict(s, f, list, off, best.value),
     warn,
     tip: warn ? '' : 'Drag both ends',
     code: sumsCode(s),
@@ -291,8 +298,9 @@ export function drawSums(s) {
     [bottom, top] = heights(f, from, to),
     tall = top - bottom,
     // The film needs room for its column and for its calculation.
-    right = t && stairs(s) ? (to - from) / few(s) + room * 0.7 : 0
-  sheet([from - room, to + max(room, right)], [bottom - tall * 0.16, top + tall * (t ? 0.34 : 0.16)], {
+    right = t && stairs(s) ? (to - from) / few(s) + room * 0.7 : 0,
+    [below, above] = [narrow() ? 0.2 : 0.16, t ? 0.34 : 0.16]
+  sheet([from - room, to + max(room, right)], [bottom - tall * below, top + tall * above], {
     names: ['x', 'y'],
   })
   if (!drawn()) {
@@ -339,10 +347,11 @@ function drawStrips(s, f, bare) {
   if (wide > 46 && list[0].spots.length < 2)
     for (const [x, y] of spots) {
       const [px, py] = at(x, y)
-      text(show(y, 2), px, py + (y < 0 ? 19 : -19), { size: 14, color: words[0] })
+      // Below the axis, a 0 would be in the row of the numbers.
+      text(show(y, 2), px, py + (y < -0.005 ? 19 : -19), { size: 14, color: words[0] })
     }
-  // Under a lid of Simpson there are two strips.
-  const { a, b } = list[list.length >> 1] ?? {},
+  // Below a strip that stands on the axis there is room. Under a lid of Simpson there are two strips.
+  const { a, b } = list.slice(list.length >> 1).find(({ area }) => area > 0) ?? list[list.length >> 1] ?? {},
     end = s.rule === 'simpson' ? (a + b) / 2 : b
   if (view.sx(end) - view.sx(a) > 40) bracket(a, end, width(end - a))
 }
@@ -453,7 +462,11 @@ function squeeze(s, f) {
     }
   }
   graph(f)
-  if (t > 8 && !split) bracket(to, to + thin, width(thin), max(view.sy(0), view.sy(f(from)), view.sy(f(to))))
+  if (t > 8 && !split) {
+    // On a phone, there is no room for the name next to the end of the area.
+    const label = narrow() ? small(thin, 3) : width(thin)
+    bracket(to, to + thin, label, max(view.sy(0), view.sy(f(from)), view.sy(f(to))))
+  }
   if (t > 8) {
     const wide = thin * (2 - p),
       all = abs(rises) < 1e-12 ? 0 : wide * rises
@@ -651,26 +664,28 @@ function weigh({ t, from, to }, spots, sum) {
 const errorOf = (s, rule = s.rule, n = count(s)) =>
     total(strips(known(s).f, s.from, s.to, n, rule)) - (areaOf(s).value ?? NaN),
   size = (s) => 1e-3 * (1 + abs(areaOf(s).value)),
+  // The slider goes up to 100 strips.
+  fewest = (s) => {
+    let n = 1
+    while (n < 101 && !(abs(errorOf(s, 'left', n)) < 0.1)) n++
+    return n
+  },
   // The rule with the smallest error for four strips
   closest = (s) =>
     Object.keys(names).reduce((a, b) => (abs(errorOf(s, b, 4)) < abs(errorOf(s, a, 4)) ? b : a))
 const tasks = [
   rescue,
   {
-    when: (s) => abs(errorOf(s, 'left', 4)) > 0.1,
+    when: (s) => abs(errorOf(s, 'left', 4)) > 0.1 && fewest(s) < 101,
     says: () => 'How many strips does the Left sum need to be less than 0.1 off?',
     done: (s) => {
-      if (s.rule !== 'left' || !(abs(errorOf(s)) < 0.1)) return false
+      if (s.rule !== 'left' || !(abs(errorOf(s)) < 0.1 && abs(errorOf(s, 'left', 4)) > 0.1)) return false
       const { f } = known(s),
         { rises, falls } = nature(f, s.from, s.to),
         sure = Math.ceil(((s.to - s.from) * abs(f(s.to) - f(s.from))) / 0.1 - 1e-9)
-      return `${s.n} strips will do: ${small(abs(errorOf(s)))} off.${rises || falls ? ` You could know it before: with ${sure} strips, the whole column is only 0.1.` : ''}`
+      return `${s.n} strips will do: ${small(abs(errorOf(s)))} off.${(rises || falls) && real(sure) ? ` You could know it before: with ${sure} strips, the whole column is only 0.1.` : ''}`
     },
-    solve: (s) => {
-      let n = 1
-      while (n < 1000 && !(abs(errorOf(s, 'left', n)) < 0.1)) n++
-      return { rule: 'left', n }
-    },
+    solve: (s) => ({ rule: 'left', n: fewest(s) }),
   },
   {
     when: (s) => !problem(s),
@@ -732,7 +747,7 @@ if n % 2 == 0:
 
 ${pythonArea(s)}
 
-print("Exact:     ", area(start, end))
+print("${rugged(known(s).tree) ? 'A million strips:' : 'Exact:     '}", area(start, end))
 print("Right - Left =", dx, "* (", ys[-1], "-", ys[0], ") =", dx * (ys[-1] - ys[0]))`
 }`
 }

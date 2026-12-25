@@ -27,7 +27,7 @@ let grips
 
 const ruleOf = (s) => (names[s.rule] ? s.rule : 'trap')
 // The strips between the measurements. Each one has its own width.
-export const rowsOf = (points, rule) =>
+const rowsOf = (points, rule) =>
   points.slice(1).map(([b, r], i) => {
     const [a, l] = points[i],
       height = { left: l, right: r, trap: (l + r) / 2 }[rule]
@@ -47,7 +47,7 @@ export const pickTable = (s, name) => {
 }
 
 export function openTable(s) {
-  const { name, names: letters, units, unit, words: says } = tables[s.table],
+  const { name, names: letters, units, unit, slope, words: says } = tables[s.table],
     points = s.points[s.table]
   begin(s, {
     plain: name,
@@ -64,10 +64,10 @@ export function openTable(s) {
           .map(([rule, name]) => `<button class="tool" data-rule="${rule}">${name}</button>`)
           .join('') + layer('slopes', 'Slopes', marks[1], s.slopes),
       picture: `A graph with labeled axes: ${says[0]} across and ${says[1]} up. Strips of different widths stand between the measured points.`,
-      insight: `<h2>A table is all you know</h2><p>Between two measurements anything could happen. So you cannot say whether a sum is too low or too high, unless you know that the values only climb or only fall. The trapezoid sum is always the average of the left and the right sum.</p><p>Every strip has its own width, so multiply each height by its own Δt. The unit of the area is the product of both units: ${says[1]} times ${says[0]} gives ${unit}. There is no midpoint sum here, because nobody measured in the middle.</p><p>The slope between two rows is the change in ${letters[1]} divided by the change in ${letters[0]}. On an exam, write down that division, not only its result.</p>`,
+      insight: `<h2>A table is all you know</h2><p>Between two measurements anything could happen. So you cannot say whether a sum is too low or too high, unless you know that the values only climb or only fall. The trapezoid sum is always the average of the left and the right sum.</p><p>Every strip has its own width, so multiply each height by its own Δt. The unit of the area is the product of both units: ${says[1]} times ${says[0]} gives ${unit}. There is no midpoint sum here, because nobody measured in the middle.</p><p>The slope between two rows is the change in ${letters[1]} divided by the change in ${letters[0]}, so its unit is ${slope}. On an exam, write down that division and the unit, not only a number.</p>`,
     }),
     panel:
-      () => `<table class="data"><thead><tr><th>${letters[0]} <small>${units[0]}</small></th><th>${letters[1]} <small>${units[1]}</small></th><th>Δ${letters[0]}</th><th>strip</th></tr></thead><tbody>${points
+      () => `<table class="data"><thead><tr><th>${letters[0]} <small>${units[0]}</small></th><th>${letters[1]} <small>${units[1]}</small></th><th>Δ${letters[0]}</th><th>area</th></tr></thead><tbody>${points
         .map(
           (_, i) =>
             `<tr><td><input id="t-${i}" aria-label="${letters[0]}, row ${i + 1}" autocomplete="off"></td><td><input id="y-${i}" aria-label="${letters[1]}, row ${i + 1}" autocomplete="off"></td><td></td><td></td></tr>`,
@@ -145,7 +145,7 @@ function bind(s) {
 
 const moment = (s, i, from = 0) => clamp(0, s.t - 0.2 - 1.1 * i - from, 1)
 function update(s) {
-  const { names: letters, story, unit, units } = tables[s.table],
+  const { story, unit, units, slope } = tables[s.table],
     points = s.points[s.table],
     rule = ruleOf(s),
     rows = rowsOf(points, rule),
@@ -164,11 +164,15 @@ function update(s) {
   const steepest = rows.reduce((best, row) =>
       abs(row.r - row.l) / (row.b - row.a) > abs(best.r - best.l) / (best.b - best.a) ? row : best,
     ),
+    [taken, slopeThere] = division(steepest).split(/ (?=[=≈])/),
     done = !s.t || s.t > rows.length * 1.1 + 0.9
   put(
     '#numbers',
     formulaBox(`${names[rule]}: <em>${done ? show(sum) : '…'}</em> ${unit}`, 25) +
-      facts([`Steepest: ${show(steepest.a)} to ${show(steepest.b)}`, division(steepest)]),
+      facts(
+        [`Steepest: ${show(steepest.a)} to ${show(steepest.b)}`, taken],
+        ['Slope there', `${slopeThere.replace('= ', '')} ${slope}`],
+      ),
   )
   return {
     state: s.t ? `Height in ${units[1]} times width in ${units[0]} gives ${unit}` : story,
@@ -270,10 +274,18 @@ const tasks = [
     says: (s) =>
       s.table === 'tank'
         ? 'How many liters flow in? Use the trapezoids.'
-        : 'How far does the car get? Use the trapezoids.',
-    done: (s) =>
-      s.rule === 'trap' &&
-      `About ${show(sumOf(pointsOf(s), 'trap'))} ${tables[s.table].unit}. Every strip has its own width, so every height is multiplied by its own Δt.`,
+        : 'How far from the start is the car at the end? Use the trapezoids.',
+    done: (s) => {
+      const about = `About ${show(sumOf(pointsOf(s), 'trap'))} ${tables[s.table].unit}`,
+        back = s.table === 'car' && pointsOf(s).some(([, v]) => v < 0)
+      return (
+        s.rule === 'trap' &&
+        (back
+          ? about +
+            '. That is the displacement. The car drives farther than that, because it also comes back.'
+          : about + '. Every strip has its own width, so every height is multiplied by its own Δt.')
+      )
+    },
     solve: () => ({ rule: 'trap' }),
   },
   {
@@ -298,7 +310,7 @@ const tasks = [
       const [first] = rowsOf(pointsOf(s), 'trap')
       return (
         s.slopes &&
-        `The change up divided by the change across. In the first strip: ${division(first, `(${show(first.b)} − ${inside(first.a)})`)}.`
+        `The change up divided by the change across. In the first strip: ${division(first, `(${show(first.b)} − ${inside(first.a)})`)} ${tables[s.table].slope}.`
       )
     },
     solve: () => ({ slopes: true }),
@@ -325,7 +337,7 @@ const tasks = [
     says: () => 'Can you make the car end where it started?',
     done: (s) =>
       ruleOf(s) === 'trap' &&
-      abs(sumOf(pointsOf(s), 'trap')) <= 0.5 &&
+      abs(sumOf(pointsOf(s), 'trap')) < 0.005 &&
       'A sum of 0 means that it is back. It has still been driving: the way back counts as negative.',
     solve: (s) => ({
       rule: 'trap',

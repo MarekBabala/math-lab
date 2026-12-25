@@ -5,7 +5,6 @@ import {
   words,
   clamp,
   ease,
-  W,
   H,
   view,
   margins,
@@ -16,18 +15,21 @@ import {
   disc,
   dot,
   text,
-  tag,
+  tagWidth,
+  free,
   handle,
 } from './paper.js'
 import { show, layer, formulaBox, facts, put } from './lesson.js'
 import { write } from './functions.mjs'
-import { panel, turns } from './numeric.mjs'
-import { ends } from './sums.js'
+import { gauss, turns } from './numeric.mjs'
 import {
   known,
   now,
   settled,
+  stamp,
   areaOf,
+  areaName,
+  slopeOf,
   formula,
   problem,
   rescue,
@@ -41,12 +43,15 @@ import {
   bindDial,
   bindLayer,
   bindEnds,
+  endGrips,
   begin,
   touch,
   nice,
   small,
   equals,
   inside,
+  integral,
+  beside,
   playing,
   pythonStart,
   pythonArea,
@@ -64,30 +69,36 @@ const room = (s) => 0.22 * (s.to - s.from)
 // The area so far as a function. It is added up once in small pieces, to both sides of the start.
 let saved = {}
 function soFar(s) {
+  const id = stamp(s)
+  if (saved.id === id) return saved.g
   const f = now(s),
-    id = [known(s).id, s.from, s.to].join('|')
-  if (settled() && saved.id === id) return saved.g
-  const parts = 160,
+    parts = 160,
     step = (s.to - s.from) / parts,
+    // Between the two ends there is an area, so one missing place does not matter.
+    heightAt = (x) => {
+      const y = f(x)
+      return real(y) || x < s.from ? y : 0
+    },
+    piece = (a, b) => gauss(heightAt, a, b, { good: 1e-10, least: 1, most: 60 }).value,
     collect = (way, count) => {
       const list = [0]
       for (let i = 0; i < count; i++) {
         const a = s.from + way * i * step
-        list.push(list[i] + panel(f, a, a + way * step).value)
+        list.push(list[i] + piece(a, a + way * step))
       }
       return list
     },
     right = collect(1, parts),
-    left = collect(-1, Math.ceil((room(s) * 1.3) / step)),
+    left = collect(-1, Math.ceil((room(s) * 1.8) / step)),
     g = (x) => {
       const way = x < s.from ? -1 : 1,
         list = way < 0 ? left : right,
         i = Math.floor((way * (x - s.from)) / step + 1e-9),
         a = s.from + way * i * step
       if (i >= list.length) return NaN
-      return abs(x - a) < 1e-12 ? list[i] : list[i] + panel(f, a, x).value
+      return abs(x - a) < 1e-12 ? list[i] : list[i] + piece(a, x)
     }
-  if (settled()) saved = { id, g }
+  saved = { id, g }
   return g
 }
 
@@ -129,8 +140,7 @@ export function openSoFar(s) {
       tools: layer('family', 'Other starts: + C', marks[2], s.family),
       picture:
         'Two graphs with the same x-axis. The upper one is f, with the area from the start up to x. The lower one is g, which shows how large that area is.',
-      insight:
-        '<h2>The area has a speed</h2><p>Let g(x) be the area under f from the start up to x. Move x a tiny step dx to the right, and g gets one more thin strip: f(x) tall and dx wide. So g grows as fast as f is high. The slope of g is the height of f, or in symbols <span class="math">g′(x) = f(x)</span>. This is the Fundamental Theorem of Calculus.</p><p>It lets you read g from f. Where f is above the axis, g climbs. Where f crosses the axis on its way down, g has a peak. To the left of the start, g counts backwards.</p><p>And it gives the area under a whole curve at once. Find any function F whose slope is f. Then the area is <span class="math">F(to) − F(from)</span>, without a single strip. All such functions differ only by a constant C, and it cancels in the subtraction. Not every function has such a formula. The area under <span class="math">e^(−x²)</span> is a number, but the usual functions cannot write its F.</p>',
+      insight: `<h2>How fast the area grows</h2><p>Let g(x) be the area under f from the start a up to x. In a book, that is ${integral('a', 'x', 'f(t) dt')}. Move x a tiny step dx to the right, and g gets one more thin strip: f(x) tall and dx wide. So g grows as fast as f is high. The slope of g is the height of f, <span class="math">g′(x) = f(x)</span>, wherever f is continuous. This is the <strong>Fundamental Theorem of Calculus</strong>.</p><p>It lets you read g from f. Where f is above the axis, g climbs. Where f crosses the axis on its way down, g has a peak. What lies below the axis counts as negative. To the left of the start, g counts backwards.</p><p>And it gives a whole net area at once. Find any function F whose slope is f, an <strong>antiderivative</strong>. Then the area from a to b is <span class="math">F(b) − F(a)</span>, without a single strip. Two antiderivatives of f differ only by a constant C, and it cancels in the subtraction. Not every function has an F that the usual functions can write. The area under <span class="math">e^(−x²)</span> is a number, but nobody can write its F with them.</p>`,
     }),
     panel:
       () => `<div class="fields">${field('from', 'from')}${field('to', 'to')}</div><div id="numbers"></div>
@@ -157,11 +167,14 @@ function bind(s) {
     {
       scale: (x) => (x - span()[0]) / (span()[1] - span()[0]),
       back: (p) => keep(+(span()[0] + p * (span()[1] - span()[0])).toFixed(2)),
-      text: (x) => nice(s.t ? +x.toFixed(2) : x),
+      text: (x) => nice(x, playing() ? 2 : 4),
     },
   )
   bindLayer(s, 'family')
-  grips = [...ends(s), handle('Area up to here', marks[0], (x) => touch(s, { x: keep(+x.toFixed(2)) }), 0.05)]
+  grips = [
+    ...endGrips(s),
+    handle('Area up to here', marks[0], (x) => touch(s, { x: keep(+x.toFixed(2)) }), 0.05),
+  ]
 }
 
 function update(s) {
@@ -170,18 +183,21 @@ function update(s) {
   const { x, waits, over } = look(s),
     f = now(s),
     y = f(x),
+    // On the axis, the film tells what comes next.
+    next = abs(y) < 1e-9 ? f(x + 1e-3 * (s.to - s.from)) : y,
     area = issue ? NaN : soFar(s)(x),
     F = !issue && settled() && formula(s),
-    name = `g(${nice(x, playing() ? 2 : 4)})`,
+    digits = playing() ? 2 : 4,
+    name = `g(${nice(x, digits)})`,
     value = small(area)
   put(
     '#numbers',
     formulaBox(`${name} ${equals([area])} <em>${value}</em>`, max(15, name.length + value.length + 3)) +
       facts(
         ['Height of f, slope of g', `<span style="color:${words[0]}">${show(y, 4)}</span>`],
-        ['Antiderivative F', F ? write(F.tree) : issue || !settled() ? '—' : 'no formula known'],
+        ['Antiderivative F', F ? write(F.tree) : issue || !settled() ? '—' : 'none found'],
         ...(F
-          ? [[`F(${nice(x, 2)}) − F(${nice(s.from, 2)})`, `${show(F.F(x), 4)} − ${inside(F.F(s.from), 4)}`]]
+          ? [[`F(${nice(x, digits)}) − F(${nice(s.from)})`, `${show(F.F(x), 4)} − ${inside(F.F(s.from), 4)}`]]
           : []),
       ),
   )
@@ -190,17 +206,41 @@ function update(s) {
     (!s.t
       ? s.family
         ? 'Another start moves g up or down, but its slope stays'
-        : 'The height of f is the slope of g'
+        : slopeOf(s, x).kind === 'jump'
+          ? 'f jumps here, so g has a corner and no slope'
+          : 'The height of f is the slope of g'
       : over
-        ? 'At the end, g is the whole area: F(to) − F(from)'
+        ? `At the end, g is the whole ${areaName(s)}${F ? `: F(${nice(s.to, 2)}) − F(${nice(s.from, 2)})` : ''}`
         : waits !== null
           ? 'f crosses the axis here, so g turns around'
-          : y > 0
+          : next > 0
             ? 'f is above the axis: the area grows, and g climbs'
             : 'f is below the axis: it takes area away, and g falls')
   return { state, warn: !!issue, tip: issue ? '' : 'Drag x', code: soFarCode(s) }
 }
 
+// How much every part of the area counts, where there is most room for it. The line at x and its
+// label need their place, too.
+function writeParts(f, g, from, to, x) {
+  const cuts = [from, ...turns(f, from, to), to]
+  cuts.slice(1).forEach((end, i) => {
+    const start = cuts[i],
+      size = show(x === from ? g(start) - g(end) : g(end) - g(start), 2),
+      half = tagWidth(size) / 2 - 4,
+      spots = Array.from({ length: 25 }, (_, k) => start + ((end - start) * (k + 3)) / 30)
+        .filter((v) => abs(f(v)) * view.scale[1] > 40)
+        .map((v) => [view.sx(v), view.sy(f(v) * 0.42), abs(f(v))])
+        .filter(
+          ([px, py]) =>
+            abs(px - view.sx(x)) > half + 6 &&
+            min(px - view.sx(start), view.sx(end) - px) > half &&
+            free(px, py, half, 8),
+        )
+    if (!spots.length) return
+    const [px, py] = spots.reduce((a, b) => (b[2] > a[2] ? b : a))
+    text(size, px, py, { size: 16, color: words[2] })
+  })
+}
 export function drawSoFar(s) {
   const f = now(s),
     issue = problem(s),
@@ -223,7 +263,7 @@ export function drawSoFar(s) {
       if (s.family) {
         const [low, high] = heights(g, s.from, s.to, { tame: true })
         for (const c of [-2, -1, 1, 2])
-          graph((v) => g(v) + (c * (high - low)) / 5, '#c9bfff', 2, { from: across[0], to: s.to, bare: true })
+          graph((v) => g(v) + (c * (high - low)) / 5, '#c9bfff', 2, { to: s.to, bare: true, behind: true })
       }
       graph(g, '#c9bfff', 2.4, { from: max(x, s.from), to: s.to, dash: [3, 7], bare: true })
       graph(g, marks[2], 3.6, { from: min(x, s.from), to: max(x, s.from), bare: true })
@@ -232,35 +272,17 @@ export function drawSoFar(s) {
       // A short piece of the line that touches g. Its slope is the height of f.
       const tilt = Math.atan2(y * view.scale[1], view.scale[0]),
         [dx, dy] = [46 * Math.cos(tilt), 46 * Math.sin(tilt)]
-      if (real(tilt)) line([place[0] - dx, place[1] + dy], [place[0] + dx, place[1] - dy], marks[0], 3)
+      const smooth = real(tilt) && (s.t > 0 || slopeOf(s, x).kind !== 'jump')
+      if (smooth) line([place[0] - dx, place[1] + dy], [place[0] + dx, place[1] - dy], marks[0], 3)
       dot(place, marks[0])
       if (waits !== null) disc(place, 13, null, marks[2], 2.5)
-      const right = place[0] > W - 190
-      tag(
-        'slope ' + show(y, 3),
-        place[0] + (right ? -20 : 20),
-        place[1] + (y > 0 ? 26 : -26),
-        words[0],
-        right ? 'right' : 'left',
-      )
+      if (smooth) beside('slope ' + show(y, 3), [place[0], place[1] + (y > 0 ? 26 : -26)], words[0], 20)
     })
   lane('f', top, g ? H - middle + 16 : bottom, () => {
     sheet(across, range(f, s.from, s.to), { names: ['x', 'f'] })
     if (g && drawn()) {
       const [a, b] = x < s.from ? [x, s.from] : [s.from, x]
-      const pieces = under(f, a, b)
-      fill(pieces, { edge: marks[2], flip: x < s.from })
-      // How much every part counts, written where there is most room for it
-      const cuts = [a, ...turns(f, a, b), b]
-      cuts.slice(1).forEach((end, i) => {
-        const start = cuts[i],
-          size = (g(end) - g(start)) * (x < s.from ? -1 : 1),
-          spot = Array.from({ length: 21 }, (_, k) => start + ((end - start) * (k + 5)) / 30).reduce(
-            (a, b) => (abs(f(b)) > abs(f(a)) ? b : a),
-          )
-        if (view.sx(end) - view.sx(start) > 64 && abs(f(spot)) * view.scale[1] > 40)
-          text(show(size, 2), view.sx(spot), view.sy(f(spot) * 0.42), { size: 16, color: words[2] })
-      })
+      fill(under(f, a, b), { edge: marks[2], flip: x < s.from })
     }
     graph(f)
     if (!drawn()) return
@@ -268,15 +290,9 @@ export function drawSoFar(s) {
       line(at(x, 0), at(x, y), marks[0], 3)
       dot(at(x, y), marks[0])
       if (waits !== null) disc(at(x, y), 13, null, marks[2], 2.5)
-      const right = view.sx(x) > W - 190
-      tag(
-        'height ' + show(y, 3),
-        view.sx(x) + (right ? -16 : 16),
-        view.sy(y) + (y < 0 ? 18 : -18),
-        words[0],
-        right ? 'right' : 'left',
-      )
+      beside('height ' + show(y, 3), [view.sx(x), view.sy(y) + (y < 0 ? 18 : -18)], words[0])
     }
+    if (g && drawn()) writeParts(f, g, min(x, s.from), max(x, s.from), x)
   })
   if (g && drawn()) {
     const [px, py] = at(x, 0)
@@ -347,7 +363,7 @@ const tasks = [
   {
     first: true,
     when: (s) => !problem(s) && !formula(s),
-    says: () => 'Play the film. Does this function have an area, although it has no formula F?',
+    says: () => 'Play the film. This page finds no formula F. Is there an area anyway?',
     done: (s) =>
       s.t === plan(s).end &&
       `Yes: ${small(areaOf(s).value)}. Adding up always works. A formula for F is a lucky case.`,

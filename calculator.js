@@ -1,5 +1,6 @@
 // Calculus, last part. What a graphing calculator does when somebody asks it for a slope, an area
-// or a zero. Texas Instruments documents the first two methods. The rest is the way of this page.
+// or a zero. The guidebook of the TI-84 Plus names the first two methods. The rest is the way of
+// this page.
 import {
   ink,
   gray,
@@ -19,6 +20,7 @@ import {
   corners,
   line,
   path,
+  curve,
   disc,
   dot,
   text,
@@ -26,14 +28,14 @@ import {
   number,
   handle,
   cover,
+  narrow,
 } from './paper.js'
 import { $, show, safe, measures, put } from './lesson.js'
-import { bothSides, oneSide, gauss, nodes, zeros } from './numeric.mjs'
-import { ends } from './sums.js'
+import { bothSides, oneSide, gauss, nodes, zeros, crosses } from './numeric.mjs'
 import {
   known,
   now,
-  settled,
+  stamp,
   areaOf,
   slopeOf,
   problem,
@@ -48,11 +50,14 @@ import {
   bindField,
   bindDial,
   bindEnds,
+  endGrips,
   begin,
   touch,
   nice,
   small,
   equals,
+  integral,
+  closer,
   pythonStart,
   pythonArea,
   pythonNumber,
@@ -60,18 +65,14 @@ import {
 } from './calculus.js'
 
 const { abs, max, min, log10, sign, floor } = Math,
-  real = Number.isFinite,
-  keys = { slope: 'nDeriv', area: 'fnInt', zero: 'Zero' }
+  real = Number.isFinite
 let grips
 
-// ── The three machines ──────────────────────────────────────────────────────
-// Each one tells what its film shows at every moment: `lines` for the screen of the calculator,
-// and the answer at the end.
+// ── Numbers and steps ───────────────────────────────────────────────────────
 // An answer in an exam has three decimals.
-const three = (n) => (real(n) ? n.toFixed(3).replace('-', '−') : '—')
+const three = (n) => (real(n) ? (abs(n) < 5e-4 ? 0 : n).toFixed(3).replace('-', '−') : '—')
 // A number that has more digits than the page shows
-const about = (n) =>
-  !real(n) ? '—' : (abs(n - +n.toFixed(4)) < 1e-11 * (1 + abs(n)) ? '' : '≈ ') + small(n, 6)
+const about = (n) => (real(n) ? (equals([n, 6]) === '=' ? '' : '≈ ') + small(n, 6) : '—')
 // Here, even the smallest numbers mean something.
 const tiny = (n, digits) => small(n, digits, 0)
 const digits = (n, all = 10) => (real(n) ? tiny(+n.toPrecision(all), max(9, all)) : '—')
@@ -79,8 +80,8 @@ const digits = (n, all = 10) => (real(n) ? tiny(+n.toPrecision(all), max(9, all)
 // The area: look at 15 places. Seven of them make a second answer. If the two differ, cut in half.
 let sums = {}
 function areaSteps(s) {
-  const id = [known(s).id, s.from, s.to].join('|')
-  if (settled() && sums.id === id) return sums
+  const id = stamp(s)
+  if (sums.id === id) return sums
   const f = now(s),
     g = (x) => (real(f(x)) ? f(x) : 0),
     { value, off, panels, history } = gauss(g, s.from, s.to, { good: 1e-8, least: 1, most: 40 }),
@@ -88,6 +89,15 @@ function areaSteps(s) {
     times = [0.2]
   history.forEach((_, i) => times.push(times[i] + (i ? (i < 3 ? 1.5 : i < 7 ? 0.7 : 0.25) : 4.2)))
   return (sums = { id, value, off, panels, history, times, end: times.at(-1) + 0.8 })
+}
+// How often the machine has cut at this moment of the film
+const cuts = (s) => {
+  const { times, history } = areaSteps(s)
+  return clamp(
+    0,
+    times.findLastIndex((time) => time <= s.t),
+    history.length - 1,
+  )
 }
 // The zero: test the middle, and keep the half in which the sign changes.
 function zeroSteps(s) {
@@ -128,11 +138,11 @@ export function openCalculator(s) {
       picture:
         'The graph of f with labeled x- and y-axes. Points on the curve show where the calculator looks.',
       insight:
-        '<h2>What is inside the calculator?</h2><p>For the AP exam, a graphing calculator has to do four things: plot a function, find its zeros, and work out a slope and an area as numbers. You write down the setup, then the result, usually to three decimals.</p><p>Texas Instruments documents two of its methods. <strong>nDeriv</strong> looks a small step h to both sides and divides, with <span class="math">h = 0.001</span> if you say nothing else. <strong>fnInt</strong> uses the method of Gauss and Kronrod. It reads the function at a few places, each with its own width, which are chosen so well that they are exact for long polynomials. The number of places and the rule for cutting are the choice of this page, and so is the search for a zero. Your calculator may do it differently.</p><p>All these answers are numbers, not proofs. A method that looks only at some places can miss what happens between them. So look at the graph first.</p>',
+        '<h2>What is inside the calculator?</h2><p>For the AP exam, a graphing calculator has to do four things: plot a function, find its zeros, and work out a slope and an area as numbers. You write down the setup, then the result, usually to three decimals.</p><p>The guidebook of the TI-84 Plus names two of its methods. <strong>nDeriv</strong> looks a small step h to both sides and divides, with <span class="math">h = 0.001</span> if you say nothing else. <strong>fnInt</strong> uses the method of Gauss and Kronrod. It reads the function at a few places, each with its own width, which are chosen so well that they are exact for long polynomials. The number of places and the rule for cutting are the choice of this page. Your calculator may do it differently.</p><p>The search for a zero is the choice of this page, too. A continuous function with different signs at two places has a zero in between. This is the <strong>Intermediate Value Theorem</strong>.</p><p>All these answers are numbers, not proofs. A method that looks only at some places can miss what happens between them. So look at the graph first.</p>',
     }),
     panel: () => `<div class="fields" id="fields"></div>
       <div class="display"><div id="entry"></div><ol id="lines" aria-live="off"></ol><output id="reply"></output></div>
-      <div id="numbers"></div><div class="params slim" id="steps">${dial('step', 'Step h', -13, 0, 0.1, 1)}</div>`,
+      <div id="numbers"></div><div class="params slim" id="steps">${dial('step', 'Step h', -39, 0, 1, 1)}</div>`,
     bind,
     film,
     update,
@@ -153,10 +163,15 @@ function bind(s) {
       if (!(step >= 1e-13 && step <= 1)) return 'The step has to be between 10⁻¹³ and 1.'
       touch(s, { step })
     },
-    { scale: log10, back: (p) => +(10 ** p).toPrecision(1), text: tiny },
+    {
+      // The slider goes from 0.001 to 0.002, 0.005 and 0.01.
+      scale: (step) => 3 * log10(step),
+      back: (p) => +([1, 2, 5][((p % 3) + 3) % 3] * 10 ** floor(p / 3)).toPrecision(1),
+      text: tiny,
+    },
   )
   grips = [
-    ...ends(s),
+    ...endGrips(s),
     handle('The place of the slope', marks[0], (x) => touch(s, { x0: +x.toFixed(1) }), 0.1),
   ]
 }
@@ -177,7 +192,14 @@ function writeFields(s) {
   box.querySelectorAll('input').forEach((input) => (input.value = input.show()))
 }
 
-const text_ = (s) => (s.text.length > 16 ? 'f' : safe(s.text))
+// ── The three machines ──────────────────────────────────────────────────────
+// A long function would leave no room for the numbers behind it.
+const long = (s) => s.text.length > 16,
+  called = (s) => (long(s) ? 'f' : safe(s.text)),
+  // In an integral, a sum needs brackets.
+  product = (s) => (long(s) ? 'f(x)' : '+-'.includes(known(s).tree.op) ? `(${safe(s.text)})` : safe(s.text))
+// Each machine tells what its film shows at every moment: `lines` for the screen of the
+// calculator, and the answer at the end. `setup` is what people write down in an exam.
 function machine(s) {
   const f = now(s),
     { t, key } = s,
@@ -191,7 +213,7 @@ function machine(s) {
       // A tiny step changes only the last digits of the heights.
       long = clamp(10, Math.ceil(3 - log10(s.step)), 15)
     return {
-      entry: `nDeriv(${text_(s)}, x, ${nice(s.x0)})`,
+      entry: `nDeriv(${called(s)}, x, ${nice(s.x0)})`,
       lines: [
         [2.6, `f(${nice(s.x0)} + ${h}) = ${digits(r, long)}`],
         [3.6, `f(${nice(s.x0)} − ${h}) = ${digits(l, long)}`],
@@ -200,7 +222,7 @@ function machine(s) {
       ready: 6,
       result,
       exact: found.slope,
-      none: { corner: 'a corner', steep: 'none', jump: 'a jump' }[found.kind],
+      none: { corner: 'a corner', steep: 'none', jump: 'a jump', end: 'none' }[found.kind],
       setup: `f′(${nice(s.x0)}) ≈ ${three(result)}`,
       careful:
         found.kind !== 'smooth'
@@ -212,20 +234,14 @@ function machine(s) {
   if (key === 'area') {
     const issue = problem(s),
       { value, history, times } = areaSteps(s),
-      i = t
-        ? clamp(
-            0,
-            times.findLastIndex((time) => time <= t),
-            history.length - 1,
-          )
-        : history.length - 1,
+      i = t ? cuts(s) : history.length - 1,
       panels = history[i],
       sum = (name) => panels.reduce((all, p) => all + p[name], 0),
       off = abs(sum('value') - sum('small')),
       good = i === history.length - 1,
       [a, b] = [i ? 0.35 : 2.6, i ? 0.7 : 3.5].map((n) => times[i] + (i > 2 ? n / 3 : n))
     return {
-      entry: `fnInt(${text_(s)}, x, ${nice(s.from)}, ${nice(s.to)})`,
+      entry: `fnInt(${called(s)}, x, ${nice(s.from)}, ${nice(s.to)})`,
       lines: issue
         ? []
         : [
@@ -245,7 +261,7 @@ function machine(s) {
       exact: areaOf(s).value,
       parts: panels.length,
       a,
-      setup: `∫ f(x) dx from ${nice(s.from)} to ${nice(s.to)} ≈ ${three(value)}`,
+      setup: `${integral(nice(s.from), nice(s.to), product(s) + ' dx')} ≈ ${three(value)}`,
       careful:
         rough(value, areaOf(s).value) && 'Careful: look at the graph. The calculator has missed something',
       over,
@@ -255,9 +271,9 @@ function machine(s) {
     i = t ? min(floor((t - 0.4) / 1.1), 6) : -1,
     late = t > 0.4 + 7 * 1.1 || !t,
     // The sign can also change at a jump or a pole, and f is never 0 there.
-    jumps = list.length > 0 && !(abs(f(x)) < 1e-6 * (1 + min(abs(f(s.from)), abs(f(s.to)))))
+    jumps = list.length > 0 && !crosses(f, x)
   return {
-    entry: `Zero(${text_(s)}, x, ${nice(s.from)}, ${nice(s.to)})`,
+    entry: `Zero(${called(s)}, x, ${nice(s.from)}, ${nice(s.to)})`,
     lines: !list.length
       ? []
       : late
@@ -275,7 +291,7 @@ function machine(s) {
     result: list.length ? x : NaN,
     exact: list.length && !jumps ? closest(s, x) : NaN,
     none: jumps ? 'no zero' : undefined,
-    setup: `f(x) = 0 at x ≈ ${three(x)}`,
+    setup: `${long(s) ? 'f(x)' : safe(s.text)} = 0 at x ≈ ${three(x)}`,
     careful: jumps && 'Careful: the sign changes here, but f jumps over 0. This is no zero',
     over,
   }
@@ -347,12 +363,8 @@ function update(s) {
   }
 }
 function areaCaption(s) {
-  const { times, history } = areaSteps(s),
-    i = clamp(
-      0,
-      times.findLastIndex((time) => time <= s.t),
-      history.length - 1,
-    )
+  const { history } = areaSteps(s),
+    i = cuts(s)
   return i || s.t > 3.4
     ? i === history.length - 1
       ? 'Two answers that agree are good enough'
@@ -366,13 +378,13 @@ export function drawCalculator(s) {
   else if (s.key === 'area') drawArea(s)
   else drawZero(s)
 }
-const windowOf = (s, f, extra = 0.18) => {
+const windowOf = (s, f) => {
   const room = 0.2 * (s.to - s.from),
     [low, high] = heights(f, s.from, s.to),
-    tall = high - low
+    air = 0.18 * (high - low)
   return [
     [s.from - room, s.to + room],
-    [low - tall * extra, high + tall * extra],
+    [low - air, high + air],
   ]
 }
 function showEnds(s) {
@@ -384,7 +396,7 @@ function showEnds(s) {
 // Two points, close together, and below them the error for every step
 let errors = {}
 function errorLines(s) {
-  const id = [known(s).id, s.x0].join('|')
+  const id = stamp(s) + '|' + s.x0
   if (errors.id === id) return errors
   const f = known(s).f,
     { slope } = slopeOf(s, s.x0),
@@ -396,7 +408,19 @@ function errorLines(s) {
       }).filter(([, y]) => real(y))
   return (errors = { id, slope, both: line(bothSides), one: line(oneSide) })
 }
-const ten = (p) => '10' + [...String(p)].map((d) => (d === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[d])).join('')
+// A power of ten at the axis of the errors, with an exponent that is easy to read
+function ten(p, x, y, align) {
+  if (!p) return number('1', x, y, align)
+  const [wide, high] = [13, 5],
+    left = align === 'right' ? x - wide - 14 : x - wide
+  text('10', left, y + 1, { size: 12.5, weight: 560, color: gray, align: 'left' })
+  text(String(p).replace('-', '−'), left + wide, y - high, {
+    size: 10.5,
+    weight: 640,
+    color: gray,
+    align: 'left',
+  })
+}
 function drawSlope(s) {
   const f = now(s),
     { t, x0, step } = s,
@@ -428,20 +452,14 @@ function drawSlope(s) {
     across = move(across, x0, wide)
     up = move(up, y, real(best) && best > 1e-9 * shrink ? tall ** (1 - zoom) * best ** zoom : tall)
   }
-  lane('error', split + 30, bottom, () => drawErrors(s))
+  lane('error', split + 30, bottom + (narrow() ? 10 : 0), () => drawErrors(s))
   lane('curve', top, H - split + 14, () => {
     sheet(across, up, { names: ['x', 'y'], film: deep > 0 })
-    if (deep) cover(side + 50, top + 6, 80, 28)
     graph(f)
     if (!drawn() || !real(y)) return
     const [l, r] = [x0 - step, x0 + step],
       far = view.sx(r) - view.sx(x0) > 40
-    if (real(m))
-      path(
-        [0, W].map((px) => [px, view.sy(f(r) + m * (view.ix(px) - r))]),
-        marks[2],
-        2.6,
-      )
+    if (real(m)) curve((x) => f(r) + m * (x - r), view.ix(0), view.ix(W), marks[2], 2.6)
     for (const [x, name, way] of far
       ? [
           [l, 'f(x − h)', -1],
@@ -463,21 +481,22 @@ function drawSlope(s) {
   grips[0](null)
   grips[1](null)
   grips[2](drawn() && !deep ? at(x0, real(y) ? y : 0) : null)
-  if (deep) text('× ' + Math.round(10 ** deep), side, top + 6, { size: 22, weight: 800, align: 'left' })
+  if (deep) closer(deep)
 }
 function drawErrors(s) {
   const { slope, both, one } = errorLines(s)
-  sheet([-13.6, 0.5], [-15.5, 2.5], { axes: false, cell: () => 1 })
-  const { top, bottom, side } = margins,
-    base = H - bottom,
-    left = view.sx(-13.3)
+  // The numbers on the left and below need room, on a phone as well.
+  sheet([narrow() ? -14.2 : -13.6, 0.5], [-16.5, 2.5], { axes: false, cell: () => 1 })
+  const { top, side } = margins,
+    base = view.sy(-15.5),
+    left = max(view.sx(-13.3), 44)
   line([left, base], [W - side + 16, base], '#aeadc4', 1.5)
   line([left, base], [left, top], '#aeadc4', 1.5)
   if (!drawn()) return
-  text('error', left + 10, top + 4, { size: 15, weight: 760, align: 'left' })
-  text('h', W - side + 22, base - 14, { size: 17, weight: 800 })
-  for (const p of [-12, -9, -6, -3, 0]) number(p ? ten(p) : '1', view.sx(p), base + 14)
-  for (const p of [-12, -6, 0]) number(p ? ten(p) : '1', left - 8, view.sy(p), 'right')
+  text('error: lower is better', left + 10, top + 4, { size: 14, weight: 700, align: 'left' })
+  text('h', W - side + 8, base - 14, { size: 17, weight: 800 })
+  for (const p of [-12, -9, -6, -3, 0]) ten(p, view.sx(p), base + 15)
+  for (const p of [-12, -6, 0]) ten(p, left - 8, view.sy(p), 'right')
   if (!real(slope)) {
     text('There is no slope to compare with', W / 2, (top + base) / 2, { size: 16, color: gray })
     return
@@ -498,8 +517,12 @@ function drawErrors(s) {
   // Around h = 0.0001 the two lines are far apart.
   const level = (list, p) => list.findLast(([q]) => q < p + 0.01)?.[1] ?? -8,
     [far, near] = [level(one, -4), level(both, -1.5)]
-  text('one side', view.sx(-4), view.sy(far) - 15, { size: 14, color: gray, align: 'right' })
-  text('both sides', view.sx(-1.4), view.sy(near) + (near > -11 ? 20 : -15), {
+  text('one side', view.sx(-4) + (narrow() ? 30 : 0), view.sy(far) - 15, {
+    size: 14,
+    color: gray,
+    align: 'right',
+  })
+  text('centered', min(view.sx(-1.4), W - 76), view.sy(near) + (near > -11 ? 20 : -15), {
     size: 14,
     color: words[2],
     align: near > -11 ? 'left' : 'center',
@@ -525,11 +548,7 @@ function drawArea(s) {
     return showEnds(s)
   }
   const { history, times } = areaSteps(s),
-    i = clamp(
-      0,
-      times.findLastIndex((time) => time <= t),
-      history.length - 1,
-    ),
+    i = cuts(s),
     here = t - times[i],
     panels = history[i],
     // The two halves that are new in this round
@@ -628,7 +647,14 @@ function drawZero(s) {
 }
 
 // ── Questions ───────────────────────────────────────────────────────────────
-const over = (s) => s.t > 0 && s.t === film(s).end
+const over = (s) => s.t > 0 && s.t === film(s).end,
+  // How far the slope of the calculator is off with this step
+  errorAt = (s, x, step) => {
+    const off = abs(bothSides(known(s).f, x, step) - slopeOf(s, x).slope)
+    return off < 1e-15 ? 0 : off
+  },
+  // A place where a tiny step is worse than the usual one. Next to a thin spike there is none.
+  worse = (s) => [s.x0, 0.7, 1.3, 0.3, 2.1].find((x) => errorAt(s, x, 1e-12) > errorAt(s, x, 0.001))
 const tasks = [
   { ...rescue, when: (s) => s.key === 'area' && rescue.when(s) },
   {
@@ -638,16 +664,20 @@ const tasks = [
     done: (s) =>
       over(s) &&
       abs(s.x0) < 1e-9 &&
-      'No! The curve falls on one side and climbs on the other. From both sides that looks like 0, but a corner has no slope.',
+      `No! It says ${show(bothSides(known(s).f, 0, s.step))}. But the slope is ${show(slopeOf(s, 0).left)} on the left and ${show(slopeOf(s, 0).right)} on the right, so a corner has no slope.`,
     solve: () => ({ x0: 0, t: 1 }),
   },
   {
-    when: (s) => s.key === 'slope' && slopeOf(s, s.x0).kind === 'smooth',
-    says: () => 'Does a smaller step h always give a better slope? Try 0.000000000001.',
+    when: (s) => s.key === 'slope' && slopeOf(s, s.x0).kind === 'smooth' && worse(s) !== undefined,
+    says: (s) =>
+      s.step <= 1e-10
+        ? 'By luck, this small step is as good as 0.001 here. What happens at another x?'
+        : 'Does a smaller step h always give a better slope? Type 10^-12 in Step h.',
     done: (s) =>
       s.step <= 1e-10 &&
-      `No. The error is ${tiny(abs(bothSides(known(s).f, s.x0, s.step) - slopeOf(s, s.x0).slope))} now. The two heights are almost equal, and a computer keeps only about 16 digits of them.`,
-    solve: () => ({ step: 1e-12 }),
+      errorAt(s, s.x0, s.step) > errorAt(s, s.x0, 0.001) &&
+      `No. The error is ${tiny(errorAt(s, s.x0, s.step))} now, and with h = 0.001 it is ${tiny(errorAt(s, s.x0, 0.001))}. The two heights are almost equal, and a computer keeps only about 16 digits of them.`,
+    solve: (s) => ({ step: 1e-12, x0: worse(s) }),
   },
   {
     when: (s) => s.key === 'area' && !problem(s),
@@ -688,7 +718,7 @@ const tasks = [
     done: (s) =>
       over(s) &&
       s.key === 'zero' &&
-      'Zero. Between a place below the axis and one above it, an unbroken curve has to cross it.',
+      'Zero. Between a place below the axis and one above it, a continuous curve has to cross it.',
     solve: () => ({ key: 'zero', text: 'x² − 2', from: 0, to: 2, own: true, t: 1 }),
   },
 ]
@@ -750,7 +780,7 @@ print("Exact:", area(${pythonNumber(s.from)}, ${pythonNumber(s.to)}))`
 a, b = ${pythonFloat(s.from)}, ${pythonFloat(s.to)}
 left = float(height(a))
 cuts = 0
-while b - a > 1e-12:
+while b - a > 1e-12 * max(1, abs(a), abs(b)):
     middle = (a + b) / 2
     # The sign changes in one of the two halves.
     if left * float(height(middle)) <= 0:

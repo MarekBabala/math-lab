@@ -5,7 +5,9 @@ from algebra import real_roots
 from geometry import external_center, monge_residual
 from pythagoras import hypotenuse, square_areas, rearrangement_area
 from trigonometry import sine_wave, unit_circle, period
-from calculus import derivative, midpoint_area, simpson_area, slope_from_both_sides, trapezoid_area
+from calculus import (
+    centered_slope, derivative, left_area, midpoint_area, right_area, simpson_area, trapezoid_area
+)
 
 
 class MathLabTests(unittest.TestCase):
@@ -44,10 +46,12 @@ class MathLabTests(unittest.TestCase):
         self.assertEqual(derivative(1.5),3)
         self.assertAlmostEqual(midpoint_area(8),2.65625)
         self.assertLess(abs(midpoint_area(50)-8/3),abs(midpoint_area(8)-8/3))
-        self.assertAlmostEqual(slope_from_both_sides(1.5),3)
+        self.assertAlmostEqual(centered_slope(1.5),3)
+        self.assertAlmostEqual(left_area(4),1.75)
+        self.assertAlmostEqual(right_area(4),3.75)
         self.assertAlmostEqual(trapezoid_area(4),2.75)
         self.assertAlmostEqual(simpson_area(4),8/3)
-        for area,n in ((midpoint_area,0),(trapezoid_area,-1),(simpson_area,3)):
+        for area,n in ((left_area,1.5),(right_area,0),(midpoint_area,0),(trapezoid_area,-1),(simpson_area,3)):
             with self.assertRaises(ValueError):
                 area(n)
 

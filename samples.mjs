@@ -27,7 +27,7 @@ export const smooth = [
   ]
 
 // A table has only a few measurements, at times that are not equally far apart. `names` are the
-// letters and units of both axes, and `goal` belongs to a question.
+// letters of both axes, `unit` belongs to an area and `slope` to a slope, and `goal` to a question.
 export const tables = {
   tank: {
     name: 'Tank',
@@ -35,6 +35,7 @@ export const tables = {
     names: ['t', 'r'],
     units: ['min', 'L/min'],
     unit: 'liters',
+    slope: 'L/min²',
     words: ['minutes', 'liters per minute'],
     points: [
       [0, 3],
@@ -51,6 +52,7 @@ export const tables = {
     names: ['t', 'v'],
     units: ['s', 'm/s'],
     unit: 'meters',
+    slope: 'm/s²',
     words: ['seconds', 'meters per second'],
     points: [
       [0, 4],
