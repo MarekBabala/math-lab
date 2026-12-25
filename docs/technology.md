@@ -141,7 +141,7 @@ All these methods can be wrong. A corner has no slope, but `nDeriv` finds one, a
 
 ### With numbers only
 
-[`limits.mjs`](../limits.mjs) knows no rules. It asks a function for its heights, like a calculator:
+[`limits.mjs`](../limits.mjs) knows no rules. It asks a function for its heights, like a calculator, and looks into the function only for what heights cannot show (below):
 
 1. Look at the heights next to the place through a small window. Then take a window that is four times closer, and again, until the 16 digits of the computer are used up.
 2. Write down the lowest and the highest height of every window. That makes two rows of numbers.
@@ -151,7 +151,17 @@ Far out, the same steps work with windows that are four times farther away each 
 
 Rounding is the hard part. For a computer, 1 − cos(x) is 0 as soon as x is tiny. So the page keeps track of how far off a height can be, and it stops looking before the rounding takes over. Other heights change so slowly that no row of numbers can tell where they end up. Then the page says that it does not know.
 
-As a test, we gave it 196 functions that it had never seen, close to two places and far out on both sides. We compared the answers with SymPy and with numbers of more than 60 digits. None of the 1,176 answers was wrong, and 22 times it said that it does not know.
+Two more things can hide from the windows.
+
+**Poles between the samples.** x · tan(1/x) has poles as close to 0 as you like, and the samples step over every one of them. So the page also looks into the function. Where the bottom of a fraction, the cosine in a tangent or the sine in a cosecant changes its sign between two neighbours, it is 0 in between. The page finds that place and looks at the two numbers of the computer on both sides of it. If the heights there are far above everything else in the window, that is a pole, unless the top is 0 there as well. Poles in all of the windows closest to the place mean that the heights do not head for a number.
+
+**Numbers that no computer can hold.** x¹⁰⁰/2ˣ climbs to 10¹⁷² and then falls, but a computer has no number for 2ˣ from x = 1,024 on. [`terms.mjs`](../terms.mjs) knows how large such a height is, because it works with logarithms. Where the height itself fits, the page takes it from there, and the windows go on. Where it does not, only the end counts: the biggest heights fall below 10⁻³⁰⁰ and keep falling, which is 0, or even the smallest ones climb above 10³⁰⁰ and keep climbing. If that does not tell, the page says that it does not know, unless the heights had settled on a number before.
+
+A number that holds out to x = 10³⁰ is looked at once more at 10¹⁰⁰, 10²⁰⁰ and 10³⁰⁰, because x/10³⁰⁰ + 1 is 1 for a computer until then.
+
+Some functions turn only beyond everything that a computer can hold. x^0.01/ln(x)¹⁰ falls for a very long time and climbs only after x = e¹⁰⁰⁰, which is about 10⁴³⁴. The numbers cannot tell, and the page is wrong there: it says 0.
+
+As a test, we gave it 158 functions that it had never seen, close to the places where each of them is interesting and far out on both sides. We compared the 330 answers with SymPy and with numbers of 120 digits, and checked by hand where both fail, as they do for poles. None of the answers was wrong, and once it said that it does not know. An earlier list of 609 functions had shown the poles and the large numbers: 36 of its 1,318 answers were wrong, and after the repairs one is (x^0.01/ln(x)¹⁰).
 
 ### Line by line
 
