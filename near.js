@@ -340,7 +340,7 @@ function update(s) {
         ? verdict(s)
         : value === null
           ? `f(${x}) has no value. But what happens next to it?`
-          : `f(${x}) = ${small(value)}. But what happens next to it?`,
+          : `f(${x}) ${equals([value])} ${small(value)}. But what happens next to it?`,
     warn: sure && !isNumber(s),
     tip: 'Drag all three points',
     code: nearCode(s),

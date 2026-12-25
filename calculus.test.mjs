@@ -274,6 +274,16 @@ test('people can type a function, and a mistake keeps the last one', () => {
     assert.equal(s.h, wanted, text)
     assert.equal($('#h-text')['aria-invalid'], false, text)
   }
+  // A comma is a decimal point, unless the number is large enough for groups of three.
+  for (const [text, wanted] of [
+    ['1,125', 1.125],
+    ['1,000', 1000],
+    ['1,000,000', 1000],
+  ]) {
+    type('#x0-text', text)
+    assert.equal(s.x0, wanted, text)
+  }
+  assert.equal($('#x0-text')['aria-invalid'], true)
   for (const text of ['', '.', '-', 'y', 'x', '1/0', '(2', '1 000 000', '0']) {
     type('#h-text', text)
     assert.equal(s.h, -0.25, text)

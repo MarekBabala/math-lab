@@ -676,7 +676,11 @@ export const bindLayer = (s, id) => ($('#' + id).onchange = (e) => touch(s, { [i
 // The number that somebody types. Calculators write 0.001 as 1E−3. A part of a lesson can allow
 // numbers that are farther out than 1000.
 function numberOf(text, most = 1000) {
-  const typed = text.trim().replace(/[−–]/g, '-').replace(',', '.')
+  const plain = text.trim().replace(/[−–]/g, '-'),
+    // 10,000 is ten thousand, as this page writes it, but 2,5 is two and a half.
+    thousands = /^[-+]?[1-9]\d{0,2}(,\d{3})+$/.test(plain),
+    whole = plain.replaceAll(',', ''),
+    typed = thousands && (abs(whole) <= most || abs(whole) >= 1e6) ? whole : plain.replace(',', '.')
   let n = +typed
   if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(typed)) {
     // What the reader says about an open bracket helps here as well, but nothing about functions.
@@ -1059,7 +1063,7 @@ export function drawGuess(s, at) {
   const [guess = ''] = ahead(() => chosen(s)) ?? []
   if (!s.t || !/^[−\d.,/πe∞]+$/.test(guess)) return
   const words = 'Your guess: ' + guess,
-    height = guess.endsWith('∞') ? null : numberOf(guess.replaceAll(',', ''), Infinity),
+    height = guess.endsWith('∞') ? null : numberOf(guess, Infinity),
     y = height === null ? (guess === '∞' ? -1 : 1) / 0 : view.sy(height)
   if (y < margins.top || y > H - margins.bottom) {
     // The calculation at the top needs its room, and so does the place that everybody looks at. The
