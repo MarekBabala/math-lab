@@ -792,6 +792,10 @@ h1 {
     gap: 8px;
   }
 }
+/* Sphere: a caption with a Greek letter has a taller line than one without. The picture must not move by a pixel when the words change. */
+.stage:has(#numbers.stack) .draw-bottom .kind {
+  min-height: 31px;
+}
 /* Sphere, Volume: the styles of the first tab go below this line, and nowhere else. */
 
 /* The canvas draws the piece and its focus ring. */

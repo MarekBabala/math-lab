@@ -211,26 +211,14 @@ export const latitude = (r, degrees) => ({
 // The radius is exact only as far as the ball is: the rules of tennis and football give a range.
 export const balls = {
   marble: { name: 'Marble', r: 0.8, unit: 'cm' },
-  tennis: {
-    name: 'Tennis ball',
-    r: 3.35,
-    unit: 'cm',
-    source: 'The rules of tennis (ITF) say 6.54 to 6.86 cm across.',
-  },
-  soccer: {
-    name: 'Soccer ball',
-    r: 11,
-    unit: 'cm',
-    source: 'The rules of football (The FA) say 68 to 70 cm around.',
-  },
-  earth: {
-    name: 'Earth',
-    r: 6371.0,
-    unit: 'km',
-    source: 'NASA gives 6,371.0 km for the mean radius.',
-    tilt: 23.44,
-  },
-  moon: { name: 'Moon', r: 1737.4, unit: 'km', source: 'NASA gives 1,737.4 km for the mean radius.' },
+  // The rules of tennis (ITF) say 6.54 to 6.86 cm across.
+  tennis: { name: 'Tennis ball', r: 3.35, unit: 'cm' },
+  // The rules of football (The FA) say 68 to 70 cm around.
+  soccer: { name: 'Soccer ball', r: 11, unit: 'cm' },
+  // NASA gives 6,371.0 km for the mean radius, and the axis is tilted by 23.44°.
+  earth: { name: 'Earth', r: 6371.0, unit: 'km', tilt: 23.44 },
+  // NASA gives 1,737.4 km for the mean radius.
+  moon: { name: 'Moon', r: 1737.4, unit: 'km' },
 }
 // The units of a ball with a length: cm, cm² and cm³ for a marble, km, km² and km³ for the Earth. A ball
 // that is only a radius has none.

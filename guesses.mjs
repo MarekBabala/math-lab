@@ -435,4 +435,39 @@ export const steps = {
 // the same time. A question looks its answers up by its own name. An answer is [label, what to say about
 // it, true if it is right], as above.
 export const volume = {}
-export const skin = {}
+export const skin = {
+  // How many flat discs, as wide as the ball, together have as much area as its skin?
+  discs: [
+    [
+      '2',
+      'Two discs would be the front and the back of the ball. But the skin bulges, so there is more of it.',
+    ],
+    ['3', 'Half of the skin, a bowl, is as big as two discs. The other half is a second bowl.'],
+    [
+      '4',
+      'Yes. The film rolls the skin out into a label, cuts it up and curls it into four discs: 4πr².',
+      true,
+    ],
+    [
+      'π',
+      'π is in the area of every disc, but it does not count them. Each disc has πr², and the skin has 4πr².',
+    ],
+  ],
+  // How much of the Earth lies between the tropics? sin 23.44° = 0.398
+  tropics: [
+    [
+      '20 %',
+      'The band looks thin on a globe. But its height, 2r · sin 23.44°, is a good part of the 2r of the ball.',
+    ],
+    ['26 %', '23.44° is 26 % of 90°. But the skin is spread evenly over the height, not over the angle.'],
+    [
+      '40 %',
+      'The zone is 2r · sin 23.44° high, so it has the share sin 23.44° = 0.398 of the skin, about 40 %.',
+      true,
+    ],
+    [
+      '50 %',
+      'Half of the skin lies between 30° north and 30° south, since sin 30° = 1/2. The tropics are closer in.',
+    ],
+  ],
+}

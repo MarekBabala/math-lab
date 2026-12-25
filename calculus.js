@@ -223,16 +223,16 @@ export function nice(n, digits = 4) {
 }
 // Very small and very large numbers with a power of ten: 2.6·10⁻⁹. Below `least`, a number is only
 // what rounding has left of 0.
-export function small(n, digits = 4, least = 1e-12) {
-  if (!extreme(n, digits, least)) return show(n, digits)
+export function small(n, digits = 4, least = 1e-12, most = 1e7) {
+  if (!extreme(n, digits, least, most)) return show(n, digits)
   const [head, power] = n.toExponential(kept(n, digits)).split('e')
   return (
     (abs(+head) === 1 ? signed(head[0] === '-' ? '-' : '') : signed(+head) + '·') + '10' + superscript(+power)
   )
 }
 // (JavaScript writes 0.00000099 as 9.9e-7.)
-const extreme = (n, digits, least = 1e-12) =>
-    real(n) && n !== 0 && abs(n) >= least && (abs(n) < max(10 ** -digits, 1e-6) || abs(n) >= 1e7),
+const extreme = (n, digits, least = 1e-12, most = 1e7) =>
+    real(n) && n !== 0 && abs(n) >= least && (abs(n) < max(10 ** -digits, 1e-6) || abs(n) >= most),
   // How many digits stand behind the point: as many as the number has without its power, or one
   kept = (n, digits) => (abs(n) < 1 ? max(1, digits + Math.floor(log10(abs(n)))) : 1)
 // The sign in front of a result: = only if no number in the calculation has been rounded. Every
@@ -466,6 +466,8 @@ function follow(s) {
 // Some questions have a few answers to choose from. Every one of them knows what to say about it.
 const about = (s) => [s.text, s.g, asked.says(s), ...(asked.chips(s) ?? []).map(([label]) => label)].join('|')
 const chosen = (s) => (asked?.chips && picked.about === about(s) ? asked.chips(s)[picked.i] : null)
+// Is a question with answers to choose from open, and nobody has chosen yet? A part can keep back what gives it away.
+export const guessing = (s) => !!ahead(() => question(s)).chips && !ahead(() => chosen(s))
 function pick(s, i) {
   const first = !ahead(() => chosen(s))
   picked = { about: ahead(() => about(s)), i }
@@ -1034,12 +1036,13 @@ export function closer(deep, below = 0, at) {
   text(times, x, y + 1, { size: 22, weight: 800, align: 'left' })
 }
 // A calculation on a slip of paper at the top. Every part is a text with a color, and `on`
-// tells how much of it is there. The result has the middle of every part, so that numbers can
+// tells how much of it is there. A part with `grow` (0 to 1) takes only that share of its room, so a
+// calculation can get longer without a jump. The result has the middle of every part, so that numbers can
 // fly to it. It is below the letter of the y-axis.
 export function slip(parts) {
   const fits = (size) => {
     ctx.font = `720 ${size}px DM, Greek, sans-serif`
-    return parts.map(({ text }) => ctx.measureText(text).width)
+    return parts.map(({ text, grow = 1 }) => ctx.measureText(text).width * clamp(0, grow, 1))
   }
   const y = margins.top + (narrow() ? 34 : 20)
   let size = 17,
