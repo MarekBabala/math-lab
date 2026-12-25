@@ -55,6 +55,9 @@ export function shell({ panel, picture, insight, tip = '', tools = '', actions =
   document.querySelectorAll('#panel [type=range]').forEach(fillTrack)
   openPaper($('#graph'))
 }
+// Lay out the open lesson again, when its panel needs other fields.
+export let reopen
+export const onReopen = (render) => (reopen = render)
 // Other words for the same lesson, when the visitor makes something new
 export function explain({ tip, picture, insight }) {
   put('#insight', insight)

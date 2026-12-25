@@ -6,6 +6,11 @@ import { solverStart, solverCode } from './solver.js'
 import { openCurves, drawCurves } from './curves.js'
 import { openLines, drawLines } from './lines.js'
 import { openPlanes, drawPlanes } from './planes.js'
+import { start as calculusStart } from './calculus.js'
+import { openSlope, drawSlope, slopeCode } from './slope.js'
+import { openSums, drawSums, sumsCode } from './sums.js'
+import { openSoFar, drawSoFar, soFarCode } from './sofar.js'
+import { openCalculator, drawCalculator, calculatorCode } from './calculator.js'
 import { loadPainter } from './kernel.js'
 import {
   ink,
@@ -72,6 +77,7 @@ import {
   showStep,
   colorCode,
   showCode,
+  onReopen,
 } from './lesson.js'
 
 // One entry for each lesson: its texts, its start values, the function that opens
@@ -174,11 +180,28 @@ const modules = {
   },
   calculus: {
     heading: 'Calculus explorer',
-    description: 'See the slope of a tangent and how rectangles approximate an integral.',
-    start: { x: 1.5, n: 8, area: true, tangent: true },
-    open: calculus,
-    draw: drawCalculus,
-    code: calculusCode,
+    description: 'Type any function. See its slope, add up its area, and look inside a calculator.',
+    start: calculusStart,
+    parts: [
+      { id: '', name: 'Slope', icon: 'slope', open: openSlope, draw: drawSlope, code: slopeCode },
+      { id: 'sums', name: 'Sums', icon: 'sums', open: openSums, draw: drawSums, code: sumsCode },
+      {
+        id: 'area',
+        name: 'Area so far',
+        icon: 'accumulate',
+        open: openSoFar,
+        draw: drawSoFar,
+        code: soFarCode,
+      },
+      {
+        id: 'calculator',
+        name: 'Calculator',
+        icon: 'calculator',
+        open: openCalculator,
+        draw: drawCalculator,
+        code: calculatorCode,
+      },
+    ],
   },
   spatial: {
     heading: 'Monge’s theorem in 3D',
@@ -1033,103 +1056,6 @@ function drawTrig() {
   tag('θ = ' + show(s.angle, 0) + '°', wave[0], cy + (f(theta) < -1e-9 ? -30 : 30), words[0])
 }
 
-function calculusCode(s) {
-  return `import sympy as sp
-x = sp.symbols("x")
-f = x**2
-print("Derivative:", sp.diff(f, x))
-print("Slope at x = ${s.x}:", float(sp.diff(f, x).subs(x, ${s.x})))
-print("Integral from 0 to 2:", sp.integrate(f, (x, 0, 2)))
-
-# The same area with ${s.n} rectangle${s.n === 1 ? '' : 's'}
-n = ${s.n}
-dx = 2/n
-print("Midpoint estimate:", sum(((i + 0.5)*dx)**2 * dx for i in range(n)))`
-}
-function calculus() {
-  const s = state.calculus
-  shell({
-    tools:
-      key('Function', purple) +
-      layer('tangent', 'Tangent', marks[0], s.tangent) +
-      layer('area', 'Midpoint rectangles', marks[1], s.area),
-    panel:
-      '<h2>Derivative and integral</h2><div class="result" id="numbers"></div><div class="params">' +
-      slider('cx', 'Tangent position x', -2, 3, 0.1, s.x, '', 0) +
-      slider('n', 'Number of rectangles', 1, 50, 1, s.n, '', 1) +
-      '</div>',
-    tip: 'Drag the orange point along the curve',
-    picture: 'Graph of x squared with a tangent line, and rectangles under the curve from 0 to 2.',
-    insight:
-      '<h2>Two fundamental ideas</h2><p>A derivative tells how quickly a function changes at a point. An integral measures accumulated change or area. Here the exact area under x² from 0 to 2 is 8/3. Midpoint rectangles approximate that area.</p>',
-  })
-  grips = [
-    handle(
-      'Move the tangent point',
-      marks[0],
-      (x) => {
-        s.x = +clamp(-2, x, 3).toFixed(1)
-        setSlider('cx', s.x)
-        updateCalculus()
-      },
-      0.1,
-    ),
-  ]
-  bindSlider('cx', s, 'x', updateCalculus)
-  bindSlider('n', s, 'n', updateCalculus)
-  bindCheck('area', s, 'area', updateCalculus)
-  bindCheck('tangent', s, 'tangent', updateCalculus)
-  updateCalculus()
-}
-function integral(s) {
-  let dx = 2 / s.n
-  return Array.from({ length: s.n }, (_, i) => ((i + 0.5) * dx) ** 2 * dx).reduce((a, b) => a + b, 0)
-}
-function updateCalculus() {
-  const s = state.calculus,
-    sum = integral(s),
-    error = fmt(Math.abs(8 / 3 - sum), 5)
-  put(
-    '#numbers',
-    formulaBox('f′(x) = 2x', 10) +
-      measures(['Tangent slope', show(2 * s.x), words[0]], ['Midpoint sum', fmt(sum, 5), words[1]]) +
-      facts(['Exact area', '8/3'], ['Absolute error', error]),
-  )
-  $('#state').textContent = 'f(x) = x²'
-  ask(
-    'Increase the rectangles from 1 to 50 and compare the estimate with the exact result.',
-    s.n === 50 && 'With 50 rectangles the estimate misses 8/3 by only ' + error + '.',
-  )
-  showCode(calculusCode(s))
-  draw()
-}
-function drawCalculus() {
-  const s = state.calculus
-  sheet([-2.4, 3.4], [-0.8, 9.8])
-  if (s.area) {
-    const dx = 2 / s.n
-    for (let i = 0; i < s.n; i++) {
-      const [left, right, y] = [i * dx, (i + 1) * dx, ((i + 0.5) * dx) ** 2]
-      path(corners(left, 0, right, 0, right, y, left, y), marks[1], 1.2, { fill: marks[1] + '33' })
-    }
-  }
-  curve((x) => x * x, view.ix(0), view.ix(W), purple)
-  grips[0](s.tangent ? at(s.x, s.x * s.x) : null)
-  if (!s.tangent) return
-  const tangent = (x) => 2 * s.x * (x - s.x) + s.x * s.x
-  line(at(view.ix(0), tangent(view.ix(0))), at(view.ix(W), tangent(view.ix(W))), marks[0], 2.8)
-  // The space inside the curve is always free.
-  const [px, py] = at(s.x, s.x * s.x),
-    side = Math.sign(s.x)
-  tag(
-    'Slope = ' + show(2 * s.x),
-    px - side * 24,
-    py - (side ? 26 : 36),
-    words[0],
-    ['left', 'center', 'right'][side + 1],
-  )
-}
-
 // The color of the tangent planes, here and in scene.rs.
 const glass = '#5b9bf0'
 function affine(cs) {
@@ -1541,6 +1467,7 @@ function render() {
       `<div class="tabs" role="group" aria-label="Parts of this lesson">${parts.map((p, i) => `<button data-part="${i}" aria-pressed="${i === state[active].part}">${icon(p.icon)}${p.name}</button>`).join('')}</div>`,
     )
 }
+onReopen(render)
 selectModule(location.hash.slice(1) || 'triangles', false)
 // Letters drawn before the fonts are ready would keep the fallback font.
 Promise.all(

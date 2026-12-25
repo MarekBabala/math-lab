@@ -69,8 +69,9 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
 <p>Choose a subject on the left. Move the points or change a slider, then predict what will happen next.</p>
 <h3>Draw and play</h3><p>Drag any point that has a colored halo, or select it and use the arrow keys. Hold Shift for larger steps. In Triangles, choose Draw triangle and place three corners on the board.</p>
 <h3>Solve equations</h3><p>In Equations, choose one, two or three variables. Drag a line or a curve, or click an equation and type your own: x^2 gives you x². Press Enter or Solve it, and stop or go back whenever you like.</p>
+<h3>Type a function</h3><p>In Calculus, type any function of x, such as x^3 − 2x or sin(x)/x. The letters a, b, c and k get sliders. The small arrow has examples, and in Sums also tables of measurements.</p>
 <h3>Solve the puzzle</h3><p>Pythagorean theorem has a second tab with five pieces of paper. Drag them into the big square. With the keyboard, select a piece and press Enter.</p>
-<h3>Follow the proof</h3><p>In Point, Equations and Triangles, play, pause or scrub through the animation. In Geometry and Pythagorean theorem, go through the numbered steps. The circular arrow takes any lesson back to its start.</p>
+<h3>Follow the proof</h3><p>In Point, Equations, Triangles and Calculus, play, pause or scrub through the animation. In Geometry and Pythagorean theorem, go through the numbered steps. The circular arrow takes any lesson back to its start.</p>
 <h3>Try Python</h3><p>Every lesson opens in Python with the numbers of your current drawing. Run it, change a number, then run it again. The first run downloads Python and its math packages.</p>
 </dialog>
 
@@ -121,6 +122,6 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
   </div>
 </template>
 
-<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
+<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle','slope','sums','accumulate','calculator','down'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
 <script>import './app.js'</script>
 </body></html>

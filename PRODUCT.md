@@ -10,6 +10,8 @@ web
 
 Students and curious adults who want to see why a piece of math is true. They sit at a laptop or desktop with a mouse or trackpad and explore on their own, one idea at a time.
 
+Teachers who show an idea to a class, for example in AP Calculus AB or BC. They need one clear picture for each idea, functions of their own, and questions for the class.
+
 ## Product Purpose
 
 Math-Lab lets people move a drawing and watch what changes and what stays the same. Each lesson then explains why, and shows the same math as Python they can run and edit. It succeeds when a visitor can say in their own words why the result has to be true.
@@ -27,9 +29,10 @@ A live drawing, the proof behind it and working Python sit side by side in one p
 ## Capabilities and Constraints
 
 - Nine lessons: Point, Equations, Algebra, Geometry (Monge's theorem), Triangles, Pythagorean theorem, Trigonometry, Calculus and 3D mathematics. A tenth page is the Python workspace.
-- A lesson with several ideas has tabs: two in Point, three in Equations, three in Triangles and two in Pythagorean theorem. Every tab has its own address, such as `#pythagoras/puzzle`, except those in Triangles.
+- A lesson with several ideas has tabs: two in Point, three in Equations, three in Triangles, two in Pythagorean theorem and four in Calculus. Every tab has its own address, such as `#pythagoras/puzzle`, except those in Triangles.
 - JavaScript draws the lessons, Rust paints the 3D view, and Python runs through Pyodide.
 - Equations solves equations with one, two or three variables. With one variable, x² and x³ work as well. With two, an equation can be a line, a parabola, a circle or another curve up to x³. With three, everything is a flat plane.
+- Calculus takes any function of x that a visitor types. Up to three letters in it can have sliders. Sums can also use a table of measurements. A teacher of AP Calculus AB or BC should be able to show the lesson in class, so its words follow the course description of the College Board, and it says that Simpson's rule is not part of the course.
 - The repository is public. Pupils' or school data must never be added to it.
 - Undecided: whether the school's angle measurements become a lesson. No data file exists yet.
 
