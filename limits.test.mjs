@@ -303,12 +303,78 @@ sqrt(x^2+1)-sqrt(x^2-1) | 0 | 0
 sin(x)+x/10 | down | up
 1/ln(x) | none | 0
 x/ln(x) | none | up
+(3·x^2-x)/(2·x^2+5) | 3/2 | 3/2
+(x^3+2)/(x^2-1) | down | up
+(x+4)/(x^3+1) | 0 | 0
+abs(x)/sqrt(x^2+1) | 1 | 1
+(3·x-1)/sqrt(x^2+4·x) | -3 | 3
+sqrt(x^2+4·x)-x | up | 2
+x/sqrt(abs(x)) | down | up
+sqrt(abs(x)+1)-sqrt(abs(x)) | 0 | 0
+x^3/e^x | down | 0
+e^x/x^3 | 0 | up
+2^x/x^2 | 0 | up
+(1+2/x)^x | e^2 | e^2
+(1-3/x)^(2·x) | e^(-6) | e^(-6)
+(x/(x+1))^x | e^(-1) | e^(-1)
+1/(1+e^(-x)) | 0 | 1
+ln(abs(x)) | up | up
+x/ln(abs(x)) | down | up
+atan(x)/x | 0 | 0
+x·atan(1/x) | 1 | 1
+sin(x)+cos(x) | wiggles | wiggles
+(2+sin(x))/(3+cos(x)) | wiggles | wiggles
+abs(sin(x)) | wiggles | wiggles
+x^(-0.01) | none | 0
+x^(-0.001) | none | 0
+10+1/ln(x) | none | 10
+1/ln(ln(x)) | none | 0
+sin(x)/ln(x) | none | 0
+e^x·sin(x) | 0 | wiggles
+e^(-x)·sin(x) | wiggles | 0
+cos(x)·e^(-x) | wiggles | 0
+(4-e^x)·cos(3·x) | wiggles | wiggles
+x·(2+sin(x)) | down | up
+(x^2+1)/(x·sin(x)+2·x) | down | up
+x·(1+sin(x)) | wiggles | wiggles
+x^2·sin(x)^2 | wiggles | wiggles
+x-ln(e^x+1) | down | 0
+x^x | none | up
 `
 test('SymPy finds the same limits far out', () => {
   for (const [text, left, right] of lines(far)) {
     check(farOut(tree(text), -1), left, `${text} for x → −∞`)
     check(farOut(tree(text), 1), right, `${text} for x → ∞`)
   }
+})
+
+// Numbers cannot tell all of these. The page may say so, or it may be right, but it is never wrong.
+test('what numbers cannot tell is not guessed', () => {
+  for (const [text, kinds, right] of [
+    // It climbs to 10⁴³ before it falls to 0.
+    ['ln(x)^10/x^0.1', ['unsure', 'number'], 0],
+    ['ln(ln(ln(x)))', ['unsure', 'up']],
+    ['5-1/sqrt(ln(x))', ['unsure', 'number'], 5],
+    ['sin(x)·x^(-0.001)', ['unsure', 'number'], 0],
+    ['abs(cos(x))^(-1)', ['unsure', 'wiggles']],
+    // Nothing is divided by 0 here, but a computer thinks so.
+    ['(2/e)/(x-x)+x', ['unsure', 'none']],
+  ]) {
+    const found = farOut(tree(text), 1)
+    assert.ok(kinds.includes(found.kind), `${text}: ${found.kind}`)
+    if (found.kind === 'number')
+      assert.ok(Math.abs(found.value - right) <= Math.max(1.5 * found.off, 1e-9), text)
+  }
+})
+
+test('waves tell how low and how high they go', () => {
+  const [a, b, c, d] = ['sin(x)', 'x·(1+sin(x))', 'e^x·sin(x)', '1/cos(x)'].map((text) =>
+    farOut(tree(text), 1),
+  )
+  assert.ok(Math.abs(a.low + 1) < 1e-6 && Math.abs(a.high - 1) < 1e-6)
+  assert.deepEqual([b.low, b.high], [0, Infinity])
+  assert.deepEqual([c.low, c.high], [-Infinity, Infinity])
+  assert.deepEqual([d.low, d.high], [-Infinity, Infinity])
 })
 
 test('both sides together', () => {
