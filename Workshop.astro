@@ -12,8 +12,8 @@ const sigmaIcon = 'data:image/svg+xml,' + encodeURIComponent(
   '<path fill="#ffffff" d="M11 7H29V11H17L24 20L17 29H29V33H11V29.5L18.5 20L11 10.5Z"/>' +
   '</svg>'
 )
-const labs = [['point','Point'],['equations','Equations'],['algebra','Algebra'],['monge','Geometry'],['triangles','Triangles'],['pythagoras','Pythagorean theorem'],['trig','Trigonometry'],['calculus','Calculus'],['spatial','3D mathematics']]
-const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','Getting started · Python basics'],['point','Point · SymPy'],['equations','Equations · SymPy'],['algebra','Algebra · SymPy'],['monge','Geometry · NumPy'],['pythagoras','Pythagorean theorem · SymPy'],['trig','Trigonometry · NumPy'],['calculus','Calculus · SymPy'],['plot','Plotting · Matplotlib']]
+const labs = [['point','Point'],['equations','Equations'],['algebra','Algebra'],['monge','Geometry'],['triangles','Triangles'],['pythagoras','Pythagorean theorem'],['trig','Trigonometry'],['limits','Limits'],['calculus','Calculus'],['spatial','3D mathematics']]
+const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','Getting started · Python basics'],['point','Point · SymPy'],['equations','Equations · SymPy'],['algebra','Algebra · SymPy'],['monge','Geometry · NumPy'],['pythagoras','Pythagorean theorem · SymPy'],['trig','Trigonometry · NumPy'],['limits','Limits · SymPy'],['calculus','Calculus · SymPy'],['plot','Plotting · Matplotlib']]
 ---
 <!doctype html>
 <html lang="en">
@@ -122,6 +122,6 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
   </div>
 </template>
 
-<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle','slope','sums','accumulate','calculator','down'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
+<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle','near','slope','sums','accumulate','calculator','down'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
 <script>import './app.js'</script>
 </body></html>

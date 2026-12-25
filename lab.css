@@ -1387,6 +1387,23 @@ h1 {
   line-height: inherit;
   vertical-align: baseline;
 }
+/* lim, with x → 1 below it */
+.lim {
+  display: inline-grid;
+  justify-items: center;
+  margin-right: 5px;
+  vertical-align: middle;
+  line-height: 1.05;
+}
+.lim > span + span {
+  color: var(--muted);
+  font-size: 0.52em;
+  font-weight: 680;
+  letter-spacing: 0;
+}
+.lim sup {
+  font-size: 0.8em;
+}
 .constants {
   display: grid;
   grid-auto-flow: column;
@@ -1507,6 +1524,9 @@ h1 {
 .gone td {
   color: var(--pale);
 }
+.goal b {
+  color: #bd4b06;
+}
 .data {
   table-layout: fixed;
 }
@@ -1599,6 +1619,24 @@ h1 {
   }
   .constants:not([hidden]) ~ .slim [type='range'] {
     grid-area: 1 / 2;
+  }
+}
+/* A table that ends with a limit has one more row. */
+@media (max-height: 959px) and (min-width: 761px) {
+  .limits:has(.goal) ~ .slim .param {
+    grid-template-columns: 82px 1fr auto;
+    align-items: center;
+  }
+  .limits:has(.goal) ~ .slim [type='range'] {
+    grid-area: 1 / 2;
+  }
+}
+@media (max-height: 820px) and (min-width: 761px) {
+  .constants:not([hidden]) ~ .limits:has(.goal) td {
+    height: 21px;
+  }
+  .inspector:has(.goal):has(> .constants:not([hidden])) {
+    gap: 6px;
   }
 }
 @media (max-height: 740px) and (min-width: 761px) {
@@ -2072,7 +2110,16 @@ dialog h3 {
     padding-bottom: 26px;
   }
   .nav-button {
-    padding-block: 10px;
+    padding-block: 8px;
+  }
+}
+/* The whole menu has to fit into the smallest laptop windows. */
+@media (max-height: 760px) and (min-width: 1121px) {
+  nav {
+    gap: 2px;
+  }
+  .nav-button {
+    padding-block: 7px;
   }
 }
 /* Small laptops: the heading, the tabs and the strip give some height to the drawing. */

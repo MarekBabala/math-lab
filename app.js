@@ -6,6 +6,7 @@ import { solverStart, solverCode } from './solver.js'
 import { openCurves, drawCurves } from './curves.js'
 import { openLines, drawLines } from './lines.js'
 import { openPlanes, drawPlanes } from './planes.js'
+import { start as limitsStart, openNear, drawNear, nearCode } from './near.js'
 import { start as calculusStart } from './calculus.js'
 import { openSlope, drawSlope, slopeCode } from './slope.js'
 import { openSums, drawSums, sumsCode } from './sums.js'
@@ -177,6 +178,12 @@ const modules = {
     open: trig,
     draw: drawTrig,
     code: trigCode,
+  },
+  limits: {
+    heading: 'Limits',
+    description: 'What are the heights of a curve heading for? Come closer from both sides, and find out.',
+    start: limitsStart,
+    parts: [{ id: '', name: 'Close in', icon: 'near', open: openNear, draw: drawNear, code: nearCode }],
   },
   calculus: {
     heading: 'Calculus explorer',

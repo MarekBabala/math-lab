@@ -1,5 +1,5 @@
-// What the four parts of the Calculus lesson share: one function that people type or pick, its
-// constants, the two ends of an area, the film, and the pens for curves and areas.
+// What the parts of the Calculus lesson and the Limits lesson share: one function that people type
+// or pick, its constants, the two ends of an area, the film, and the pens for curves and areas.
 import {
   ink,
   marks,
@@ -49,7 +49,7 @@ import {
 import { area, poles, slopeAt, trace } from './numeric.mjs'
 import { smooth, sliders, trouble, tables } from './samples.mjs'
 
-const { abs, max, min, PI } = Math,
+const { abs, sign, max, min, PI } = Math,
   real = Number.isFinite
 
 export const start = {
@@ -238,6 +238,26 @@ export const equals = (...numbers) =>
 // An integral as in a book, with its two ends above and below the sign. `inside` is f(x) dx.
 export const integral = (from, to, inside) =>
   `<span class="integral" role="math" aria-label="Integral from ${from} to ${to} of ${inside}"><span>∫</span><span><sup>${to}</sup><sub>${from}</sub></span> ${inside}</span>`
+// The same in a division, where even the smallest numbers mean something
+export const tiny = (n, digits) => small(n, digits, 0)
+// Seven digits are enough to see how a number settles.
+function sevenDigits(n) {
+  if (abs(n) === Infinity) return n > 0 ? '> 10³⁰⁸' : '< −10³⁰⁸'
+  if (!real(n)) return '—'
+  if ((n && abs(n) < 1e-6) || abs(n) >= 1e9) return tiny(n, 7)
+  return signed(+(+n.toPrecision(7)).toFixed(8))
+}
+// The digits that are already right stand out.
+export function settling(n, goal) {
+  const all = sevenDigits(n)
+  if (!real(goal) || !real(n)) return `<b>${all}</b>`
+  const right = sevenDigits(goal),
+    exact = right.padEnd(9, right.includes('.') ? '0' : '.0000000')
+  let same = 0
+  while (same < all.length && all[same] === exact[same]) same++
+  // A number that is only close, such as 1.99 for 2, has no right digit.
+  return `<b>${all.slice(0, same)}</b><i>${all.slice(same)}</i>`
+}
 // A number inside a longer formula
 export const inside = (n, digits, write = show) => (n < 0 ? `(${write(n, digits)})` : write(n, digits))
 
@@ -253,7 +273,13 @@ let tab,
 
 const options = (list, group) =>
   list.map(({ name }, i) => `<option value="${group} ${i}">${safe(name)}</option>`).join('')
-const groups = { smooth, sliders, trouble }
+// Every lesson can bring its own examples.
+const functions = {
+    smooth: ['Functions', smooth],
+    sliders: ['With sliders', sliders],
+    trouble: ['With a problem', trouble],
+  },
+  examples = () => tab.examples ?? functions
 const topRow = (withTables, table) => `<div class="function">${
   table
     ? `<span>Table</span><b>${table}</b>`
@@ -261,7 +287,9 @@ const topRow = (withTables, table) => `<div class="function">${
   <input id="fx" aria-describedby="oops" autocomplete="off" autocapitalize="off" spellcheck="false">`
 }
   <span class="tool sq select-wrap" title="Examples">${icon('down')}<select id="examples" aria-label="Examples"><option value="" hidden>Examples</option>
-  <optgroup label="Functions">${options(smooth, 'smooth')}</optgroup><optgroup label="With sliders">${options(sliders, 'sliders')}</optgroup><optgroup label="With a problem">${options(trouble, 'trouble')}</optgroup>
+  ${Object.entries(examples())
+    .map(([group, [label, list]]) => `<optgroup label="${label}">${options(list, group)}</optgroup>`)
+    .join('')}
   ${
     withTables
       ? `<optgroup label="Tables">${Object.entries(tables)
@@ -387,7 +415,7 @@ function bindFunction(s) {
     const [group, i] = e.target.value.split(' ')
     faults = {}
     if (group === 'table') return tab.table(s, i)
-    const { name, ...values } = groups[group][i]
+    const { name, ...values } = examples()[group][1][i]
     // A table makes room for the function.
     if (tab.plain) {
       Object.assign(s, values, { own: true })
@@ -668,8 +696,8 @@ function update(s) {
   // The table, the example that is open, or no name at all
   $('#examples').value = tab.plain
     ? 'table ' + s.table
-    : (Object.entries(groups)
-        .flatMap(([group, list]) => list.map((example, i) => isOpen(s, example) && `${group} ${i}`))
+    : (Object.entries(examples())
+        .flatMap(([group, [, list]]) => list.map((example, i) => isOpen(s, example) && `${group} ${i}`))
         .find(Boolean) ?? '')
 
   const { state, tip, code, warn } = tab.update(s)
@@ -717,6 +745,10 @@ function complain(fault, id) {
 }
 
 // ── Pens ────────────────────────────────────────────────────────────────────
+// Around a point x₀, the paper shows this much on both sides of its middle. It follows a point that
+// is far away.
+export const wide = 3.2
+export const middle = (s) => sign(s.x0) * max(0, abs(s.x0) - 2.2)
 // The heights that a drawing needs to show between two places. Where f shoots up without end,
 // most of it is enough. An area so far never does that, so nobody has to look for it.
 export function heights(f, from, to, { most = false, floor = true, tame = false } = {}) {
@@ -838,10 +870,11 @@ function paper(x, y, wide) {
   ctx.stroke()
   cover(x + wide / 2, y, wide / 2 + 30, 28)
 }
-// How many times closer the drawing has come, below the letter of the y-axis
-export function closer(deep) {
+// How many times closer the drawing has come, below the letter of the y-axis, and below a slip of
+// paper if there is one
+export function closer(deep, below = 0) {
   const times = '× ' + Math.round(10 ** deep),
-    [x, y] = [max(26, margins.side - 14), margins.top + (narrow() ? 38 : 24)]
+    [x, y] = [max(26, margins.side - 14), margins.top + (narrow() ? 38 : 24) + below]
   ctx.font = '800 22px DM, Greek, sans-serif'
   paper(x, y, ctx.measureText(times).width)
   text(times, x, y + 1, { size: 22, weight: 800, align: 'left' })

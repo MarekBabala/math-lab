@@ -1,5 +1,6 @@
 // The examples of the Calculus lesson: functions with an interval and a point that show something,
-// and two tables. The numbers in the tables are made up for this lesson.
+// and two tables. The numbers in the tables are made up for this lesson. At the end, functions for
+// the Limits lesson, with a place where something happens.
 const { PI } = Math
 
 export const smooth = [
@@ -64,3 +65,29 @@ export const tables = {
     goal: 20,
   },
 }
+
+export const holes = [
+    { name: '(x² − 1)/(x − 1)', text: '(x² − 1)/(x − 1)', x0: 1 },
+    { name: 'sin(x)/x', text: 'sin(x)/x', x0: 0 },
+    { name: '(1 − cos(x))/x²', text: '(1 − cos(x))/x²', x0: 0 },
+    { name: '(√(x + 4) − 2)/x', text: '(√(x + 4) − 2)/x', x0: 0 },
+    { name: '(eˣ − 1)/x', text: '(e^x − 1)/x', x0: 0 },
+    { name: '(1 + x)^(1/x)', text: '(1 + x)^(1/x)', x0: 0 },
+  ],
+  breaks = [
+    { name: 'Jump: x + 2step(x − 1)', text: 'x + 2step(x − 1)', x0: 1 },
+    { name: 'Two sides: |x|/x', text: '|x|/x', x0: 0 },
+    { name: 'No end: 1/x²', text: '1/x²', x0: 0 },
+    { name: 'No end: 1/x', text: '1/x', x0: 0 },
+    { name: 'Waves: sin(1/x)', text: 'sin(1/x)', x0: 0 },
+  ],
+  tame = [
+    { name: 'x²', text: 'x²', x0: 1 },
+    { name: 'Squeezed: x·sin(1/x)', text: 'x·sin(1/x)', x0: 0 },
+    { name: 'One side: √x', text: '√x', x0: 0 },
+    { name: 'One side: x·ln(x)', text: 'x·ln(x)', x0: 0 },
+  ],
+  glued = [
+    { name: 'sin(a·x)/(b·x)', text: 'sin(a·x)/(b·x)', x0: 0, a: 3, b: 2 },
+    { name: 'x² up to 2, then k·x', text: 'x² + (k·x − x²)·step(x − 2)', x0: 2, k: 1 },
+  ]
