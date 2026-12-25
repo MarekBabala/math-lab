@@ -430,3 +430,202 @@ export const steps = {
     ['Known limit', 'Powers beat logarithms: ln(x)/x heads for 0 far out.', true],
   ],
 }
+
+// Functions, Move a graph: what does g look like, and which of the four numbers does it? Every example
+// has a question about one change, with `ask` as the numbers that the film then plays. The points that
+// the answers name are points of f, and every answer says where they land.
+export const move = {
+  'x³ − 3x': {
+    says: 'Where does the graph of f(x − 3) stand?',
+    ask: { tc: 3 },
+    chips: [
+      [
+        '3 left',
+        'The minus tempts people to go left. But g(3) = f(3 − 3) = f(0), so (0, 0) of f lands on (3, 0).',
+      ],
+      [
+        '3 right',
+        'g needs x = 3 to see what f sees at 0. So (−1, 2) lands on (2, 2): every point moves right.',
+        true,
+      ],
+      [
+        '3 up',
+        'Up is the y-axis, but only x changes here: the point (−1, 2) lands on (2, 2), at the same height.',
+      ],
+      [
+        '3 down',
+        'Down is the y-axis, but only x changes here: the point (−1, 2) lands on (2, 2), not on (−1, −1).',
+      ],
+    ],
+  },
+  'x²': {
+    says: 'Which way does the graph of −f(x) open?',
+    ask: { ta: -1 },
+    chips: [
+      ['Up', '−f(x) is −x², not (−x)². The point (2, 4) of f lands on (2, −4), below the axis.'],
+      ['Down', 'Every height changes its sign: (2, 4) lands on (2, −4), and (1, 1) lands on (1, −1).', true],
+      [
+        'Left',
+        'Left and right belong to x, and x stays. Only the heights turn over: (2, 4) lands on (2, −4).',
+      ],
+      [
+        'Right',
+        'Left and right belong to x, and x stays. Only the heights turn over: (1, 1) lands on (1, −1).',
+      ],
+    ],
+  },
+  '|x|': {
+    says: 'Where does the graph of f(−x) stand?',
+    ask: { tb: -1 },
+    chips: [
+      ['Left', '−x moves nothing. The points (2, 2) and (−2, 2) only trade places: (2, 2) lands on (−2, 2).'],
+      [
+        'Upside down',
+        'Upside down is −f(x). Here (2, 2) lands on (−2, 2), at the same height, not on (2, −2).',
+      ],
+      [
+        'The same',
+        '(2, 2) lands on (−2, 2) and (−2, 2) lands on (2, 2). |x| is even, so the two sides swap.',
+        true,
+      ],
+      ['Down', 'Nothing changes a height here: (1, 1) lands on (−1, 1), at the same height.'],
+    ],
+  },
+  '√x': {
+    says: 'Where does the graph of f(−x) lie?',
+    ask: { tb: -1 },
+    chips: [
+      [
+        'Left',
+        'g(−4) = f(4) = 2, so the point (4, 2) of f lands on (−4, 2). The graph is a mirror image.',
+        true,
+      ],
+      ['Right', 'g(4) = √(−4) is no number, but g(−4) = √4 = 2. So (4, 2) lands on (−4, 2).'],
+      ['Below', 'Below is −f(x). With f(−x) only x changes: (4, 2) lands on (−4, 2), still above the axis.'],
+      ['Nowhere', '√(−x) has a value for every x ≤ 0: g(−4) = 2, so the point (4, 2) lands on (−4, 2).'],
+    ],
+  },
+  '1/x': {
+    says: 'Far to the right, the graph of f(x) + 1 comes close to which line?',
+    ask: { td: 1 },
+    chips: [
+      ['y = 0', 'That is the line of f. But g(100) = 1/100 + 1 = 1.01, so g stays 1 above it.'],
+      [
+        'y = 1',
+        'g(100) = 1/100 + 1 = 1.01. Every height is 1 more, so the line y = 0 of f moves up to y = 1.',
+        true,
+      ],
+      ['y = 2', 'g(100) = 1/100 + 1 = 1.01, not close to 2. Adding 1 moves the line y = 0 up by 1 only.'],
+      [
+        'x = 1',
+        'Adding to the heights moves nothing sideways. g(100) = 1/100 + 1 = 1.01: the graph is flat far out.',
+      ],
+    ],
+  },
+  'sin(x)': {
+    says: 'How long is one wave of the graph of f(2x)?',
+    ask: { tb: 2 },
+    chips: [
+      [
+        'π/2',
+        'That is half a wave: g(π/2) = sin(π) = 0 is only a zero. The wave is over at g(π) = sin(2π) = 0.',
+      ],
+      [
+        'π',
+        'g(π) = sin(2π) = 0: the wave is back where it started after π. The 2 squeezes it toward the y-axis.',
+        true,
+      ],
+      ['2π', 'That is the wave of f. But g(π) = sin(2π) = 0 already: the wave of g is over after π.'],
+      ['4π', 'b = 2 makes it narrower, not wider. g(π) = sin(2π) = 0, so one wave fits into π.'],
+    ],
+  },
+  'e^x': {
+    says: 'At which height does the graph of 2f(x) cross the y-axis?',
+    ask: { ta: 2 },
+    chips: [
+      [
+        '0.5',
+        '2f(x) multiplies and does not divide: g(0) = 2 · 1 = 2. The point (0, 1) of f lands on (0, 2).',
+      ],
+      ['1', 'That is where f crosses. g(0) = 2 · f(0) = 2 · 1 = 2: every height doubles, also at x = 0.'],
+      ['2', 'g(0) = 2 · f(0) = 2 · 1 = 2. The point (0, 1) of f lands on (0, 2).', true],
+      ['e', 'e is f(1), the height one step to the right. At x = 0, g(0) = 2 · 1 = 2.'],
+    ],
+  },
+  'ln(x)': {
+    says: 'Which vertical line does the graph of f(x − 3) never cross?',
+    ask: { tc: 3 },
+    chips: [
+      [
+        'x = −3',
+        'g(−2) = ln(−5) has no value. The input x − 3 must be positive, so the graph stays right of 3.',
+      ],
+      [
+        'x = 0',
+        'That is the line of f. g(0.5) = ln(−2.5) has no value: g starts later, where x − 3 is positive.',
+      ],
+      [
+        'x = 1',
+        'That is where f is 0. g(1) = ln(−2) has no value. g reaches 0 at x = 4, because g(4) = ln(1) = 0.',
+      ],
+      [
+        'x = 3',
+        'g(4) = ln(1) = 0 and g(3.01) = ln(0.01) ≈ −4.6: it sinks along x = 3, but never touches it.',
+        true,
+      ],
+    ],
+  },
+  'e^(−x²)': {
+    says: 'Is the bell of f(2x) wider or narrower than the bell of f?',
+    ask: { tb: 2 },
+    chips: [
+      [
+        'Wider',
+        'b = 2 squeezes the graph. g(1) = e^(−4) ≈ 0.02, but f(1) = e^(−1) ≈ 0.37: g is already low at x = 1.',
+      ],
+      [
+        'Narrower',
+        'g(1) = f(2) = e^(−4) ≈ 0.02, while f(1) ≈ 0.37. So g falls faster: it is squeezed toward the y-axis.',
+        true,
+      ],
+      [
+        'Taller',
+        'The top stays: g(0) = f(0) = 1. Only x is changed, so every height is still a height of f.',
+      ],
+      ['Shorter', 'The top stays: g(0) = f(0) = 1, and no new height appears. Only the width changes.'],
+    ],
+  },
+}
+
+// For a function that has no question of its own: f(x + 2). The answers name the point `A` of f that is
+// closest to x = 0. `pair` and `nice` write numbers for people, and `is` gives = or ≈.
+export const plain = (A, { pair, nice, is }) => {
+  const [x, y] = A,
+    to = [x - 2, y],
+    land = `${pair(A)} of f lands on ${pair(to)}`,
+    value = `g(${nice(x - 2)}) = f(${nice(x)}) ${is(y)} ${nice(y)}`
+  return {
+    says: 'Where does the graph of f(x + 2) stand?',
+    ask: { tc: -2 },
+    chips: [
+      ['2 left', `${value}: the point ${land}.`, true],
+      ['2 right', `The plus misleads. ${value}, so ${pair(A)} lands on ${pair(to)}: left.`],
+      ['2 up', `No height changes, only x: ${pair(A)} lands on ${pair(to)}.`],
+      ['2 down', `The heights stay: the point ${land}, at the same height.`],
+    ],
+  }
+}
+// f(2x − 6) is f(2(x − 3)): 3 to the right, and not 6. `A` is the point of f at x = 0.
+export const bracket = (A, { pair, nice }) => {
+  const land = `${pair(A)} lands on (3, ${nice(A[1])})`
+  return {
+    says: 'How far to the right does the graph of f(2x − 6) move?',
+    ask: { tb: 2, tc: 3 },
+    chips: [
+      ['−3', `2x − 6 = 2(x − 3). g(3) = f(2 · 3 − 6) = f(0), so ${land}: to the right.`],
+      ['3', `2x − 6 = 2(x − 3), so ${land}: 3 to the right, and squeezed by 2.`, true],
+      ['6', `6 is what 2x − 6 subtracts, but 2x − 6 = 2(x − 3). ${land}, not on (6, ${nice(A[1])}).`],
+      ['12', `g(3) = f(2 · 3 − 6) = f(0), so ${land}. Nothing is multiplied by 6 or 2 there.`],
+    ],
+  }
+}

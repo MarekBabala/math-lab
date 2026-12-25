@@ -1469,6 +1469,20 @@ h1 {
   display: grid;
   gap: 11px;
 }
+/* Functions: four numbers, each in one row of a label, a slider and a field */
+.moves {
+  gap: 7px;
+}
+.moves .param {
+  grid-template-columns: 94px minmax(0, 1fr) auto;
+  align-items: center;
+}
+.moves [type='range'] {
+  grid-area: 1 / 2;
+}
+#to-calculus {
+  min-height: 34px;
+}
 .film .timeline {
   margin-top: 0;
 }

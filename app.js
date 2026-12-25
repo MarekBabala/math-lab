@@ -11,6 +11,7 @@ import { openLaws, drawLaws, lawsCode } from './laws.js'
 import { openFar, drawFar, farCode } from './far.js'
 import { openBoard, drawBoard, boardCode } from './board.js'
 import { start as calculusStart } from './calculus.js'
+import { start as functionsStart, openMove, drawMove, moveCode } from './move.js'
 import { openSlope, drawSlope, slopeCode } from './slope.js'
 import { openSums, drawSums, sumsCode } from './sums.js'
 import { openSoFar, drawSoFar, soFarCode } from './sofar.js'
@@ -182,6 +183,13 @@ const modules = {
     draw: drawTrig,
     code: trigCode,
   },
+  functions: {
+    heading: 'Move and stretch any graph',
+    description:
+      'Type any function. Then move it, stretch it and flip it, and see what happens to its points, its slope and its area.',
+    start: functionsStart,
+    parts: [{ id: '', name: 'Move a graph', icon: 'move', open: openMove, draw: drawMove, code: moveCode }],
+  },
   limits: {
     heading: 'Limits',
     description:
@@ -304,6 +312,11 @@ function selectModule(place, updateHash = true) {
   render()
   window.scrollTo(0, 0)
 }
+// A lesson can open another one with something to start from.
+document.addEventListener('open-with', ({ detail: { to, change } }) => {
+  Object.assign(state[to], change)
+  selectModule(to)
+})
 $('#shade').onclick = () => $('.sidebar').classList.remove('open')
 $('#menu').onclick = () => $('.sidebar').classList.toggle('open')
 $('#help').onclick = () => {
@@ -1484,7 +1497,8 @@ function render() {
   closePaper()
   open(active).open(state[active])
   const { parts } = modules[active]
-  if (parts)
+  // A lesson with one part has nothing to switch between.
+  if (parts?.length > 1)
     $('#content').insertAdjacentHTML(
       'afterbegin',
       `<div class="tabs" role="group" aria-label="Parts of this lesson">${parts.map((p, i) => `<button data-part="${i}" aria-pressed="${i === state[active].part}">${icon(p.icon)}${p.name}</button>`).join('')}</div>`,

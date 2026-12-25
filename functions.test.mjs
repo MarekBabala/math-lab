@@ -12,6 +12,8 @@ import {
   python,
   number,
   hasX,
+  compose,
+  moved,
   Mistake,
 } from './functions.mjs'
 
@@ -325,4 +327,45 @@ test('Python gets the same function', () => {
     ['2/(x·3)', '2/(x*3)'],
   ])
     assert.equal(python(read(text).tree), wanted, text)
+})
+test('a·f(b(x − c)) + d is f with its x replaced, and every point lands where the lesson says', () => {
+  const list = ['x²', 'x³ − 3x', '|x|', '√x', '1/x', 'sin(x)', 'e^x', 'ln(x)', 'e^(−x²)', '(x² − 1)/(x − 1)'],
+    between = (low, high) => exactly(+(low + Math.random() * (high - low)).toFixed(2)),
+    spots = [-3.3, -1.7, -0.4, 0.6, 1.3, 2.9, 4.4, 7.1]
+  let checked = 0
+  for (const text of list) {
+    const f = read(text).tree,
+      F = compile(f)
+    for (let i = 0; i < 200; i++) {
+      const [a, b, c, d] = [between(-4, 4), between(0.05, 4), between(-6, 6), between(-6, 6)],
+        [A, B, C, D] = [a, b, c, d].map((t) => t.v),
+        // Every second b is negative.
+        sign = i % 2 ? -1 : 1,
+        tree = moved(f, a, exactly(sign * B), c, d),
+        G = compile(tree),
+        again = compile(read(write(tree)).tree)
+      for (const x of spots) {
+        const wanted = A * F(sign * B * (x - C)) + D
+        if (!Number.isFinite(wanted)) continue
+        near(G(x), wanted, 1e-9, `${text} at ${x}`)
+        near(again(x), wanted, 1e-9, `${write(tree)} at ${x}`)
+        checked++
+      }
+      // The point (p, f(p)) lands on (p ÷ b + c, a·f(p) + d).
+      const p = spots[i % spots.length]
+      if (Number.isFinite(F(p))) near(G(p / (sign * B) + C), A * F(p) + D, 1e-9, `${text}: the point at ${p}`)
+    }
+  }
+  assert.ok(checked > 10000, 'only ' + checked + ' places')
+  // Every x is replaced, also in a power and in a root, and nothing else changes.
+  assert.equal(write(compose(read('x² + √x').tree, read('x − 3').tree)), '(x − 3)² + √(x − 3)')
+  assert.equal(write(compose(read('2^x').tree, read('3x').tree)), '2^(3x)')
+  assert.equal(write(compose(read('5').tree, read('x + 1').tree)), '5')
+  // The shift stays at the end, and a number that does nothing is left out.
+  const at = (text, ...numbers) => write(moved(read(text).tree, ...numbers.map((n) => exactly(n))))
+  assert.equal(at('x²', -2, 0.5, 3, 1), '−2(0.5(x − 3))² + 1')
+  assert.equal(at('x²', 1, 1, 0, 0), 'x²')
+  assert.equal(at('|x|', 2, 1, -1, 0), '2|x + 1|')
+  assert.equal(at('√x', 1, -1, 0, 0), '√(−x)')
+  assert.equal(at('sin(x)', 3, 2, 0, -1), '3 sin(2x) − 1')
 })
