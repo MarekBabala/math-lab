@@ -1,7 +1,8 @@
 // Where do the heights of a function head to when x comes closer and closer to a place? This page
 // finds that with numbers only, for any function that somebody types. When the numbers do not
 // tell, it says so.
-import { careful, hasX } from './functions.mjs'
+import { careful, compile, hasX } from './functions.mjs'
+import { sizeOf } from './terms.mjs'
 
 const { abs, exp, hypot, log, max, min, sign, sqrt, PI, E } = Math,
   real = Number.isFinite
@@ -16,12 +17,25 @@ const { abs, exp, hypot, log, max, min, sign, sqrt, PI, E } = Math,
 //   wiggles  they go up and down between `low` and `high`, however close you come
 //   none     there are no heights at all, or only here and there
 //   unsure   nothing that this page knows
-// `least` is the smallest distance that still means something.
+// `least` is the smallest distance that still means something. Two more things are known about the
+// function, for what the samples cannot see: `sizes(u)` is the size of its height beyond what a computer
+// can hold, and `bottoms` are the parts that make a pole where they are 0.
 const closer = 4,
   count = 90,
   wiggles = (low, high) => ({ kind: 'wiggles', low, high })
-export function heading(g, least = 1e-30) {
+export function heading(plain, least = 1e-30, { sizes = () => null, bottoms = [] } = {}) {
   let [windows, usual, ended] = [[], Infinity]
+  // A part of the function can be too large for the computer while the height is not: 2ˣ at 1,100, and
+  // x^100/2^x is 10⁻¹⁴ there. The sizes know such a height, and a height below 10⁻³⁰⁰ is 0.
+  const g = (u) => {
+    const found = plain(u)
+    if (!gone(found)) return found
+    // A size is a logarithm, and a logarithm of 10¹⁸ is only known up to ±0.1. So it is a height up to
+    // x = 10⁶, where e^(x + 10)/e^x is still e¹⁰.
+    const size = u >= 1e-6 && sizes(u)
+    if (!size || size.log >= 300) return found
+    return [size.log <= -300 ? 0 : size.sign * 10 ** size.log, 1e-10 * 10 ** max(size.log, -300)]
+  }
   // Rounding can be all that is left: close to 0, 1 − cos(x) is 0 for a computer. A height that is
   // too large for a computer is no better.
   const blind = ([y, off]) =>
@@ -40,46 +54,120 @@ export function heading(g, least = 1e-30) {
       break
     } else [windows, usual] = [[], Infinity]
   }
-  const huge = overflow(g, ended, usual),
-    near = windows.slice(-8)
-  if (huge) return huge
-  // Only what happens close to the place counts.
-  if (near.length < 3) return { kind: 'unsure' }
-  if (near.every(({ ys }) => !ys.length)) return { kind: 'none' }
-  if (near.some(torn)) return { kind: 'none', torn: true }
-  const cut = ended?.all.findIndex(blind),
-    full = windows.slice(windows.findLastIndex(torn) + 1),
-    scale = full[0].usual,
-    judge = (run) => {
-      const [far, tol] = [
-        run.map((window) => window.far),
-        run.map(({ size, off }) => 1e-9 * (size + scale) + 4 * off),
-      ]
-      return ['low', 'high'].map((end) =>
-        trend(
-          run.map((window) => window[end]),
-          tol,
-          far,
-        ),
+  const near = windows.slice(-8),
+    // The computer gave up on a height that is too large or too small for it. A part of the function that is
+    // beyond it is no reason: ln(1 + e^x) is only x, however large.
+    gaveUp = ended?.all.some((found, i) => gone(found) && !(abs(sizes(ended.us[i])?.log) < 300))
+  let poled = false
+  const verdict = () => {
+    // Only what happens close to the place counts.
+    if (near.length < 3) return { kind: 'unsure' }
+    if (near.every(({ ys }) => !ys.length)) return { kind: 'none' }
+    if (near.some(torn)) return { kind: 'none', torn: true }
+    // Poles can hide between the samples. If they are there, in all of the windows closest to the place,
+    // the heights are not heading to a number: they run away on one side or on both.
+    const poles = near.slice(-3).map((window) => polesIn(window, g, bottoms))
+    const [up, down] = ['up', 'down'].map((way) => poles.some((window) => window[way]))
+    poled = up || down
+    if (poled && !poles.every(({ up, down }) => up || down)) return { kind: 'unsure' }
+    const cut = ended?.all.findIndex(blind),
+      full = windows.slice(windows.findLastIndex(torn) + 1),
+      scale = full[0].usual,
+      // How far a height can be off without meaning anything: a billionth of itself, and the rounding.
+      judge = (run) =>
+        ['low', 'high'].map((end) =>
+          trend(
+            run.map((window) => window[end]),
+            run.map((window) => 1e-9 * (2 * abs(window[end]) + scale) + 4 * window.off),
+            run.map((window) => window.far),
+          ),
+        )
+    let [run, [a, b]] = [full, judge(full)]
+    // A short run gets one more window, cut where the digits are used up, unless it is leaving already.
+    if (full.length < 6 && cut > 20 && ![a, b].some((row) => ['up', 'down'].includes(row?.kind)))
+      [a, b] = judge((run = [...full, look(g, ended.far, cut)]))
+    const big = 1e6 * (1 + scale)
+    // Poles on both sides, in every window: the lowest heights are far below, the highest far above.
+    if (run.filter(({ low, high }) => low < -big && high > big).length >= 0.8 * run.length)
+      return wiggles(-Infinity, Infinity)
+    if (up) b = { kind: 'up' }
+    if (down) a = { kind: 'down' }
+    if (!a || !b) return { kind: 'unsure' }
+    // The highest heights are above the lowest ones, so one row cannot leave without the other.
+    if (a.kind === 'up' || b.kind === 'down') return a.kind === b.kind ? { kind: a.kind } : { kind: 'unsure' }
+    if (a.kind === 'number' && b.kind === 'number' && abs(a.value - b.value) <= a.off + b.off)
+      return settles(g, run, a, b)
+    return wiggles(
+      a.kind === 'down' ? -Infinity : min(...near.map(({ low }) => low)),
+      b.kind === 'up' ? Infinity : max(...near.map(({ high }) => high)),
+    )
+  }
+  let found = verdict()
+  // What the computer saw before it ran out of numbers says little: x^100/2^x climbs to 10¹⁷² and then
+  // falls to 0. The sizes can tell. Only poles are higher than any size.
+  if (gaveUp && !poled) {
+    const huge = bySizes(sizes, ended.far, least) || overflow(g, ended, usual)
+    if (huge && (huge.kind !== 'number' || found.kind !== 'number')) found = huge
+    else if (!['number', 'none'].includes(found.kind)) found = { kind: 'unsure' }
+  }
+  // A number that holds out to 10⁻³⁰ can still change much farther: x/10³⁰⁰ + 1 is 1 until x = 10³⁰⁰.
+  const changes = ({ value, off }) =>
+    least <= 1e-30 &&
+    [1e-100, 1e-200, 1e-300].some((u) => {
+      const [y, wrong] = g(u),
+        { low, high } = near.at(-1)
+      return (
+        abs(y) > 1e-100 &&
+        abs(y) < 1e100 &&
+        wrong < 1e-9 * (1 + abs(y)) &&
+        abs(y - value) > off + 1e-9 * (1 + abs(value)) + max(abs(low - value), abs(high - value))
       )
+    })
+  return found.kind === 'number' && near.length && changes(found) ? { kind: 'unsure' } : found
+}
+// ── Poles between the samples ───────────────────────────────────────────────
+// Where a bottom of the function is 0, the heights run away: the bottom of a fraction, the cosine in a
+// tangent or a secant, the sine in a cosecant or a cotangent, the base of a negative power. Squares and
+// the like are opened up, since their base can change its sign.
+function bottomsOf(t, found = []) {
+  const roots = (u) =>
+    u.op === '*'
+      ? [...roots(u.a), ...roots(u.b)]
+      : u.op === '^' && !hasX(u.b)
+        ? roots(u.a)
+        : u.op === 'neg' || u.name === 'abs' || u.name === 'cbrt'
+          ? roots(u.a)
+          : [u]
+  if (!t.a) return found
+  bottomsOf(t.a, found)
+  if (t.b) bottomsOf(t.b, found)
+  const wave = (name) => ({ op: 'f', name, a: t.a })
+  if (t.op === '/') found.push(...roots(t.b))
+  if (t.op === '^' && (hasX(t.b) || t.b.v < 0)) found.push(...roots(t.a))
+  if (t.name === 'tan' || t.name === 'sec') found.push(wave('cos'))
+  if (t.name === 'csc' || t.name === 'cot') found.push(wave('sin'))
+  return found
+}
+// Do the samples of a window step over a pole? A bottom that changes its sign between two neighbours is 0
+// in between. Look at the two numbers of the computer on both sides of the zero: if the top is not 0
+// there, the heights are far above everything that the window shows, and they run away to the one side
+// or the other. Where the top is 0 as well, the heights stay what they are. `up` and `down` tell which way
+// they run away.
+function polesIn({ us, usual }, g, bottoms) {
+  const found = { up: false, down: false }
+  for (const bottom of bottoms) {
+    const signs = us.map((u) => sign(bottom(u))),
+      flips = us.slice(1).flatMap((_, i) => (signs[i] * signs[i + 1] < 0 ? [i] : []))
+    // A few of them are enough, spread over the window.
+    for (const i of flips.filter((_, k) => k % Math.ceil(flips.length / 6) === 0)) {
+      let [lo, hi] = [us[i + 1], us[i]]
+      for (let mid = (lo + hi) / 2; mid !== lo && mid !== hi; mid = (lo + hi) / 2)
+        if (sign(bottom(mid)) === signs[i + 1]) lo = mid
+        else hi = mid
+      for (const [y] of [lo, hi].map(g)) if (abs(y) > 30 * usual) found[y > 0 ? 'up' : 'down'] = true
     }
-  let [run, [a, b]] = [full, judge(full)]
-  // A short run gets one more window, cut where the digits are used up, unless it is leaving already.
-  if (full.length < 6 && cut > 20 && ![a, b].some((row) => ['up', 'down'].includes(row?.kind)))
-    [a, b] = judge((run = [...full, look(g, ended.far, cut)]))
-  const big = 1e6 * (1 + scale)
-  // Poles on both sides, in every window: the lowest heights are far below, the highest far above.
-  if (run.filter(({ low, high }) => low < -big && high > big).length >= 0.8 * run.length)
-    return wiggles(-Infinity, Infinity)
-  if (!a || !b) return { kind: 'unsure' }
-  // The highest heights are above the lowest ones, so one row cannot leave without the other.
-  if (a.kind === 'up' || b.kind === 'down') return a.kind === b.kind ? { kind: a.kind } : { kind: 'unsure' }
-  if (a.kind === 'number' && b.kind === 'number' && abs(a.value - b.value) <= a.off + b.off)
-    return settles(g, run, a, b)
-  return wiggles(
-    a.kind === 'down' ? -Infinity : min(...near.map(({ low }) => low)),
-    b.kind === 'up' ? Infinity : max(...near.map(({ high }) => high)),
-  )
+  }
+  return found
 }
 function look(g, far, n = count + 1) {
   const us = Array.from({ length: n }, (_, i) => far * closer ** (-i / count)),
@@ -135,6 +223,58 @@ function extreme(g, us, all, way) {
   // wave touches it.
   return abs(best) <= max(1e-6 * abs(top), 4 * all[at][1]) ? 0 : way * best
 }
+// Sizes are rough where a sum is raised to a huge power: for sizes, (1 + 1/x)^(x²) is 1, but for the
+// computer it is eˣ.
+const sums = (t) => !!t.a && (['+', '-'].includes(t.op) ? hasX(t) : sums(t.a) || (!!t.b && sums(t.b))),
+  calm = (t) =>
+    !t.a ||
+    (!(t.op === '^' && sums(t.a) && (hasX(t.b) || abs(compile(t.b)(0)) > 1000)) &&
+      calm(t.a) &&
+      (!t.b || calm(t.b)))
+// A height with nothing left of it: ∞, ∞ − ∞, or 0 that came from dividing by ∞
+const gone = ([y, off]) => abs(y) === Infinity || (off === Infinity && !(abs(y) > 0))
+// What `heading` needs to know about the tree: the sizes of its heights, and its bottoms. `at(u)` is the x
+// that belongs to the distance u.
+const parts = (tree, at) => ({
+  sizes: calm(tree) ? (u) => sizeOf(tree, at(u)) : undefined,
+  bottoms: bottomsOf(tree).map((part) => {
+    const f = compile(part)
+    return (u) => f(at(u))
+  }),
+})
+// Heights that no computer can hold: x^100/2^x climbs to 10¹⁷² and then falls to 0 beyond x = 1,200, where
+// the computer has no numbers any more. terms.mjs knows the size of such a height as its sign and the
+// logarithm of its size: `sizes(u)` is { sign, log } or null. They are looked at in windows as before, and
+// only the end counts: the biggest ones fall below 10⁻³⁰⁰ and keep falling, or even the smallest ones climb
+// above 10³⁰⁰ and keep climbing.
+function bySizes(sizes, from, least) {
+  const rows = []
+  for (let far = from; far > least * closer; far /= closer) {
+    const all = Array.from({ length: 16 }, (_, i) => sizes(far * closer ** (-i / 16)))
+    if (!all.every(Boolean)) break
+    const logs = all.map(({ sign, log }) => (sign ? log : -Infinity))
+    rows.push({
+      low: min(...logs),
+      high: max(...logs),
+      plus: all.some(({ sign }) => sign > 0),
+      minus: all.some(({ sign }) => sign < 0),
+    })
+  }
+  const end = rows.slice(-6),
+    last = end.at(-1),
+    [plus, minus] = ['plus', 'minus'].map((sign) => end.some((row) => row[sign]))
+  if (end.length < 6) return null
+  if (
+    end.every((row, i) => !i || row.high - end[i - 1].high <= -0.1 || row.high === -Infinity) &&
+    last.high <= -300
+  )
+    return { kind: 'number', value: 0, off: 0 }
+  if (plus !== minus && end.every((row, i) => !i || row.low - end[i - 1].low >= 0.1) && last.low >= 300)
+    return { kind: plus ? 'up' : 'down' }
+  return plus && minus && end.every((row, i) => !i || row.high - end[i - 1].high >= 0.1) && last.high >= 300
+    ? wiggles(-Infinity, Infinity)
+    : null
+}
 // A height that is too large for a computer ends the run. If the heights were climbing into it, they
 // run away, but only when even the lowest ones do. Waves that were already huge on both sides leave in
 // both directions. Anything else says nothing, since x − ln(eˣ + 1) is 0 but eˣ is too large from x = 710 on.
@@ -158,10 +298,13 @@ function trend(row, tol, far, again) {
     small = steps.map((s, i) => abs(s) <= max(tol[i], tol[i + 1])),
     last = small.lastIndexOf(false),
     way = sign(steps[last]),
+    // After the last big step, the row has settled. Its end is the best value, and how far the calm part
+    // still moved is part of what can be off.
+    settled = row.slice(last + 1),
     flat = {
       kind: 'number',
-      value: row[last < 0 ? tol.indexOf(min(...tol)) : last + 1],
-      off: 4 * max(...tol.slice(-3)),
+      value: last < 0 ? row[tol.indexOf(min(...tol))] : row.at(-1),
+      off: 4 * max(...tol.slice(-3)) + (last < 0 ? 0 : max(...settled.map((y) => abs(y - row.at(-1))))),
       from: 0,
     }
   if (steps.length < 3) return null
@@ -187,9 +330,13 @@ function trend(row, tol, far, again) {
       ? (exp(law.intercept) * (at(last) + 0.5) ** (law.slope + 1)) / -(law.slope + 1)
       : law && exp(law.intercept + law.slope * (at(last) + 1)) / (1 - exp(law.slope))
   let found = null
-  if (used.length > 2 && sizes.every((size, i) => !i || size <= 0.25 * sizes[i - 1])) {
-    // Four times smaller every time: what is left is less than a third of the last step.
-    const rest = abs(steps.at(-1)) / 3
+  // How fast the last steps shrink
+  const last4 = sizes.slice(-4),
+    shrink = max(0.27, ...last4.slice(1).map((size, i) => size / last4[i]))
+  if (used.length > 2 && shrink <= 0.3) {
+    // At least three times smaller every time (1/x is four times): what is left is less than half of
+    // the last step.
+    const rest = (abs(steps.at(-1)) * shrink) / (1 - shrink)
     found = { kind: 'number', value: row[last + 1] + (way * rest) / 2, off: rest / 2 + slack, from }
   } else if (law?.say === 'go') found = { kind: way > 0 ? 'up' : 'down' }
   else if (law)
@@ -203,7 +350,9 @@ function trend(row, tol, far, again) {
   // 1/ln(x) comes closer to 0 so slowly that it never seems to settle. But 1 over it has no end. The
   // same goes for 10 + 1/ln(x), when the guess of the steps that are left points to 10.
   const end = row.slice(from),
-    near = found ? [0, Math.round(found.value * 2) / 2].filter((c) => abs(c - found.value) <= found.off) : [0]
+    near = found
+      ? [0, Math.round(found.value * 2) / 2].filter((c) => abs(c - found.value) <= 0.2 * found.off)
+      : [0]
   for (const c of again || (found && !found.slow) ? [] : near) {
     const rest = end.map((y) => y - c),
       back =
@@ -255,7 +404,8 @@ function laws(t, size) {
       {
         ...geometric,
         say:
-          geometric.slope < -max(3 * geometric.se, 1e-9, t.length < 5 ? 1 : 0)
+          // The steps must shrink by half within the run, or an end that is far beyond it is a guess.
+          geometric.slope < -max(3 * geometric.se, 1e-9, t.length < 5 ? 1 : 0, 0.7 / t.length)
             ? 'end'
             : (t.length >= 6 && geometric.slope + 3 * geometric.se >= 0) ||
                 geometric.slope - 3 * geometric.se >= 0.4
@@ -265,7 +415,9 @@ function laws(t, size) {
       {
         ...power,
         say:
+          // Steps like n⁹⁹ come from a function that is about to turn: ln(x)^100/x^0.01 only seems to climb.
           t.length >= 8 &&
+          abs(power.slope) <= 8 &&
           (-power.slope - 3 * power.se >= 1.8 ? 'end' : -power.slope + 3 * power.se <= 1.1 && 'go'),
         slow: true,
       },
@@ -352,7 +504,13 @@ export function side(tree, place, way) {
     if (close < 1e-3 * (1 + abs(height)) && near <= 0.7 * far + small && close <= 0.7 * near + small)
       return named({ kind: 'number', value: height, off: 0, there: true })
   }
-  return named(heading(g, place ? 1e-14 * abs(place) : undefined))
+  return named(
+    heading(
+      g,
+      place ? 1e-14 * abs(place) : undefined,
+      parts(tree, (u) => place + way * u),
+    ),
+  )
 }
 // The same far out, where x grows without end (1) or falls without end (−1). From 2⁵² on, every
 // number of a computer is whole, so xˣ for x < 0 only looks like a function there. It is not.
@@ -360,7 +518,13 @@ export const farOut = (tree, way) => {
   const f = careful(tree),
     steps = Array.from({ length: 60 }, (_, k) => way * exp(0.3 + k / 2))
   if (empty(tree, steps)) return { kind: 'none' }
-  return named(heading((u) => f(way / u, 2.3e-16 / u)))
+  return named(
+    heading(
+      (u) => f(way / u, 2.3e-16 / u),
+      undefined,
+      parts(tree, (u) => way / u),
+    ),
+  )
 }
 // Both sides, the height at the place itself, and what they mean together: `limit` is the limit if
 // there is one, and `kind` tells what happens:

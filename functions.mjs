@@ -548,6 +548,7 @@ export function careful(tree) {
       const step = off && max(off, digits * abs(a))
       return max(abs(f(a + step) - y) || 0, abs(f(a - step) - y) || 0) + digits * abs(y)
     },
+    // Nothing comes out of ∞ − ∞, and nothing of what came out of that.
     lost = (y, ...from) => Number.isNaN(y) && from.some((n) => abs(n) === Infinity),
     // The height of a wave, when nobody knows any more which part of it this is
     anywhere = { sin: 2, cos: 2, tan: Infinity, sec: Infinity, csc: Infinity, cot: Infinity }
@@ -565,7 +566,7 @@ export function careful(tree) {
       return (x, off) => {
         const [u, p] = a(x, off),
           y = f(u)
-        return [y, lost(y, u) ? Infinity : (p > 1 && anywhere[t.name]) || around(f, y, u, p)]
+        return [y, lost(y, u, p) ? Infinity : (p > 1 && anywhere[t.name]) || around(f, y, u, p)]
       }
     }
     const b = go(t.b),
@@ -575,7 +576,8 @@ export function careful(tree) {
         '*': (u, p, v, q) => [u * v, abs(u) * q + abs(v) * p + p * q],
         '/': (u, p, v, q) => [u / v, q >= abs(v) ? Infinity : (p + abs(u / v) * q) / (abs(v) - q)],
         '^': (u, p, v, q) => {
-          const f = hasX(t.b) ? (u, v) => u ** v : raise,
+          // From 2⁵² on, every number of a computer is whole, so (−2)^v only looks like a function there.
+          const f = hasX(t.b) ? (u, v) => (u < 0 && abs(v) >= 2 ** 52 ? NaN : u ** v) : raise,
             y = f(u, v)
           return [y, around((u) => f(u, v), y, u, p) + around((v) => f(u, v), y, v, q)]
         },
@@ -587,7 +589,14 @@ export function careful(tree) {
         [v, q] = b(x, off),
         [y, wrong] = both(u, p, v, q)
       if (twin && Number.isFinite(u)) return [0, 0]
-      return [y, lost(y, u, v) || (u === 0 && v === 0 && t.op === '/') ? Infinity : wrong + digits * abs(y)]
+      // 0 times ∞ is nothing to be sure about, either.
+      const unknown = wrong + digits * abs(y)
+      return [
+        y,
+        lost(y, u, v, p, q) || (u === 0 && v === 0 && t.op === '/') || (Number.isNaN(unknown) && y === y)
+          ? Infinity
+          : unknown,
+      ]
     }
   }
   return go(tree)
