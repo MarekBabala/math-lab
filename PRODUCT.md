@@ -28,12 +28,12 @@ A live drawing, the proof behind it and working Python sit side by side in one p
 
 ## Capabilities and Constraints
 
-- Ten lessons: Point, Equations, Algebra, Geometry (Monge's theorem), Triangles, Pythagorean theorem, Trigonometry, Limits, Calculus and 3D mathematics. Another page is the Python workspace.
+- Eleven lessons: Point, Equations, Algebra, Functions, Geometry (Monge's theorem), Triangles, Pythagorean theorem, Trigonometry, Limits, Calculus and 3D mathematics. Another page is the Python workspace.
 - A lesson with several ideas has tabs: two in Point, three in Equations, three in Triangles, two in Pythagorean theorem, four in Limits and four in Calculus. Every tab has its own address, such as `#pythagoras/puzzle`, except those in Triangles.
 - JavaScript draws the lessons, Rust paints the 3D view, and Python runs through Pyodide.
 - Equations solves equations with one, two or three variables. With one variable, x² and x³ work as well. With two, an equation can be a line, a parabola, a circle or another curve up to x³. With three, everything is a flat plane.
-- Limits and Calculus take any function of x that a visitor types. Up to three letters in it can have sliders. Sums can also use a table of measurements. A teacher of AP Calculus AB or BC should be able to show both lessons in class, so their words follow the course description of the College Board, and they say what is not part of the course, such as Simpson's rule.
-- Limits asks for a guess before it shows anything. Every wrong answer comes from a typical mistake and says what is wrong with it. The page finds limits by looking at heights, so it can be unsure, and then it says so. Step by step writes down only what the rules of a course allow, and says when they do not help.
+- Functions, Limits and Calculus take any function of x that a visitor types. In Limits and Calculus, up to three letters in it can have sliders. In Functions, the letters a, b, c and d belong to the move. Sums can also use a table of measurements. A teacher of AP Calculus AB or BC should be able to show Limits and Calculus in class, so their words follow the course description of the College Board, and they say what is not part of the course, such as Simpson's rule.
+- Functions and Limits ask for a guess before they show anything. Every wrong answer comes from a typical mistake and says what is wrong with it. The page finds limits by looking at heights, so it can be unsure, and then it says so. Step by step writes down only what the rules of a course allow, and says when they do not help.
 - The repository is public. Pupils' or school data must never be added to it.
 - Undecided: whether the school's angle measurements become a lesson. No data file exists yet.
 

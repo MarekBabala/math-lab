@@ -204,7 +204,7 @@ const ordered = (list) => {
 }
 // Without its brackets, a function can be shorter: 2x − 2 instead of 2(x − 1). But 10(2x + 1)⁴ stays.
 const shorter = (a, b) => (b && write(b).length < write(a).length ? b : a)
-const tidy = (t) => {
+export const tidy = (t) => {
   const list = polynomial(t)
   return list ? shorter(ordered(list), t) : t
 }
@@ -249,6 +249,20 @@ export function settle(t, values) {
     return b ? { ...t, a, b } : { ...t, a }
   }
   return tidy(go(t))
+}
+
+// The function outer with every x replaced by the tree inner: outer(inner(x)). Nothing else changes, so
+// the result is as tidy as the two trees were.
+export const compose = (outer, inner) => {
+  const go = (t) => (t.op === 'x' ? inner : t.a ? { ...t, a: go(t.a), ...(t.b && { b: go(t.b) }) } : t)
+  return go(outer)
+}
+// g(x) = a·f(b(x − c)) + d, where a, b, c and d are trees. A point (p, f(p)) of f lands on
+// (p ÷ b + c, a·f(p) + d).
+export const moved = (f, a, b, c, d) => {
+  const above = times(a, compose(f, times(b, less(X, c))))
+  // The shift stays at the end, as in the lesson: −2 f(x) + 1, not 1 − 2 f(x).
+  return plain(d, 0) ? above : { op: '+', a: above, b: d }
 }
 
 // ── Reading ─────────────────────────────────────────────────────────────────

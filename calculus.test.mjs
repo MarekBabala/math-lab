@@ -243,6 +243,30 @@ test('a special function brings its own question', () => {
   choose('smooth 3')
   assert.notEqual($('#ask').textContent, question)
 })
+test('there is a question for every function, also where it has no slope or no height', () => {
+  for (const text of [
+    ...['ln(x − 1)', 'ln(0)', '√(−1)', '√(x − 3)', 'ln(−x)', 'arcsin(x − 4)', 'ln(ln(x))', 'ln(x − 12)'],
+    ...['|x − 1|', 'step(x − 1)', '1/(x − 1)', '√(x − 1)', '5', '0', 'tan(x)', 'x^x'],
+  ])
+    for (const [name, mode] of modes) {
+      open(name, { ...mode, text, from: 0, to: 2, x0: 1, own: true })
+      for (let i = 0; i < 4; i++) {
+        assert.ok($('#ask').textContent.length > 20, name + ', ' + text)
+        $('#show-me').onclick()
+        assert.ok(solved(), `${name}, ${text}: ${$('#ask').textContent}`)
+        check(name + ', ' + text)
+        $('#another').onclick()
+      }
+    }
+  // A hand can find the place, too.
+  open('slope', { text: 'ln(x − 1)', x0: 1, own: true })
+  assert.match($('#ask').textContent, /no slope at this place/)
+  // A height that is not there gives no slope, not a very large one.
+  for (const row of document.querySelectorAll('[data-h]'))
+    for (const cell of row.children.slice(1)) assert.match(cell.innerHTML, /—/)
+  type('#x0-text', '2')
+  assert.ok(solved())
+})
 test('people can type a function, and a mistake keeps the last one', () => {
   open('slope')
   type('#fx', 'x^3 − x')

@@ -324,7 +324,7 @@ const filmRow = (
   ${steps ? '<div class="pair"><button class="tool" id="one">One step</button>' : ''}<button class="primary play" id="play">${'%play'}${'%pause'}<span></span></button>${steps ? '</div>' : ''}</div>`
 
 // Open a part of the lesson. `part` has the look of the lesson, what `update` writes, the
-// `film` with its name and length, and the questions.
+// `film` with its name and length, and the questions. A `check` can refuse a text before it is read.
 export function begin(s, part) {
   tab = part
   goal = null
@@ -470,8 +470,9 @@ function pick(s, i) {
   const first = !ahead(() => chosen(s))
   picked = { about: ahead(() => about(s)), i }
   if (!first || playing()) return update(s)
-  // The film shows why.
+  // The film shows why, and a part can start it from a clean sheet.
   stop(s, 0)
+  tab.reveal?.(s, asked)
   play(s)
 }
 function writeQuestion(s) {
@@ -549,6 +550,9 @@ function bindFunction(s) {
       delete faults[id]
       later = clearTimeout(later)
       try {
+        // A part can keep letters for itself, such as a, b, c and d in Functions.
+        const refusal = tab.check?.(input.value)
+        if (refusal) throw new Mistake(refusal)
         const letters = lettersOf({ ...s, [key]: input.value })
         if (letters.length > most)
           throw new Mistake(
@@ -625,7 +629,7 @@ function replace(s, change) {
   const before = curves(s),
     shown = before.map((_, i) => now(s, i))
   halt()
-  adopt(s)
+  adopt(s, change)
   Object.assign(s, change)
   grown = 1
   changes++
@@ -650,8 +654,8 @@ export function touch(s, change) {
   Object.assign(s, change)
   update(s)
 }
-function adopt(s) {
-  if (s.t) Object.assign(s, tab.adopt?.(s))
+function adopt(s, change) {
+  if (s.t) Object.assign(s, tab.adopt?.(s, change))
   goal = null
   s.t = 0
 }
@@ -960,11 +964,12 @@ export function graph(
 }
 export const drawn = () => grown === 1
 
-// Fill pieces of area. What lies below the x-axis counts as negative, so it has stripes.
+// Fill pieces of area. What lies below the x-axis counts as negative, so it has stripes. Another
+// `base` line can take the place of the x-axis.
 let stripes
-export function fill(pieces, { edge, width = 1.8, strong = 1, flip = false } = {}) {
+export function fill(pieces, { edge, width = 1.8, strong = 1, flip = false, base = 0 } = {}) {
   if (!pieces.length || !strong) return
-  const y = clamp(0, view.sy(0), H)
+  const y = clamp(0, view.sy(base), H)
   if (!stripes) {
     const tile = document.createElement('canvas')
     tile.width = tile.height = 16
@@ -1024,16 +1029,16 @@ export const under = (f, from, to) =>
       ])
     : []
 
-// A white piece of paper for a text that lies on top of the drawing
-export function paper(x, y, wide) {
+// A white piece of paper for a text that lies on top of the drawing, or for several lines
+export function paper(x, y, wide, high = 36) {
   ctx.beginPath()
-  ctx.roundRect(x - 14, y - 18, wide + 28, 36, 10)
+  ctx.roundRect(x - 14, y - high / 2, wide + 28, high, 10)
   ctx.fillStyle = '#fffffff5'
   ctx.fill()
   ctx.strokeStyle = '#d9d1ff'
   ctx.lineWidth = 1.4
   ctx.stroke()
-  cover(x + wide / 2, y, wide / 2 + 30, 28)
+  cover(x + wide / 2, y, wide / 2 + 30, high / 2 + 10)
 }
 // How many times closer the drawing has come, below the letter of the y-axis, and below a slip of
 // paper if there is one

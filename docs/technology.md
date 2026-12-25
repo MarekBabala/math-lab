@@ -9,6 +9,7 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
 | Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
 | Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
+| Functions | JavaScript, drawn on a canvas | [`move.js`](../move.js), [`movecode.js`](../movecode.js), [`functions.mjs`](../functions.mjs) |
 | Limits | JavaScript, drawn on a canvas | [`near.js`](../near.js), [`laws.js`](../laws.js), [`far.js`](../far.js), [`farinfo.js`](../farinfo.js), [`asks.js`](../asks.js), [`farcode.js`](../farcode.js), [`lanes.js`](../lanes.js), [`swings.js`](../swings.js), [`board.js`](../board.js), [`formula.js`](../formula.js), [`limits.mjs`](../limits.mjs), [`terms.mjs`](../terms.mjs), [`reach.mjs`](../reach.mjs), [`steps.mjs`](../steps.mjs), [`exact.mjs`](../exact.mjs), [`guesses.mjs`](../guesses.mjs) |
 | Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
@@ -78,7 +79,7 @@ Planes cut through each other, so none of them is completely in front. `planes.j
 
 ## Any function you like
 
-In **Limits** and **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
+In **Functions**, **Limits** and **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
 
 One tree is enough for everything else:
 
@@ -102,6 +103,16 @@ A new function does not just appear, either. For 0.6 seconds, the page mixes the
 The paper moves along as well. From one picture to the next, it always zooms by the same factor. So the way from x² to e^(8x), which is a billion times higher, takes no longer than any other.
 
 A table of measurements has no function between its points. [`table.js`](../table.js) adds up its strips, each with its own width, and never says that a sum is too low or too high, because nobody knows.
+
+### Move a graph
+
+In **Functions**, the new graph is g(x) = a · f(b(x − c)) + d. [`move.js`](../move.js) never moves a picture. It moves points: (p, f(p)) lands on (p ÷ b + c, a · f(p) + d). The film changes one number after the other, first b and c, which belong to x, then a and d, which belong to y.
+
+The two orange points turn this around. When a hand drops one of them, the page works out which numbers bring it there. The first point finds c and d, the second one b and a.
+
+`moved` in [`functions.mjs`](../functions.mjs) writes b(x − c) into the tree of f wherever there is an x. That gives the formula of g, which **Open g in Calculus** hands over to the next lesson.
+
+The dotted curve of the game is drawn by a counter instead of real chance. So everybody gets new curves, and the tests can play the same game again.
 
 ### Add an example or a question
 
@@ -241,6 +252,6 @@ The first build downloads the exact compiler named in `rust-toolchain.toml` and 
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. For 300 functions, the page finds the same limits as SymPy with numbers only, from the left and from the right, and it solves 595 limits line by line with the right answer. In 227 films of the Calculus lesson and in every film of the Limits lesson, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. For 300 functions, the page finds the same limits as SymPy with numbers only, from the left and from the right, and it solves 595 limits line by line with the right answer. In 227 films of the Calculus lesson and in every film of the Functions and Limits lessons, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
 | `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |

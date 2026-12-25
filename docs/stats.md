@@ -1,22 +1,22 @@
 # How much of Math-Lab is written in which language
 
-Counted on December 25, 2026, with the new Limits lesson. Comments and empty lines count as well.
+Counted on December 25, 2026, with the new Functions lesson. Comments and empty lines count as well.
 
 | Language | Files | Lines | Share | What it does |
 | :--- | ---: | ---: | ---: | :--- |
-| JavaScript | 78 | 32,600 | 89 % | The math, drawings and films of every lesson. 6,700 of the lines are tests. |
+| JavaScript | 81 | 34,700 | 89 % | The math, drawings and films of every lesson. 7,700 of the lines are tests. |
 | CSS | 1 | 2,700 | 7 % | Colors, sizes and places of everything on the page |
 | **Rust** | 2 | **900** | **2 %** | Paints the picture in 3D mathematics. 220 of the lines are tests. |
 | Python | 9 | 310 | 1 % | Proofs and examples in the Python workspace. 80 of the lines are tests. |
 | HTML | 4 | 240 | 1 % | The frame of the page, written as `.astro` files |
 | JSON | 1 | 23 | 0.1 % | `package.json`, the list of tools |
-| **Total** | 95 | **36,700** | | |
+| **Total** | 98 | **38,800** | | |
 
 Files that a tool writes are not in the table: the finished `index.html`, the compiled Rust and `package-lock.json` (3,900 lines of JSON).
 
 ## How far is Rust?
 
-One of the ten lessons runs on Rust: **3D mathematics**. While you turn the picture, Rust calculates every pixel, and it is almost three times as fast there as the same method in JavaScript ([times](technology.md#why-rust-helps-here)). The compiled file is 45 KB. Only visitors who open that lesson download it.
+One of the eleven lessons runs on Rust: **3D mathematics**. While you turn the picture, Rust calculates every pixel, and it is almost three times as fast there as the same method in JavaScript ([times](technology.md#why-rust-helps-here)). The compiled file is 45 KB. Only visitors who open that lesson download it.
 
 JavaScript does all other math on the site. Python runs only when somebody presses **Run Python**.
 

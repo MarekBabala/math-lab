@@ -202,6 +202,7 @@ export function sheet(
     names,
     end,
     edges,
+    room,
   )
 }
 // Glide to a new scale instead of jumping. Hold still while a handle is held.
@@ -294,8 +295,7 @@ const small = '560 12.5px DM, Greek, sans-serif'
 export const number = (label, x, y, align = 'center', other) => numbers.push([label, x, y, align, other])
 // Numbers sit next to the axes, or at the edge when an axis is out of sight. With names,
 // the axes end in arrows.
-function drawAxes(xs, ys, names, end, edges) {
-  const { top, bottom } = margins
+function drawAxes(xs, ys, names, end, edges, { top, bottom }) {
   const x = Math.round(view.sx(0)) + 0.5,
     y = Math.round(view.sy(0)) + 0.5
   if (names) {
