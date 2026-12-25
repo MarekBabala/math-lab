@@ -317,8 +317,11 @@ export const field = (id, label) =>
 export const dial = (id, label, low, high, step, mark) =>
   `<div class="param"${mark === undefined ? '' : ` style="--t:${words[mark]};--mark:${marks[mark]}"`}><label for="${id}">${label}</label>
   <input class="amount" id="${id}-text" aria-label="${label}, typed" autocomplete="off" spellcheck="false" aria-describedby="oops"><input type="range" id="${id}" min="${low}" max="${high}" step="${step}"></div>`
-const filmRow = `<div class="film"><div class="timeline"><button class="rewind" id="rewind" aria-label="Back to the start" title="Back to the start">${'%reset'}</button><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Progress of the film"></div>
-  <button class="primary play" id="play">${'%play'}${'%pause'}<span></span></button></div>`
+// A part that can say where its steps end has a second button, as in the Equations lesson.
+const filmRow = (
+  steps,
+) => `<div class="film"><div class="timeline"><button class="rewind" id="rewind" aria-label="Back to the start" title="Back to the start">${'%reset'}</button><input id="progress" type="range" min="0" max="1000" value="0" aria-label="Progress of the film"></div>
+  ${steps ? '<div class="pair"><button class="tool" id="one">One step</button>' : ''}<button class="primary play" id="play">${'%play'}${'%pause'}<span></span></button>${steps ? '</div>' : ''}</div>`
 
 // Open a part of the lesson. `part` has the look of the lesson, what `update` writes, the
 // `film` with its name and length, and the questions.
@@ -340,7 +343,7 @@ export function begin(s, part) {
     panel:
       topRow(part.tables, part.plain, part.second) +
       part.panel(s) +
-      filmRow.replace(/%(\w+)/g, (_, name) => icon(name)),
+      filmRow(!!part.stops).replace(/%(\w+)/g, (_, name) => icon(name)),
     actions: `<span class="chips" id="chips" role="group" aria-label="Answers" hidden></span><button class="tool" id="another">Another question</button><button class="tool" id="show-me"></button>`,
   })
   bindFunction(s)
@@ -349,6 +352,14 @@ export function begin(s, part) {
     if (s.t === tab.film(s).end) s.t = 0
     play(s)
   }
+  if (part.stops)
+    $('#one').onclick = () => {
+      const { end } = tab.film(s),
+        stops = tab.stops(s)
+      // A second click finishes the step that is running.
+      if (goal !== null) return rest(s, goal)
+      if (s.t < end) play(s, stops.find((stop) => stop > s.t + 1e-6) ?? end)
+    }
   $('#rewind').onclick = () => rest(s, 0)
   $('#progress').oninput = (e) => rest(s, (e.target.value / 1000) * tab.film(s).end)
   $('#another').onclick = () => {
@@ -431,7 +442,7 @@ const unheard = (s) =>
         .filter((task) => fits(s)(task) && !heard.has(task) && !solved(s, task))
     : []
 const listed = () => Object.values(examples()).flatMap(([, list]) => list),
-  parts = ['text', 'g', 'rule', 'way']
+  parts = ['text', 'g', 'rule', 'way', 'place']
 function nextExample(s) {
   const list = listed()
   follow(s)
@@ -642,11 +653,10 @@ function adopt(s) {
   goal = null
   s.t = 0
 }
-function play(s) {
-  const { end } = tab.film(s)
+function play(s, until = tab.film(s).end) {
   share = grown = 1
-  if (calm.matches) return rest(s, end)
-  goal = end
+  if (calm.matches) return rest(s, until)
+  goal = until
   move((ms) => {
     s.t = min(goal, s.t + ms / 1000)
     const done = s.t === goal
@@ -694,13 +704,13 @@ function numberOf(text, most = 1000) {
   return n
 }
 // Read a field while people type. `use` can refuse a number with a reason.
-export function bindField(s, id, value, use, most) {
+export function bindField(s, id, value, use, { most, read = (text) => numberOf(text, most) } = {}) {
   const input = $('#' + id)
   input.oninput = () => {
     delete faults[id]
     later = clearTimeout(later)
     try {
-      const n = numberOf(input.value, most),
+      const n = read(input.value),
         refusal = use(n)
       if (refusal) faults[id] = refusal
     } catch (e) {
@@ -726,7 +736,7 @@ export function bindField(s, id, value, use, most) {
 }
 // A dial has a slider and a field. Its slider can have its own scale.
 export function bindDial(s, id, value, use, { scale = (n) => n, back = (n) => n, text = show, most } = {}) {
-  bindField(s, id + '-text', () => text(value()), use, most)
+  bindField(s, id + '-text', () => text(value()), use, { most })
   const input = $('#' + id)
   input.oninput = () => use(back(+input.value))
   input.place = () => scale(value())
@@ -820,6 +830,7 @@ function update(s) {
     { t } = s
   $('#play').classList.toggle('playing', running)
   $('#play').disabled = $('#progress').disabled = !film.end
+  if (tab.stops) $('#one').disabled = !film.end || t === film.end
   $('#play span').textContent = running
     ? 'Pause'
     : t && t === film.end

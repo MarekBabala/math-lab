@@ -35,6 +35,8 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
     'near.js',
     'laws.js',
     'far.js',
+    'formula.js',
+    'board.js',
     'calculus.js',
     'slope.js',
     'sums.js',

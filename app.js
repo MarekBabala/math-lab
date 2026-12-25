@@ -9,6 +9,7 @@ import { openPlanes, drawPlanes } from './planes.js'
 import { start as limitsStart, openNear, drawNear, nearCode } from './near.js'
 import { openLaws, drawLaws, lawsCode } from './laws.js'
 import { openFar, drawFar, farCode } from './far.js'
+import { openBoard, drawBoard, boardCode } from './board.js'
 import { start as calculusStart } from './calculus.js'
 import { openSlope, drawSlope, slopeCode } from './slope.js'
 import { openSums, drawSums, sumsCode } from './sums.js'
@@ -197,6 +198,7 @@ const modules = {
         draw: drawFar,
         code: farCode,
       },
+      { id: 'steps', name: 'Step by step', icon: 'steps', open: openBoard, draw: drawBoard, code: boardCode },
     ],
   },
   calculus: {

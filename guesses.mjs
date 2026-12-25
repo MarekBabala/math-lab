@@ -273,3 +273,160 @@ export const far = {
     ['∞', 'e^(−x) shrinks, it does not grow. At x = 10 the height is 3.9995.'],
   ],
 }
+
+// Which move helps first? By the name of the example. A move is only a wrong answer if it cannot help
+// there, never if it would work as well.
+const zero = ['Plug in', 'Both are 0 at the place: 0/0 says nothing. Something has to come first.'],
+  highest = ['Divide by the highest power', 'That helps far out. Here, x stays close to the place.'],
+  noRoot = ['Conjugate', 'There is no root here, so there is no conjugate.'],
+  noLimit = ['Known limit', 'The known limits are about sin, eˣ and ln. There are none here.'],
+  noDifference = [
+    'Conjugate',
+    'There is no difference with a root here, so there is nothing to multiply with.',
+  ]
+export const steps = {
+  '(x² − 1)/(x − 1)': [
+    zero,
+    ['Factor', 'Both are 0 at x = 1, so x − 1 is a factor of both. Then it can cancel.', true],
+    noRoot,
+    highest,
+  ],
+  '(x² + 1)/(x + 3)': [
+    ['Plug in', 'The bottom is 2 + 3 = 5, not 0. So plugging in just works: (4 + 1)/5 = 1.', true],
+    ['Factor', 'x² + 1 has no real factors, and nothing here needs one.'],
+    noLimit,
+    ["L'Hospital's rule", 'It is for 0/0 or ∞/∞. Here, plugging in gives a number.'],
+  ],
+  '(x³ − 8)/(x − 2)': [
+    ['Plug in', '2³ − 8 = 0 and 2 − 2 = 0. That is 0/0, which says nothing.'],
+    noRoot,
+    ['Factor', 'Both are 0 at x = 2, so x − 2 is a factor of both: x³ − 8 = (x − 2)(x² + 2x + 4).', true],
+  ],
+  '(x² − 5x + 6)/(x² − 4)': [
+    ['Plug in', 'At x = 2 the top is 0 and so is the bottom. 0/0 says nothing.'],
+    highest,
+    ['Factor', 'Both are 0 at x = 2, so x − 2 is a factor of both. Then it cancels.', true],
+  ],
+  '(√(x + 4) − 2)/x': [
+    ['Plug in', '√4 − 2 = 0 and the bottom is 0. That is 0/0, which says nothing.'],
+    ['Factor', '√(x + 4) − 2 is no polynomial, so there is nothing to factor.'],
+    ['Conjugate', 'Multiply the top and the bottom by √(x + 4) + 2. Then the root is gone.', true],
+    highest,
+  ],
+  '1/(x − 1) − 2/(x² − 1)': [
+    ['Plug in', '1/0 − 2/0 is ∞ − ∞, which says nothing.'],
+    noRoot,
+    ['Factor', 'Factor the bottoms first: x² − 1 = (x − 1)(x + 1). Then the common part shows.', true],
+    noLimit,
+  ],
+  'sin(3x)/x': [
+    ['Plug in', 'sin(0)/0 is 0/0, which says nothing.'],
+    ['Factor', 'sin(3x) is no polynomial, so there is nothing to factor.'],
+    ['Known limit', 'sin(u)/u heads for 1 when u heads for 0. Write it as 3 · sin(3x)/(3x).', true],
+    noRoot,
+  ],
+  'sin(5x)/sin(3x)': [
+    ['Plug in', 'Both sines are 0 at x = 0. That is 0/0, which says nothing.'],
+    highest,
+    ['Known limit', 'Give each sine its own part: sin(5x)/(5x) and 3x/sin(3x) both head for 1.', true],
+  ],
+  '(1 − cos(x))/x': [
+    ['Plug in', '1 − cos(0) = 0 and the bottom is 0. That is 0/0, which says nothing.'],
+    ['Factor', '1 − cos(x) is no polynomial, so there is nothing to factor.'],
+    ['Known limit', '(1 − cos u)/u² heads for 1/2. Write it as (1 − cos(x))/x² · x.', true],
+    noRoot,
+  ],
+  'x·sin(1/x)': [
+    ['Plug in', '1/0 has no value, so sin(1/0) has none either.'],
+    [
+      'Known limit',
+      'sin(u)/u needs a u under the sine. Here sin(1/x) keeps swinging, so no known limit fits.',
+    ],
+    ['Squeeze', 'sin(1/x) stays between −1 and 1, so x·sin(1/x) is trapped between −|x| and |x|.', true],
+    noRoot,
+  ],
+  '(1 + 2x)^(1/x)': [
+    ['Plug in', '1 + 0 = 1 and 1/0 has no value. That is 1^∞, which says nothing.'],
+    ['Factor', 'There is nothing to factor. The x is in the exponent.'],
+    ['Known limit', '(1 + w)^(1/w) heads for e when w heads for 0. Here w = 2x.', true],
+    noRoot,
+  ],
+  '(sin(x) − x)/x³': [
+    ['Plug in', 'sin(0) − 0 = 0 and 0³ = 0. That is 0/0, which says nothing.'],
+    ['Factor', 'sin(x) − x is no polynomial, so there is nothing to factor.'],
+    [
+      "L'Hospital's rule",
+      'Nothing simpler fits. Differentiate the top and the bottom, each on its own.',
+      true,
+    ],
+    noRoot,
+  ],
+  '1/x': [
+    ['Plug in', '1/0 is no number. Plugging in gives nothing.'],
+    noRoot,
+    [
+      'Look at each side',
+      'x is tiny and negative on the left, and tiny and positive on the right. Compare the signs.',
+      true,
+    ],
+    noLimit,
+  ],
+  '|x|/x': [
+    ['Plug in', '|0|/0 is 0/0, which says nothing.'],
+    [
+      'Look at each side',
+      '|x| is −x on the left and x on the right. So each side is a limit of its own.',
+      true,
+    ],
+    noRoot,
+    noLimit,
+  ],
+  '1/(x − 2)²': [
+    ['Plug in', '(2 − 2)² is 0, and 1/0 is no number.'],
+    noRoot,
+    [
+      'Look at each side',
+      'Plugging in gives 1/0. So look at each side: the bottom is a square, so it is positive on both.',
+      true,
+    ],
+    noLimit,
+  ],
+  'x + 2step(x − 1)': [
+    ['Plug in', 'The jump is at x = 1. The height there is not what the heights next to it head for.'],
+    noRoot,
+    [
+      'Look at each side',
+      'step(x − 1) is 0 on the left and 1 on the right, so each side plugs in on its own.',
+      true,
+    ],
+    noLimit,
+  ],
+  '(3x² + 2x)/(5x² − 1)': [
+    ['Plug in', '∞ is no number that you can put in for x. ∞/∞ says nothing.'],
+    noRoot,
+    [
+      'Divide by the highest power',
+      'Far out, only the highest power counts. Divide the top and the bottom by x².',
+      true,
+    ],
+  ],
+  '√(x² + x) − x': [
+    ['Plug in', '∞ − ∞ says nothing. The two parts fight each other.'],
+    noLimit,
+    ['Conjugate', 'Multiply and divide by √(x² + x) + x. Then ∞ − ∞ becomes a fraction.', true],
+  ],
+  '√(x² + 1)/x': [
+    ['Plug in', '∞/∞ says nothing.'],
+    noDifference,
+    [
+      'Divide by the highest power',
+      'The highest power is x. Divide by it, and remember that x is negative at −∞.',
+      true,
+    ],
+  ],
+  'ln(x)/x': [
+    ['Plug in', 'ln(∞)/∞ is ∞/∞, which says nothing.'],
+    noDifference,
+    ['Known limit', 'Powers beat logarithms: ln(x)/x heads for 0 far out.', true],
+  ],
+}

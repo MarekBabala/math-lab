@@ -90,6 +90,11 @@ export const start = {
   way: 1,
   beyond: true,
   lane: '',
+  // Step by step: the place as somebody typed it, such as π/2 or ∞, and the side (−1 left, 1 right, 0
+  // both). A place that is no number is `away` from where x0 was when it was typed.
+  place: '',
+  away: null,
+  only: 0,
 }
 
 // ── What is there to know ───────────────────────────────────────────────────
