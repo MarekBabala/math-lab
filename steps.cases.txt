@@ -20,6 +20,9 @@ x*e^x | 1 | e
 atan(x) | 1 | π/4
 ln(x^2 + 1) | 0 | 0
 (x^2 - 1)/(x - 1) | 1 | 2
+(x^2 - 1)/(x - 1) | pi | (π² − 1)/(π − 1)
+(x^2 + 1)/(x + 3) | pi | (1 + π²)/(3 + π)
+x/(x + 1) | sqrt(2) | √2/(1 + √2)
 (x^2 - 4)/(x - 2) | 2 | 4
 (x^2 + x - 6)/(x - 2) | 2 | 5
 (x^2 - 5x + 6)/(x - 2) | 2 | −1
@@ -136,6 +139,8 @@ cot(x) | 0 | none
 sqrt(x) | 0 | none
 sqrt(x) | 0 | 0 | right
 sqrt(x - 1) | 1 | 0 | right
+x/sqrt(x) | 0 | 0 | right
+(x - 1)/sqrt(x - 1) | 1 | 0 | right
 1/sqrt(x) | 0 | ∞ | right
 |x|/x | 0 | none
 |x - 2|/(x - 2) | 2 | none
@@ -170,6 +175,13 @@ x^3 | -∞ | −∞
 x/(x + 1) | -∞ | 1
 sqrt(x^2 + 1)/x | ∞ | 1
 sqrt(x^2 + 1)/x | -∞ | −1
+sqrt(4x^2 + 1)/(x + 1) | -∞ | −2
+(2x + 1)/sqrt(x^2 + 3) | -∞ | −2
+(3x - 2)/sqrt(x^2 + 4) | -∞ | −3
+sqrt(9x^2 + x)/(3x) | -∞ | −1
+sqrt(x^6 + 1)/x^3 | -∞ | −1
+(x + sqrt(x^2 + 1))/x | -∞ | 0
+(x + sqrt(x^2 + 1))/x | ∞ | 2
 (2x - 3)/sqrt(x^2 + 1) | ∞ | 2
 x/sqrt(x^2 + 1) | -∞ | −1
 sqrt(x^2 + x) - x | ∞ | 1/2
@@ -337,7 +349,7 @@ atan((ln(2) / -x)) | 2 | arctan(−ln(2)/2)
 -ln((x * pi)) | 0 | none
 (exp(x) * (x + e)) | 0 | e
 (exp((x - 2)) * abs((1 * 2))) | -1 | 2/e³
-((ln(1/2) - -x) / ((e - x) + sin(x))) | 1 | 1/(e − 1 + sin(1)) − 1/(e − 1 + sin(1)) ln(2) | right
+((ln(1/2) - -x) / ((e - x) + sin(x))) | 1 | (1 − ln(2))/(e − 1 + sin(1)) | right
 atan(((x / x) - atan(2))) | -∞ | arctan(1 − arctan(2))
 (cos(tan(x)) / sin(atan(x))) | 1/2 | cos(tan(1/2))/sin(arctan(1/2))
 (exp(x) - exp(x)) | pi | 0 | right

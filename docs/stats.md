@@ -1,36 +1,36 @@
 # How much of Math-Lab is written in which language
 
-Counted on December 24, 2026, with the new Calculus lesson. Comments and empty lines count as well.
+Counted on December 25, 2026, with the new Limits lesson. Comments and empty lines count as well.
 
 | Language | Files | Lines | Share | What it does |
 | :--- | ---: | ---: | ---: | :--- |
-| JavaScript | 54 | 19,100 | 83 % | The math, drawings and films of every lesson. 2,700 of the lines are tests. |
-| CSS | 1 | 2,400 | 10 % | Colors, sizes and places of everything on the page |
-| **Rust** | 2 | **900** | **4 %** | Paints the picture in 3D mathematics. 220 of the lines are tests. |
+| JavaScript | 78 | 32,600 | 89 % | The math, drawings and films of every lesson. 6,700 of the lines are tests. |
+| CSS | 1 | 2,700 | 7 % | Colors, sizes and places of everything on the page |
+| **Rust** | 2 | **900** | **2 %** | Paints the picture in 3D mathematics. 220 of the lines are tests. |
 | Python | 9 | 310 | 1 % | Proofs and examples in the Python workspace. 80 of the lines are tests. |
-| HTML | 4 | 230 | 1 % | The frame of the page, written as `.astro` files |
+| HTML | 4 | 240 | 1 % | The frame of the page, written as `.astro` files |
 | JSON | 1 | 23 | 0.1 % | `package.json`, the list of tools |
-| **Total** | 71 | **23,000** | | |
+| **Total** | 95 | **36,700** | | |
 
 Files that a tool writes are not in the table: the finished `index.html`, the compiled Rust and `package-lock.json` (3,900 lines of JSON).
 
 ## How far is Rust?
 
-One of the nine lessons runs on Rust: **3D mathematics**. While you turn the picture, Rust calculates every pixel, and it is almost three times as fast there as the same method in JavaScript ([times](technology.md#why-rust-helps-here)). The compiled file is 45 KB. Only visitors who open that lesson download it.
+One of the ten lessons runs on Rust: **3D mathematics**. While you turn the picture, Rust calculates every pixel, and it is almost three times as fast there as the same method in JavaScript ([times](technology.md#why-rust-helps-here)). The compiled file is 45 KB. Only visitors who open that lesson download it.
 
 JavaScript does all other math on the site. Python runs only when somebody presses **Run Python**.
 
 | Part | Runs on | Is Rust worth it? |
 | :--- | :--- | :--- |
 | 3D mathematics | Rust | Done |
-| Spheres and other solids in 3D, planned next | not built yet | Yes. A round surface has to be calculated pixel by pixel, and that is what Rust is good at. |
+| Spheres and other solids in 3D, the next lesson | in work | Yes. A round surface has to be calculated pixel by pixel, and that is what Rust is good at. |
 | Equations with three variables | JavaScript | Perhaps. JavaScript cuts the planes along each other before it paints them. Rust could compare their distances at every pixel instead. |
 | Two curves with x³ and very large numbers | JavaScript | Perhaps. A few of them take seconds. Nobody has measured yet how much faster Rust would be. |
 | Triangles, Algebra, Calculus and the rest | JavaScript | No. One step takes a tiny part of a second, so nobody would notice a difference. |
 
 ## Why GitHub shows other numbers
 
-GitHub shows about 52 % JavaScript, 38 % HTML, 4 % CSS and 3 % Rust. It counts characters instead of lines, and it takes the finished `index.html` for HTML that somebody wrote. Most of that file is JavaScript, packed by a tool.
+GitHub shows about 62 % JavaScript, 32 % HTML, 2 % CSS and 2 % Rust. It counts characters instead of lines, and it takes the finished `index.html` for HTML that somebody wrote. Most of that file is JavaScript, packed by a tool.
 
 ## Count again
 
