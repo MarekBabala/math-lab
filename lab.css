@@ -1295,6 +1295,294 @@ h1 {
   pointer-events: none;
 }
 
+/* Calculus: the function on top, small fields for numbers, and sliders that can be typed */
+.function {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--accent-text);
+  font:
+    780 18px Manrope,
+    Greek,
+    sans-serif;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.function > span:first-child {
+  color: var(--muted);
+  font:
+    610 14px DM,
+    sans-serif;
+}
+.function b {
+  flex: 1;
+  font-weight: inherit;
+}
+.function > input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: inherit;
+  letter-spacing: inherit;
+  outline: none;
+}
+.function:hover {
+  border-color: var(--accent-light);
+}
+.function:has(> input:focus-visible) {
+  outline: 3px solid var(--accent-light);
+  outline-offset: 2px;
+}
+.function .tool {
+  width: 34px;
+  min-height: 34px;
+}
+.function select {
+  font:
+    500 15px DM,
+    sans-serif;
+}
+.function select :is(option, optgroup) {
+  color: var(--ink);
+}
+.oops {
+  position: absolute;
+  z-index: 3;
+  inset: auto 14px auto;
+  top: 72px;
+  box-shadow: 0 8px 22px #28205e24;
+}
+.constants {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.fields {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--strong);
+  font-size: 14px;
+  font-weight: 610;
+  white-space: nowrap;
+}
+.field input,
+.amount,
+.data input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: white;
+  color: #bd4b06;
+  font-size: 15px;
+  font-weight: 740;
+  font-variant-numeric: tabular-nums;
+}
+.field:only-child {
+  max-width: 172px;
+}
+.field input {
+  height: 34px;
+  padding: 0 10px;
+}
+.param .amount {
+  grid-column: auto;
+  width: 86px;
+  height: 27px;
+  padding: 0 7px;
+  color: var(--t);
+  text-align: right;
+}
+:is(.field input, .amount, .data input):hover {
+  border-color: var(--accent-light);
+}
+:is(.function, .field, .param, .data) input[aria-invalid='true'] {
+  color: var(--warning-text);
+}
+.formula em {
+  color: var(--accent);
+  font-style: normal;
+}
+.function ~ #numbers {
+  container-type: inline-size;
+  display: grid;
+  gap: 11px;
+}
+.film .timeline {
+  margin-top: 0;
+}
+.inspector:has(.film) {
+  justify-content: space-between;
+}
+.limits,
+.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+:is(.limits, .data) th {
+  padding: 0 4px 5px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 610;
+  text-align: right;
+}
+:is(.limits, .data) small {
+  font-size: 12px;
+  font-weight: 500;
+}
+:is(.limits, .data) :is(th, td):first-child {
+  text-align: left;
+}
+:is(.limits, .data) td {
+  height: 27px;
+  padding: 0 4px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+}
+.limits button {
+  min-width: 52px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #007d6e;
+  font-weight: 720;
+  text-align: left;
+}
+.limits b {
+  font-weight: 760;
+}
+.limits i {
+  color: var(--muted);
+  font-style: normal;
+}
+:is(.limits, .data) .now td {
+  background: var(--wash);
+}
+.gone td {
+  color: var(--pale);
+}
+.data {
+  table-layout: fixed;
+}
+.data :is(th, td):nth-child(2) {
+  text-align: left;
+}
+.data :is(th, td):nth-child(3) {
+  width: 17%;
+}
+.data input {
+  width: 58px;
+  height: 24px;
+  padding: 0 7px;
+}
+.data td:nth-child(3) {
+  color: #007d6e;
+  font-weight: 700;
+}
+.data td:nth-child(4) {
+  color: #6343dc;
+  font-weight: 740;
+}
+.even {
+  grid-template-columns: 1fr 1fr;
+}
+.even .tool {
+  min-height: 34px;
+  font-size: 13px;
+}
+.display {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  flex: none;
+  gap: 4px;
+  min-height: 148px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#entry {
+  overflow: hidden;
+  font-weight: 760;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #cfc8f7;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+#reply {
+  min-height: 29px;
+  font:
+    800 22px Manrope,
+    sans-serif;
+  letter-spacing: -0.02em;
+  text-align: right;
+}
+.alert {
+  background: var(--warning);
+  color: var(--warning-text);
+}
+.alert:before {
+  background: currentColor;
+}
+/* In a low window, a dial takes only one row as soon as a, b and c have sliders as well. */
+@media (max-height: 959px) and (min-width: 761px) {
+  .inspector:has(> .constants:not([hidden])) {
+    gap: 11px;
+    padding-block: 18px;
+  }
+  .constants:not([hidden]) ~ .slim .param {
+    grid-template-columns: 58px 1fr auto;
+    align-items: center;
+  }
+  .constants:not([hidden]) ~ .slim [type='range'] {
+    grid-area: 1 / 2;
+  }
+}
+@media (max-height: 740px) and (min-width: 761px) {
+  .inspector:has(> :is(.data, .constants:not([hidden]))) {
+    gap: 8px;
+  }
+  .display {
+    gap: 1px;
+    min-height: 0;
+    padding-block: 9px;
+    line-height: 1.35;
+  }
+  #lines {
+    min-height: 60px;
+    line-height: 1.4;
+  }
+}
+
 /* Steps of a proof, in order */
 .steps {
   display: flex;
@@ -1635,7 +1923,7 @@ h1 {
 
 /* Help */
 dialog {
-  width: min(500px, 92vw);
+  width: min(600px, 92vw);
   padding: 32px;
   border: 0;
   border-radius: 20px;

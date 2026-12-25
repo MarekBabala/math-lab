@@ -13,7 +13,7 @@ Move a drawing, watch what changes and what stays the same, and find out why. Ev
 | [Triangles](https://marekbabala.github.io/math-lab/#triangles) | Draw any triangle and explore its angles, its area and its balance point. |
 | [Pythagorean theorem](https://marekbabala.github.io/math-lab/#pythagoras) | Rearrange four triangles, or [solve a puzzle](https://marekbabala.github.io/math-lab/#pythagoras/puzzle): five pieces of the two small squares fill the big one. |
 | [Trigonometry](https://marekbabala.github.io/math-lab/#trig) | Turn a point around a circle and watch it draw a wave. |
-| [Calculus](https://marekbabala.github.io/math-lab/#calculus) | Slide a tangent along a curve and fill the area below it with rectangles. |
+| [Calculus](https://marekbabala.github.io/math-lab/#calculus) | Type any function and see its slope appear as two points of the curve come together. [Add up its area](https://marekbabala.github.io/math-lab/#calculus/sums) with strips, from rectangles to the parabolas of Simpson, or use a table of measurements. Watch how [the area becomes a function](https://marekbabala.github.io/math-lab/#calculus/area), and [look inside a calculator](https://marekbabala.github.io/math-lab/#calculus/calculator). |
 | [3D mathematics](https://marekbabala.github.io/math-lab/#spatial) | Look at three balls between two planes from every side, and see why the Geometry lesson is true. |
 | [Python workspace](https://marekbabala.github.io/math-lab/#python) | Try examples with SymPy, NumPy and Matplotlib, or write your own. |
 
@@ -47,7 +47,7 @@ The first command installs the exact packages in the lockfile. The second starts
 | File | What to change |
 | --- | --- |
 | `Workshop.astro` | The page, the menu and the layout that every lesson shares |
-| `app.js` | The list of lessons, most of the lessons, and the Python workspace |
+| `app.js` | The list of lessons, the lessons that have no file of their own, and the Python workspace |
 | `point.js`, `digits.mjs` | The Point lesson: the flight to a point, and its numbers with 120 digits |
 | `things.js` | Pencil drawings of the things that pass by on that flight |
 | `exact.js` | The second tab of Point: ruler, compass and wheel |
@@ -59,6 +59,11 @@ The first command installs the exact packages in the lockfile. The second starts
 | `invent.mjs` | New numbers for every kind of equation |
 | `solver.js`, `film.js` | The panel of the Equations lesson, and the film of the numbers that fly |
 | `curves.js`, `lines.js`, `crossings.js`, `planes.js` | The graphs of the Equations lesson: one variable, two lines, two curves, three planes |
+| `functions.mjs` | Read functions of x that people type, and find their slope and their area as formulas |
+| `numeric.mjs` | Slopes, areas and zeros with numbers only, and the places where a curve breaks |
+| `samples.mjs` | The example functions and tables of Calculus |
+| `calculus.js` | What the four tabs of Calculus share: the field for the function, the film, and the pens for curves and areas |
+| `slope.js`, `sums.js`, `table.js`, `sofar.js`, `calculator.js` | The tabs of Calculus: the slope, the strips, the table of measurements, the area so far, and the calculator |
 | `puzzle.js`, `pieces.mjs` | The puzzle about the Pythagorean theorem, and the shapes of its five pieces |
 | `lesson.js` | The parts that lessons are built from: sliders, steps of a proof, facts and the challenge |
 | `paper.js` | The paper under the drawings: dots, axes, pens, labels, handles and pieces to move |
@@ -80,7 +85,7 @@ npm run build
 npm run preview
 ```
 
-The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
+The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, every film and every question of the Calculus lesson, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
 
 For optional local Python checks, use a Python environment with pip.
 

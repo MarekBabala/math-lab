@@ -9,7 +9,8 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
 | Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
 | Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
-| Algebra, Geometry, Pythagorean theorem, Trigonometry, Calculus | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
+| Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs) |
+| Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
 | 3D mathematics | **Rust**, drawn on a canvas | [`crates/geom-kernel`](../crates/geom-kernel), [`kernel.js`](../kernel.js), `drawSpatial` in [`app.js`](../app.js) |
@@ -74,6 +75,37 @@ The answers do not come from these steps. [`meet.mjs`](../meet.mjs) finds all cr
 
 Planes cut through each other, so none of them is completely in front. `planes.js` cuts every plane along the others and paints the parts from back to front. After **New numbers** it also looks for a side from which no plane is seen edge-on, because it would look like a line there.
 
+## Any function you like
+
+In **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
+
+One tree is enough for everything else:
+
+- **Height:** f(x) at any x.
+- **Slope:** the formula f′, made with the rules of a textbook.
+- **Area:** a formula F whose slope is f, if a small table knows one. Otherwise the page says so and adds up.
+- **Python:** the same function, written for SymPy.
+
+The letters a, b, c and k stay letters in the tree. A slider only changes the number that a letter stands for.
+
+[`numeric.mjs`](../numeric.mjs) knows no formulas. It asks for heights, like a calculator, and turns them into sums, slopes and zeros. The exact area next to a sum comes from a stricter way:
+
+1. Look for places where f shoots up without end or has no value. If they leave no area, the page says where the trouble is and shows no number.
+2. For a polynomial, work with fractions. The area under x² from 0 to 2 is 8/3, not 2.6667.
+3. For any other function, cut the area into 32 pieces and look at 15 places in each. Two different sums come out of these places. Where they are the farthest apart, cut again, until they agree in about 12 digits.
+
+Every tab has a film, and it works like the ones in Equations: the drawing depends only on the time that the film shows. When a hand moves something, the film stops, and what it has changed stays.
+
+A new function does not just appear, either. For half a second, the page mixes the old curve with the new one, and it measures the mixture for every picture. That is why all the numbers run along.
+
+### What a calculator does
+
+The guidebook of the TI-84 Plus names the methods behind two of its keys. `nDeriv` takes a small step to both sides and divides. `fnInt` uses the method of Gauss and Kronrod, which looks at a few places that are chosen very well. The tab **Calculator** shows both at work.
+
+We found no public description of the details. So the 15 places, the rule for cutting and the search for a zero are the choice of this page, and the lesson says so.
+
+All these methods can be wrong. A corner has no slope, but `nDeriv` finds one, and a narrow spike can fall between the places. The page compares every answer with its own, more careful one, and warns when they differ.
+
 ## Pieces of paper
 
 [`pieces.mjs`](../pieces.mjs) calculates the five pieces of the puzzle for any right triangle. The canvas draws them. On top of each piece lies a button that you cannot see, cut to exactly the same shape. That makes a piece as easy to grab as it looks, and it also works with a finger and with the keyboard.
@@ -89,7 +121,7 @@ Two larger pieces stay outside and load only when someone needs them:
 
 ## Add a lesson
 
-A new lesson gets the look, the full screen button, the challenge strip and the Python card from the shared layout. You write only the math. Start with **Calculus**, the shortest lesson, and read the [design guide](../DESIGN.md).
+A new lesson gets the look, the full screen button, the challenge strip and the Python card from the shared layout. You write only the math. Start with **Algebra**, the shortest lesson, and read the [design guide](../DESIGN.md).
 
 1. Add an icon to [`Icon.astro`](../Icon.astro), and the lesson to the list `labs` in [`Workshop.astro`](../Workshop.astro).
 2. Write three functions, in a file of their own if they get long:
@@ -98,7 +130,7 @@ A new lesson gets the look, the full screen button, the challenge strip and the 
    - One returns the Python program with the numbers of the current drawing.
 3. Add an entry to `modules` at the top of [`app.js`](../app.js): the title, a sentence about the lesson, the start values and the three functions as `open`, `draw` and `code`.
 
-For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations** and **Pythagorean theorem** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
+For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Pythagorean theorem** and **Calculus** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
 
 ## Rust in the 3D lesson
 
@@ -155,6 +187,6 @@ The first build downloads the exact compiler named in `rust-toolchain.toml` and 
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,300 random functions and the area formulas of 1,100 fit their curves. In 227 films of the Calculus lesson, the pen never gets a wrong number, and each of its questions can be solved. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
 | `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |
