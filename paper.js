@@ -133,7 +133,8 @@ export function clear() {
 // asks for that after its axes, when it has many dashes and boxes that the numbers could lie on.
 export const guard = () => (guarding = true)
 export function setView(sx, sy, ix, iy) {
-  view = { sx, sy, ix, iy, scale: [sx(1) - sx(0), sy(0) - sy(1)] }
+  // How many pixels one unit has. For heights such as 10¹⁷¹ one unit is nothing, so all of the paper measures it.
+  view = { sx, sy, ix, iy, scale: [W / (ix(W) - ix(0)), H / (iy(0) - iy(H))] }
 }
 
 // Several drawings below each other on one sheet. Each one has its own axes and its own view,

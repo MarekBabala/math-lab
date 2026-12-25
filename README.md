@@ -65,7 +65,7 @@ The first command installs the exact packages in the lockfile. The second starts
 | `numeric.mjs` | Slopes, areas and zeros with numbers only, and the places where a curve breaks |
 | `samples.mjs`, `guesses.mjs` | The examples of Limits and Calculus, and the answers to choose from in every lesson |
 | `move.js`, `movecode.js` | The Functions lesson: move and stretch a graph, and its Python program |
-| `limits.mjs` | Find out what a function is heading for, with numbers only |
+| `limits.mjs` | Find out what a function is heading for, with numbers and a look at the bottoms of its fractions |
 | `near.js`, `laws.js` | The first two tabs of Limits: close to a place, and the rules for two functions |
 | `far.js`, `farinfo.js`, `asks.js`, `farcode.js`, `lanes.js`, `swings.js`, `reach.mjs`, `terms.mjs` | The third tab of Limits: x walks off to infinity, what the page says about it, its questions, its Python program, and the terms and the race below the graph |
 | `board.js`, `formula.js` | The fourth tab of Limits: a solution on the board, set like a printed book |

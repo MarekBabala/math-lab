@@ -504,13 +504,14 @@ export function side(tree, place, way) {
     if (close < 1e-3 * (1 + abs(height)) && near <= 0.7 * far + small && close <= 0.7 * near + small)
       return named({ kind: 'number', value: height, off: 0, there: true })
   }
-  return named(
-    heading(
+  const found = heading(
       g,
       place ? 1e-14 * abs(place) : undefined,
       parts(tree, (u) => place + way * u),
     ),
-  )
+    // Next to a pole, or where the curve is as steep as √x at 0, the heights run in late.
+    there = real(height) && abs(found.value - height) <= 1e-9 * (1 + abs(height)) + found.off
+  return named(found.kind === 'number' && there ? { kind: 'number', value: height, off: 0, there } : found)
 }
 // The same far out, where x grows without end (1) or falls without end (−1). From 2⁵² on, every
 // number of a computer is whole, so xˣ for x < 0 only looks like a function there. It is not.

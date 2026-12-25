@@ -324,11 +324,28 @@ test('a typed function is asked the guess first and then about continuity', () =
     assert.equal($('#ask').textContent, `Is f continuous at ${place}?`, text)
   }
 })
+test('the four answers about a long place still fit next to each other', () => {
+  for (const [place, name] of [
+    ['1.5707963', 'x₀'],
+    ['0.0000001', 'x₀'],
+    ['2', '2'],
+  ]) {
+    open('near')
+    type('#fx', 'x²')
+    type('#x0-text', place)
+    for (let i = 0; i < 9 && !$('#ask').textContent.startsWith('Is f continuous'); i++)
+      $('#another').onclick()
+    assert.deepEqual(
+      [...$('#chips').innerHTML.matchAll(/data-i="\d">(.*?)</g)].map(([, label]) => label),
+      ['Yes', `No: f(${name}) has no value`, 'No: there is no limit', `No: f(${name}) is not the limit`],
+    )
+  }
+})
 test('the film says nothing false where the numbers do not tell, and no heights are said at once', () => {
   for (const [text, place] of [
     ['1/x^2 - (1/x)^2', '0'],
     ['sin(e^(1/x))', '0'],
-    ['tan(x)', '1.5707963'],
+    ['1/(x - 2)^2 - (1/(x - 2))^2', '2'],
   ]) {
     open('near')
     type('#fx', text)

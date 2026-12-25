@@ -453,6 +453,18 @@ test('both sides together', () => {
     const found = limitAt(tree(text), place)
     assert.deepEqual([found.kind, found.limit, found.value], [kind, limit, height], text)
   }
+  // Very close to a pole, a curve is steep, but it is still where it is.
+  for (const [text, place] of [
+    ['tan(x)', 1.5707963],
+    ['1/x', 1e-7],
+    ['ln(x)', 1e-7],
+    ['1/(x − 1)', 0.9999999],
+    ['|x|^(1/50)', 0],
+  ]) {
+    const { kind, limit, value } = limitAt(tree(text), place)
+    assert.equal(kind, 'smooth', text)
+    assert.ok(Math.abs(limit - value) <= 1e-12 * Math.abs(value), text)
+  }
   // At the end of a curve, x comes from one side only.
   assert.equal(limitAt(tree('√(x)'), 0).way, 1)
   assert.equal(limitAt(tree('√(4 − x²)'), 2).way, -1)

@@ -756,6 +756,8 @@ export function continuity(s) {
     value = valueOf(s),
     x = where(s.x0),
     f = `f(${x})`,
+    // Four answers stand side by side, so a long place gets its short name there.
+    there = x.length > 3 ? 'f(x₀)' : f,
     height = value === null ? '' : `${f} ${equals([value])} ${small(value)}`,
     L = both(found),
     has = limit !== undefined,
@@ -775,7 +777,7 @@ export function continuity(s) {
       equal,
     ],
     [
-      `No: ${f} has no value`,
+      `No: ${there} has no value`,
       value === null
         ? has
           ? `${f} has no value. The limit is ${L}, so this is a removable discontinuity.`
@@ -796,7 +798,7 @@ export function continuity(s) {
           ],
         ]),
     [
-      `No: ${f} is not the limit`,
+      `No: ${there} is not the limit`,
       value === null
         ? `${f} has no value, so there is nothing to compare with the limit.`
         : !has

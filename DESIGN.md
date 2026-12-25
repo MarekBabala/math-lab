@@ -285,7 +285,7 @@ A number that is worth typing stands in a small field above the slider, and both
 
 ### Function
 
-The first thing in the panel of Functions, Limits and Calculus: "f(x) =" and a text field, 44px high, with a small arrow for the examples. The drawing follows every key. While the text has a mistake, the last good function stays, and after a short pause a peach note right below the field says what to change. A field for a number does the same. The letters a, b, c and k in the text get a slider right below it. A long function gets smaller letters, down to 13px, so that nothing of it is cut off.
+The first thing in the panel of Functions, Limits and Calculus: "f(x) =" and a text field, 44px high, with a small arrow for the examples. The drawing follows every key. While the text has a mistake, the last good function stays, and after a short pause a peach note right below the field says what to change. A field for a number does the same. The note never takes a click, so people can still use what lies under it. When two fields stand below each other, it goes away while somebody types in the other one. The letters a, b, c and k in the text get a slider right below it. A long function gets smaller letters, down to 13px, so that nothing of it is cut off.
 
 ### Film
 

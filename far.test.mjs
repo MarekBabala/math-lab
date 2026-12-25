@@ -905,7 +905,7 @@ const lens = (text, x, changes = {}) => {
   open('far', { text, own: true, ...changes })
   written.length = 0
   type('#far-text', String(x))
-  return written.filter((string) => /^× [\d,.·⁰-⁹]+$|^box .* high$/.test(string))
+  return written.filter((string) => /^× [\d,.·⁰¹²³⁴⁵⁶⁷⁸⁹]+$|^box .* high$/.test(string))
 }
 test('the box has a lens when it is too flat to see, and the answer waits', () => {
   assert.deepEqual(lens('(3x² + 2x + 1)/(x² − 5)', 10), [])
@@ -927,6 +927,12 @@ test('the box has a lens when it is too flat to see, and the answer waits', () =
   assert.ok(beyond(f, 10, 1, null)[1] < Infinity && beyond(f, 10, 1, { kind: 'up' })[1] === Infinity)
   const g = compile(read('(3x² + 2x + 1)/(x² − 5)').tree)
   assert.ok(beyond(g, 1000, 1, null)[0] > 3 - 1e-9, 'it has only seen heights')
+})
+test('the lens has a strength for every paper, however high it is', () => {
+  // This curve climbs to 10¹⁷¹ before it falls to 0.
+  const [strength, box] = lens('x^100/2^x', 1000)
+  assert.match(strength, /^× \d(\.\d)?·10¹[⁰¹²³⁴⁵⁶⁷⁸⁹]+$/)
+  assert.equal(box, 'box 0.0933 high')
 })
 test('the lens says only what the numbers can tell: not the rounding of a computer far out', () => {
   // (1 + 1/x)ˣ is e − e/(2x), and the box is e/(2x) high. A computer is off by 10⁻⁴ at x = 10¹², so a box
