@@ -663,8 +663,47 @@ export const around = {
   ],
 }
 
-// Inside: πr²
-export const inside = {}
+// Inside: πr². The answers say what is true about a real shape that the picture can show.
+export const inside = {
+  // How many squares with the side r hold as much as the circle?
+  guess: [
+    ['2', 'The square that stands tilted inside the circle is exactly 2 r². The circle is larger than that.'],
+    ['3', 'The shape with 12 sides inside the circle is exactly 3 r². The circle is a bit larger than that.'],
+    [
+      'a bit more than 3',
+      'More than the shape inside (3 r²), and less than the square around (4 r²). The film shows how much.',
+      true,
+    ],
+    ['4', 'The square around the circle is exactly 4 r², but the circle leaves out its four corners.'],
+  ],
+  // One pizza that is 30 cm wide, or two that are 20 cm wide?
+  pizza: [
+    ['the two small ones', 'Two small pizzas have 2 · π · 10² ≈ 628 cm². The big one has π · 15² ≈ 707 cm².'],
+    [
+      'the big one',
+      'π · 15² ≈ 707 cm² is more than 2 · π · 10² ≈ 628 cm². The area grows with r², not with r.',
+      true,
+    ],
+    [
+      'the same',
+      'The two small ones have 2 · π · 10² ≈ 628 cm², the big one π · 15² ≈ 707 cm². Not the same.',
+    ],
+  ],
+  // Do 3 rings fit into a rectangle as well as 100?
+  rings: [
+    [
+      'only with many rings',
+      'That is true for slices, where the edges are wavy. Strips of rings fit exactly.',
+    ],
+    [
+      'yes, exactly',
+      'A ring is as large as a strip as long as its middle line, for any number of rings. The pieces fit.',
+      true,
+    ],
+    ['no, there is a gap', 'Look at the corners: 3 steps fit into 3 steps. Nothing is left over.'],
+  ],
+}
+
 // Answers to choose from for the lesson Sphere, a bank for each tab, so that two people can add to them at
 // the same time. A question looks its answers up by its own name. An answer is [label, what to say about
 // it, true if it is right], as above.

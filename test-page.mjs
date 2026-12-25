@@ -106,8 +106,8 @@ export function ways() {
   return ends
 }
 export const $ = (what) => elements.get(what) ?? elements.set(what, new Element(what.slice(1))).get(what)
-// What the pen has written, and every strange number that it got. `placed` also knows where, and
-// with which font.
+// What the pen has written, and every strange number that it got. `placed` also knows where, with
+// which font and in which color.
 export const written = [],
   placed = []
 const wrong = [],
@@ -136,6 +136,7 @@ const wrong = [],
                   font: kept.font,
                   align: kept.textAlign,
                   alpha: kept.globalAlpha,
+                  color: kept.fillStyle,
                 })
               }
               if (

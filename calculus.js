@@ -472,9 +472,11 @@ function follow(s) {
 // Some questions have a few answers to choose from. Every one of them knows what to say about it.
 const about = (s) => [s.text, s.g, asked.says(s), ...(asked.chips(s) ?? []).map(([label]) => label)].join('|')
 const chosen = (s) => (asked?.chips && picked.about === about(s) ? asked.chips(s)[picked.i] : null)
-// Has somebody chosen an answer, and is there a question with answers that still waits for one? With these two, a
-// panel can keep back what would give the answer away.
-export const guessed = (s) => !!ahead(() => chosen(s)),
+// Has somebody chosen an answer, and which one (its place in the list, or −1)? Is there a question with answers that
+// still waits for one? With these, a panel can keep back what would give the answer away, and a drawing can show
+// the shape that an answer stands for.
+export const choice = (s) => (ahead(() => chosen(s)) ? picked.i : -1),
+  guessed = (s) => choice(s) >= 0,
   guessing = (s) => !!ahead(() => question(s)).chips && !guessed(s)
 function pick(s, i) {
   const first = !ahead(() => chosen(s))
