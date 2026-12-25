@@ -222,15 +222,29 @@ export const exactly = (n) => {
     tail = /^-?\d+\.(\d{1,6})$/.exec(text)?.[1].length ?? 0
   return tail ? { ...number(Math.round(n * 10 ** tail), 10 ** tail), dec: true } : number(n)
 }
+// Has this part a height for every x? Only a part like that can be dropped when it cancels: 1/x − 1/x
+// has no height at 0, and neither has x/x + 1.
+const everywhere = ['sin', 'cos', 'exp', 'atan', 'abs', 'cbrt', 'step']
+export const total = (t) =>
+  ['num', 'x', 'k'].includes(t.op) ||
+  (t.op === 'f'
+    ? everywhere.includes(t.name) && total(t.a)
+    : t.op === '/'
+      ? plain(t.b) && t.b.v !== 0 && total(t.a)
+      : t.op === '^'
+        ? total(t.a) &&
+          total(t.b) &&
+          ((plain(t.b) && t.b.v > 0 && Number.isInteger(t.b.v)) || (t.a.op === 'num' && t.a.v > 0))
+        : total(t.a) && (!t.b || total(t.b)))
 // The same function with numbers in the place of a, b, c and k
 export function settle(t, values) {
   const go = (t) => {
     if (t.op === 'k') return exactly(values[t.name] ?? 1)
     if (!t.a) return t
-    const [a, b] = [go(t.a), t.b && go(t.b)]
-    if (t.op === '+') return add(a, b)
-    if (t.op === '-') return less(a, b)
-    if (t.op === '*' && (plain(a, 0) || plain(b, 0))) return zero
+    const [a, b] = [go(t.a), t.b && go(t.b)],
+      safe = !b || (total(a) && total(b)) || (plain(a) && plain(b))
+    if (['+', '-'].includes(t.op) && safe) return (t.op === '+' ? add : less)(a, b)
+    if (t.op === '*' && (plain(a, 0) || plain(b, 0)) && safe) return zero
     if (t.op === '*' && (plain(a, 1) || plain(b, 1))) return plain(a, 1) ? b : a
     return b ? { ...t, a, b } : { ...t, a }
   }
@@ -566,10 +580,13 @@ export function careful(tree) {
           return [y, around((u) => f(u, v), y, u, p) + around((v) => f(u, v), y, v, q)]
         },
       }[t.op]
+    // The same formula twice: wherever it has a height, the difference is exactly 0, however large.
+    const twin = t.op === '-' && same(t.a, t.b)
     return (x, off) => {
       const [u, p] = a(x, off),
         [v, q] = b(x, off),
         [y, wrong] = both(u, p, v, q)
+      if (twin && Number.isFinite(u)) return [0, 0]
       return [y, lost(y, u, v) || (u === 0 && v === 0 && t.op === '/') ? Infinity : wrong + digits * abs(y)]
     }
   }

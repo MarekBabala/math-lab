@@ -841,6 +841,16 @@ h1 {
     sans-serif;
   letter-spacing: -0.03em;
 }
+/* The answer comes in at the end of a film. The box keeps the height of its largest letters, so
+   nothing below it moves. */
+.formula.fixed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
+  box-sizing: content-box;
+  min-height: calc(1.6 * min(32px, (100cqi - 16px) / (0.536 * 14)));
+}
 /* All digits of a place, on as many lines as they need */
 .digits {
   display: grid;
@@ -1493,6 +1503,16 @@ h1 {
   font-size: 12px;
   font-weight: 500;
 }
+/* In a narrow window, a caption can need two lines. The paper keeps its size when it does. */
+@media (max-width: 1120px) {
+  .kind.steady {
+    min-height: calc(12px + 2lh);
+  }
+}
+/* The signs below the names of the two sides */
+.limits.near th small {
+  display: block;
+}
 :is(.limits, .data) :is(th, td):first-child {
   text-align: left;
 }
@@ -1569,6 +1589,10 @@ h1 {
 }
 .beside [type='range'] {
   grid-area: 1 / 2;
+}
+/* The rules are choices: at least 42 pixels wide, so that a finger finds them. */
+.draw-tools .tool.rule {
+  min-width: 42px;
 }
 .law p {
   margin: 0 0 3px;
@@ -1749,6 +1773,48 @@ h1 {
   .inspector:has(.goal):has(> .constants:not([hidden])) {
     gap: 6px;
   }
+}
+/* The two sides have their signs below their names, so the rows of Close in are a bit lower. */
+@media (max-height: 820px) and (min-width: 761px) {
+  .limits.near th {
+    padding-bottom: 3px;
+  }
+  .limits.near td {
+    height: 24px;
+  }
+  .constants:not([hidden]) ~ .limits.near td {
+    height: 19px;
+  }
+}
+/* All dials of a panel look alike: a, b, c and k have short rows as well, like the place and the
+   distance in a low window, and like k and n in Rules. */
+@media (max-height: 959px) and (min-width: 761px) {
+  .inspector:has(.limits.near) .constants .param {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+  }
+  .inspector:has(.limits.near) .constants [type='range'] {
+    grid-area: 1 / 2;
+  }
+  .inspector:has(.limits.near) .constants .param output {
+    grid-area: 1 / 3;
+  }
+}
+.inspector:has(.beside) .constants .param {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.inspector:has(.beside) .constants [type='range'] {
+  grid-area: 1 / 2;
+}
+.inspector:has(.beside) .constants .param output {
+  grid-area: 1 / 3;
+}
+/* A distance such as 0.000055 needs eight digits. */
+.limits.near ~ .slim .param .amount {
+  width: 96px;
 }
 @media (max-height: 740px) and (min-width: 761px) {
   .inspector:has(> :is(.data, .constants:not([hidden]))) {
@@ -2468,9 +2534,13 @@ dialog h3 {
   .draw-tools .tool:not(.sq) {
     padding-inline: 10px;
   }
-  /* Six rules fit in one row. */
+  /* Six rules are two rows of three, so that a finger finds each of them. */
+  .draw-tools .tools:has(.rule) {
+    display: grid;
+    grid-template-columns: repeat(3, 60px);
+  }
   .draw-tools .tool.rule:not(.sq) {
-    min-width: 33px;
+    min-width: 42px;
     padding-inline: 3px;
   }
   .tools {
