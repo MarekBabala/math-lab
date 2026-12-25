@@ -345,9 +345,10 @@ function wheel(s, f, grip, X, k) {
     text('1', (left + right) / 2, y - 14, { size: 16, weight: 760, color: words[0] })
   })
   mark(at(...onRim(point, r)))
-  const free = s.t === 0 || s.t >= end ? 1 : 0
+  // The handle comes back while the film ends, so that it does not appear out of nowhere.
+  const free = s.t ? ease(s.t, end - 0.5, end) : 1
   grip(hub, 48, free)
-  if (!free) fade(alone, () => dot(hub, marks[0]))
+  if (free < 1) fade(alone, () => dot(hub, marks[0]))
 }
 // The width of the circle, laid along the rim one piece after the other: three of them, and a bit more
 function widths(f, X, Y, k) {

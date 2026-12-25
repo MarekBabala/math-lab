@@ -306,7 +306,8 @@ const modules = {
   },
 }
 usePainter(loadSolids)
-const begin = (id) => structuredClone(modules[id].start)
+// Every lesson with parts starts with the first one. The Python workspace needs that, too, before anybody opens it.
+const begin = (id) => ({ part: 0, ...structuredClone(modules[id].start) })
 let state = Object.fromEntries(Object.keys(modules).map((id) => [id, begin(id)])),
   active = 'algebra',
   frame,

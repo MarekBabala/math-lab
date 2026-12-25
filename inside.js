@@ -92,7 +92,7 @@ export function openInside(s) {
           .join('') + layer('squares', 'Squares', marks[0], s.squares),
       tip: 'Move the Open slider',
       picture:
-        'A circle in two shades, cut into slices or into rings. Its pieces open and lie down: the slices fit into each other as a rectangle, the rings as a triangle and then as the same rectangle. The rectangle is πr wide and r high, and it is cut into squares with the side r.',
+        'A circle in two shades, cut into slices or into rings. Its pieces open and lie down next to each other as a new shape. A square with the side r shows how much one r² is.',
       insight,
     }),
     panel: () => `<div id="numbers" class="stack"></div>
@@ -134,7 +134,7 @@ function bind(s) {
     },
     {
       // The sentence of this tab says what is possible. The check for far out numbers would say something else.
-      most: 1e6,
+      most: Infinity,
       scale: (n) =>
         list().reduce((best, m, i) => (abs(Math.log(m / n)) < abs(Math.log(list()[best] / n)) ? i : best), 0),
       back: (i) => list()[i],
@@ -148,7 +148,7 @@ function bind(s) {
       if (percent < 0 || percent > 100) return 'Choose a number from 0 to 100.'
       touch(s, { open: percent / 100, own: true })
     },
-    { most: 1e6 },
+    { most: Infinity },
   )
   document.querySelectorAll('[data-rule]').forEach((button) => {
     button.onclick = () => turn(s, { how: button.dataset.rule, ...fresh, own: true })
@@ -294,7 +294,7 @@ print("π =", pi, " and πr² =", pi * r**2)`
 const insight = `<h2>Why the inside of a circle is πr²</h2>
 <p>The edge of a circle is round, so its area is hard to measure. The trick is to cut the circle into pieces and put them together as something with straight sides. Nothing is cut away and nothing is added, so the new shape has the same area as the circle.</p>
 <p><strong>With slices.</strong> Cut the circle into two halves, and each half into slices. Open both halves like fans, and let the teeth fit into each other. The top and the bottom are wavy, because every slice has a piece of the circle at its end. Cut every slice in two, and the waves get smaller. With 96 slices, nobody sees them any more. One half slice goes to the other end, and the shape is a rectangle. Half of the way around is at the top and half at the bottom, so it is πr wide. It is as high as a slice is long, which is r. So the area is πr · r = πr².</p>
-<p>Is it really a rectangle? Not quite, not even with a million slices: there are always tiny waves. But they get smaller and smaller, and the shape comes as close to a rectangle as you want. That is a limit, and the lesson Limits is about it. The area is exactly πr² at every step. Only the shape changes.</p>
+<p>Is it really a rectangle? Not quite, not even with a million slices: there are always tiny waves. But they get smaller and smaller, and the shape comes as close to a rectangle as you want. That is a limit, and the lesson Limits is about it. The pieces never change, so together they always have the area of the circle. Only the shape changes.</p>
 <p><strong>With rings.</strong> Cut a disc into thin rings, like an onion, and cut every ring at the top. They open together, and every ring lies down as a strip. The strips make a triangle that is r high, because all rings together are as wide as the radius. Its base is the outer ring, about 2πr long. A triangle is half of a rectangle, so its area is ½ · 2πr · r = πr². Archimedes used a triangle like this one, as high as r and as long as the way around. Cut it in the middle and turn one half over, and the two halves make the same rectangle, πr wide and r high.</p>
 <p>The strips fit exactly, for any number of rings, even for 3. A ring between the radii a and b has the area π(b² − a²) = 2π · (a + b) ÷ 2 · (b − a). That is a strip as long as the middle line of the ring and as wide as the ring. Only the triangle has steps. They stick out as much as they fall short, so its area is that of a true triangle, and they get smaller the more rings you take.</p>
 <p><strong>π squares.</strong> A square with the side r has the area r². The circle holds π of them: 3, and about 0.14 more. The square around the circle holds 4, and the shape with 12 sides inside it holds exactly 3.</p>

@@ -372,6 +372,8 @@ export function begin(s, part) {
       const next = !ahead(() => unheard(s)).length && nextExample(s)
       if (next) return choose(s, next)
     }
+    // Every other question may need what the film is about to show. Then the film goes to its end at once.
+    if (!ahead(() => tab.tasks.some(fits(s)))) stop(s, tab.film(s).end)
     ahead(() => another(s))
     // The end of a film can answer a question before anybody has read it.
     if (s.t && ahead(() => solved(s, asked))) rest(s, 0)
@@ -435,8 +437,10 @@ function another(s, special) {
   follow(s)
   const i = tab.tasks.indexOf(asked),
     list = [...tab.tasks.slice(i + 1), ...tab.tasks.slice(0, i + 1)].filter(fits(s))
+  // If no question makes sense now, the old one stays, with its answer.
+  if (asked && !special && !list.length) return
   picked = {}
-  asked = special ?? unheard(s)[0] ?? list.find((task) => !solved(s, task)) ?? list[0]
+  asked = special ?? unheard(s)[0] ?? list.find((task) => !solved(s, task)) ?? list[0] ?? tab.tasks[0]
   heard.add(asked)
   asked.start?.(s)
 }

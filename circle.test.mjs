@@ -319,7 +319,7 @@ test('every question can be solved by hand, and the first guess is the first que
   for (const [says, theta, wrong] of [
     [/^Drag P in the first quarter/, PI / 4, [1.2, 0.82, -PI / 4, (5 * PI) / 4]],
     [/^How small must θ be/, 0.1, [1, 0.5, 0.15, -1, 0, 2 * PI]],
-    [/^Find an angle between 0° and 360°/, (11 * PI) / 6, [2, -PI / 6, PI / 6, (7 * PI) / 6, (5 * PI) / 6]],
+    [/^Find an angle with sin θ = −1\/2/, (11 * PI) / 6, [2, PI / 6, (7 * PI) / 6, (5 * PI) / 6]],
     [/^Make tan θ larger than 10/, (87 * PI) / 180, [0.5, 1.4, (83 * PI) / 180, PI / 2, PI]],
     [/^Make the arc of the angle exactly as long/, 1, [2, 0.9, 1.1, PI / 3, 0]],
   ]) {
@@ -700,6 +700,20 @@ test('the room for two lines of caption wins on narrow screens, and a level pape
     css.slice(steady, css.indexOf('/* The signs below', steady)),
     /\.kind\.level \{\s*min-height: calc\(14px \+ 2lh\)/,
   )
+})
+test('the same point is the same answer, whichever way somebody turned to it', () => {
+  open('circle')
+  for (let i = 0; i < 20 && !/−1\/2 and cos θ > 0/.test(words('#ask')); i++) {
+    if (!$('#another').hidden) $('#another').onclick()
+    else $('#show-me').onclick()
+  }
+  assert.match(words('#ask'), /sin θ = −1\/2 and cos θ > 0/)
+  for (const angle of ['330°', '−30°', '−390°', '690°']) {
+    type('#theta', '10°')
+    assert.equal(words('#ask-label'), 'Try it yourself', angle)
+    type('#theta', angle)
+    assert.equal(words('#ask-label'), 'You got it!', angle)
+  }
 })
 test('the words of the hard questions are true', () => {
   open('circle')

@@ -180,15 +180,13 @@ const over = (s) => !s.t || s.t >= film(s).end,
       solve: () => ({ theta: 0.1 }),
     },
     {
-      says: () => 'Find an angle between 0° and 360° with sin θ = −1/2 and cos θ > 0.',
+      says: () => 'Find an angle with sin θ = −1/2 and cos θ > 0.',
       start: begins({ theta: 2 }),
       done: (s) =>
         over(s) &&
-        s.theta >= 0 &&
-        s.theta <= 2 * PI &&
         abs(sin(s.theta) + 0.5) < 0.02 &&
         cos(s.theta) > 0 &&
-        '11π/6 = 330° is the exact answer: (cos θ, sin θ) = (√3/2, −1/2). It is the same point as −30°.',
+        '−30° and 330° (11π/6) are the same point: exactly, (cos θ, sin θ) = (√3/2, −1/2).',
       solve: () => ({ theta: (11 * PI) / 6 }),
     },
     {

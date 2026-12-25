@@ -12,7 +12,7 @@ export const program = (theta) => `import numpy as np
 
 theta = ${angle(theta)}   # the angle, in radians
 print("theta =", round(theta, 4), "radians =", round(np.degrees(theta), 2), "degrees")
-${tangent(theta) === null ? '# tan does not exist here. The huge number is only there because np.pi is not exactly π.\n' : ''}print("(cos, sin) =", np.cos(theta).round(4), np.sin(theta).round(4), "  tan =", np.tan(theta).round(4))
+${tangent(theta) === null ? '# tan does not exist here. The huge number is only there because np.pi is not exactly π.\n' : ''}print("(cos, sin) =", np.cos(theta).round(4) + 0.0, np.sin(theta).round(4) + 0.0, "  tan =", np.tan(theta).round(4) + 0.0)
 ${theta > 0 && theta < Math.PI / 2 ? 'print("areas: triangle", round(np.sin(theta) / 2, 4), " sector", round(theta / 2, 4), " big triangle", round(np.tan(theta) / 2, 4))\n' : ''}
 # A radian is the angle whose arc is as long as the radius.
 print()

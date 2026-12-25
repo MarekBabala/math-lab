@@ -286,6 +286,11 @@ test('the film is in clear steps that people can stop at', () => {
 const pick = (i) => $('#chips').onclick({ target: { closest: () => ({ dataset: { i } }) } }),
   labels = () => [...$('#chips').innerHTML.matchAll(/data-i="\d">(.*?)</g)].map(([, label]) => label)
 test('nothing gives the answer away before the guess or the film', () => {
+  // The words for people who listen to the page do not say it either.
+  show()
+  const picture = $('#graph')['aria-label']
+  assert.match(picture, /^A circle/)
+  assert.doesNotMatch(picture, /π/)
   const seen = () =>
     [words('#numbers'), words('#state'), words('#ask'), words('#tip'), written.join(' ')].join(' | ')
   for (const how of ['slices', 'rings']) {

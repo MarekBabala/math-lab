@@ -137,13 +137,10 @@ export function paint(s, grip) {
   // A film shows the point as a dot, and the hand takes it over when the film has ended. The film that
   // counts rulers never shows the point, because the rulers have taken its place.
   const held = story && (t < film(s).end || kind(s) === 'radii')
-  if (held)
-    fade(own(T.set[0], T.set[0] + 0.3), () => {
-      // The same dot as the handle that takes its place, with its halo
-      disc(g.P, 19, marks[0] + '29')
-      disc(g.P, 11.75, marks[0], '#fff', 4.5)
-    })
-  grip(held ? null : g.P)
+  if (held) fade(own(T.set[0], T.set[0] + 0.3), () => disc(g.P, 11.75, marks[0], '#fff', 4.5))
+  // The halo of the handle says that a hand can take it, so it goes when the film starts and comes when it ends.
+  const last = kind(s) === 'radii' ? 0 : ease(t, film(s).end - 0.3, film(s).end)
+  grip(g.P, 48, held ? max(1 - ease(t, 0, T.fade), last) : 1)
 }
 
 // Everything that belongs to the angle
@@ -384,7 +381,9 @@ function rulers(s, { t, O, r }) {
     fade(ease(t, ...T.rest), () => {
       path([O, ...arc(6, 2 * PI)], null, 1, { fill: marks[0] + '24' })
       path(arc(6, 6 + (2 * PI - 6) * ease(t, ...T.rest)), marks[0], 4.5, { dash: [0.01, 9] })
-      tag('≈ 0.283 left', ...at(1.3, -0.3), words[0], 'left')
+      // Beside the number of the last ruler, also on a small paper
+      const [six, low] = at(...turned({ x: 1 + (wide + 16) / r, y: 0 }, 6))
+      tag('≈ 0.283 left', max(at(1.3, 0)[0], six + 18), low, words[0], 'left')
     })
   })
 }
