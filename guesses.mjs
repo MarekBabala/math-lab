@@ -170,7 +170,7 @@ export const far = {
   ],
   '(5x + 1)/(x² + 3)': [
     ['0', 'The bottom grows faster: x² beats 5x. At x = 1,000 the height is 0.005.', true],
-    ['1/3', 'That is f(0), where x is missing. Here x runs off to ∞: at x = 1,000 the height is 0.005.'],
+    ['1/3', 'That is f(0). But x does not go to 0 here, it goes to ∞. At x = 1,000 the height is 0.005.'],
     ['5', '5 is only the number in front of x. The bottom grows faster: at x = 1,000 the height is 0.005.'],
     ['∞', 'The top grows, but x² grows faster. At x = 1,000 the height is 0.005.'],
   ],
@@ -210,7 +210,7 @@ export const far = {
   '(1 + 1/x)^x': [
     ['1', 'The base heads for 1, but the power grows with it. At x = 1,000 the height is 2.7169.'],
     ['e', 'At x = 1,000 the height is 2.7169. That is how people found e = 2.71828…', true],
-    ['∞', 'A base above 1 grows only if it stays away from 1. At x = 1,000 the height is 2.7169.'],
+    ['∞', 'The base heads for 1, so this is not like 2ˣ. At x = 1,000 the height is 2.7169.'],
   ],
   'x^10/2^x': [
     ['0', 'In the end 2ˣ wins. At x = 10 the height is 9,765,625, but at x = 100 it is below 0.001.', true],
@@ -256,7 +256,7 @@ export const far = {
   '(a·x² + x)/(b·x² + 1)': [
     [
       '2/3',
-      'Upside down! For big x, the top is almost 3x², and the bottom 2x². At x = 1,000 the height is 1.5005.',
+      'That is turned around: for big x, the top is almost 3x², and the bottom 2x². At x = 1,000 it is 1.5005.',
     ],
     ['3/2', 'For big x, 3x² ÷ 2x² = 3/2. At x = 1,000 the height is 1.5005.', true],
     ['3', 'That is only the top. The bottom 2x² counts too. At x = 1,000 the height is 1.5005.'],

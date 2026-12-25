@@ -23,9 +23,10 @@ import {
 } from './test-page.mjs'
 
 const { start } = await import('./near.js'),
-  { openBoard, drawBoard, boardCode, solution, plan, short, heights, clashes } = await import('./board.js'),
-  { set } = await import('./formula.js'),
-  { solveText, solve } = await import('./steps.mjs'),
+  { openBoard, drawBoard, boardCode, solution, plan, short, heights, clashes, where, crossings } =
+    await import('./board.js'),
+  { set, place, spot } = await import('./formula.js'),
+  { solveText, solve, placeOf } = await import('./steps.mjs'),
   { read, settle } = await import('./functions.mjs'),
   paper = await import('./paper.js')
 lesson(start, { steps: [openBoard, drawBoard] })
@@ -190,6 +191,139 @@ test('no two parts of a formula lie on each other, and its letters are those of 
     }
   assert.ok(pairs > 20000, pairs + ' pairs')
 })
+test('a cancel stroke goes through each of the two factors', () => {
+  let strokes = 0
+  for (const [width, height] of [
+    [800, 520],
+    [358, 560],
+  ]) {
+    open('steps')
+    size(width, height)
+    measured()
+    for (const [name, example] of examples) {
+      choose(name)
+      const res = solution(s),
+        P = plan(res)
+      P.lines.forEach((l, j) => {
+        const list = crossings(P, res, j, 0)
+        // Two strokes for every pair, the upper factor first, and each one through its own factor
+        for (let c = 0; c < list.length; c += 2) {
+          const line = res.lines[list[c].n],
+            boxes = [line.gone[c], line.gone[c + 1]]
+              .map((id) => spot(l.f, id, l.x, l.y, l.k))
+              .sort((a, b) => a[2] - b[2])
+          list.slice(c, c + 2).forEach(({ from, to }, k) => {
+            const [x, y] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
+              box = boxes[k]
+            strokes++
+            assert.ok(
+              x > box[0] && x < box[1] && y > box[2] && y < box[3],
+              `${example.name}, line ${j}: stroke ${k} is not in its factor, ${width} wide`,
+            )
+            assert.ok(from[0] < to[0] && from[1] > to[1], 'a stroke goes up to the right')
+          })
+        }
+      })
+    }
+  }
+  assert.ok(strokes > 20, strokes + ' strokes')
+  open('steps')
+})
+// What a picture writes, with the color and the strength that each piece really has. The pen of the test
+// page forgets save and restore, so they are done here.
+function watch() {
+  const ctx = paper.ctx,
+    [stack, log] = [[], []]
+  let [at, dash, round] = [[0, 0], [], false]
+  const entry = (text, x, y, color) => log.push({ text, x, y, color, alpha: ctx.globalAlpha })
+  Object.assign(ctx, {
+    save: () => stack.push([ctx.globalAlpha, ctx.fillStyle, ctx.strokeStyle, dash]),
+    restore: () => ([ctx.globalAlpha, ctx.fillStyle, ctx.strokeStyle, dash] = stack.pop()),
+    setLineDash: (list) => (dash = list),
+    moveTo: (x, y) => (at = [x, y]),
+    beginPath: () => (round = false),
+    arc: (x, y) => ((at = [x, y]), (round = true)),
+    fillText: (text, x, y) => entry(text, x, y, ctx.fillStyle),
+    // Only dots count. Plates and bubbles do not change their look in one picture.
+    fill: () => round && entry('dot', at[0], at[1], ctx.fillStyle),
+    stroke: () => entry(dash.length ? 'dash' : 'stroke', at[0], at[1], ctx.strokeStyle),
+  })
+  return {
+    frame: (t) => {
+      log.length = 0
+      ctx.globalAlpha = 1
+      film(t / solution(s).time.end)
+      return [...log]
+    },
+    stop: () => ['save', 'restore', 'setLineDash', 'moveTo', 'beginPath', 'arc', 'fillText', 'fill', 'stroke'].forEach((n) => delete ctx[n]),
+  }
+}
+// How strong a piece of the picture looks against the white paper, in the three colors
+const shade = ({ color, alpha }) => {
+  const hex = color.length === 4 ? '#' + [...color.slice(1)].map((c) => c + c).join('') : color
+  return [1, 3, 5].map((n) => 255 - alpha * (255 - parseInt(hex.slice(n, n + 2), 16)))
+}
+test('nothing changes its look in one picture, and the copies do not fly across dark letters', () => {
+  open('steps')
+  size(800, 520)
+  measured()
+  const pen = watch()
+  try {
+    for (const [name, example] of examples) {
+      choose(name)
+      const res = solution(s),
+        P = plan(res),
+        { slots, end } = res.time,
+        tick = end / 1000
+      // At every stop, and at the end of the film, one picture later: a part that was there looks the same,
+      // and a part that is new comes in softly.
+      slots.forEach(({ end: m }, i) => {
+        const [before, after] = [pen.frame(m - tick), pen.frame(i < slots.length - 1 ? m + tick : m)]
+        for (const b of after.filter((o) => o.text !== 'stroke')) {
+          // Letters can lie on each other for a moment, so it is the one that looks most like it.
+          const near = before.filter((o) => o.text === b.text && Math.abs(o.x - b.x) < 8 && Math.abs(o.y - b.y) < 8),
+            gap = Math.min(
+              ...(near.length ? near.map((a) => Math.max(...shade(a).map((v, k) => Math.abs(v - shade(b)[k])))) : [Math.max(...shade(b).map((v) => 255 - v))]),
+            )
+          assert.ok(gap < 45, `${example.name} at stop ${i + 1}: "${b.text}" changes by ${Math.round(gap)} in one picture`)
+        }
+      })
+      // The line that the copies come from is pale while they are still on their way.
+      res.lines.forEach((line, i) => {
+        const source = line.after
+        if (!i || P.off[i] || res.lines[i - 1].tree.op === 'range' || line.tree.op === 'text') return
+        const log = pen.frame(slots[i].start + 0.8 * (slots[i].end - slots[i].start)),
+          { f, x, y, k } = P.lines[source]
+        for (const part of place(f, x, y, k).filter((p) => p.k === 'text' && p.s.trim())) {
+          const drawn = log.find((o) => o.text === part.s && Math.abs(o.x - part.x) < 0.5 && Math.abs(o.y - part.y) < 0.5)
+          assert.ok(!drawn || drawn.alpha < 0.7, `${example.name}, move ${i}: "${part.s}" is still dark in the line it is copied from`)
+        }
+      })
+    }
+    // A stroke leaves at the top with the line that it crosses out.
+    open('steps', { text: '(√(x + 4) − 2)/x + (√(x + 9) − 3)/x + (√(x + 1) − 1)/x', x0: 0, place: '0', own: true })
+    size(800, 520)
+    measured()
+    const res = solution(s),
+      P = plan(res),
+      slide = P.off.at(-1),
+      log = pen.frame(res.time.end)
+    let hidden = 0
+    P.lines.forEach((l, j) => {
+      for (const { from } of crossings(P, res, j, slide)) {
+        const drawn = log.find((o) => o.text === 'stroke' && Math.abs(o.x - from[0]) < 0.01 && Math.abs(o.y - from[1]) < 0.01)
+        if (l.bottom - slide < paper.margins.top - 8) {
+          hidden++
+          assert.ok(!drawn || drawn.alpha < 0.05, `a stroke of line ${j} floats above the board`)
+        }
+      }
+    })
+    assert.ok(hidden > 0, 'no line has slid out at the top')
+  } finally {
+    pen.stop()
+  }
+  open('steps')
+})
 test('plain numbers next to the place never contradict the solver', () => {
   let checked = 0
   for (const c of cases) {
@@ -243,9 +377,18 @@ test('the page says what a textbook says', () => {
   open('steps')
   assert.equal(words('#step-title'), 'Plug in first')
   assert.equal(words('#step-text'), 'Plugging in 1 gives (1² − 1)/(1 − 1). That is 0/0, and it says nothing.')
-  film(0.45)
+  film(0.55)
   assert.equal(words('#step-title'), 'Cancel')
   assert.equal(words('#step-text'), 'x − 1 is on the top and on the bottom, so it cancels.')
+  // A number over 0 and a jump have their own reasons.
+  open('steps')
+  choose('sides 0')
+  assert.equal(words('#step-text'), 'Plugging in 0 gives 1/0. That has no value, and it says nothing.')
+  film(0.05)
+  assert.equal(words('#state'), 'Put 0 in for x: no value. No answer')
+  open('steps')
+  choose('sides 3')
+  assert.match(words('#step-text'), /That alone does not give the limit here, because the two sides need a look/)
 })
 test('each side has its own answer', () => {
   for (const [text, x0, left, right, both] of [
@@ -315,16 +458,76 @@ test('people can type every place', () => {
   open('steps', { x0: 3, place: '2', own: true })
   assert.equal(words('#numbers').includes('x → 3'), true)
 })
+test('a place from another tab opens the tab, and every question can be solved', () => {
+  const asks = (changes, where) => {
+    for (let i = 0; i < 7; i++) {
+      open('steps', changes)
+      for (let k = 0; k < i; k++) $('#another').onclick()
+      $('#show-me').onclick()
+      assert.ok(solved(), `${where}: "${$('#ask').textContent}" cannot be solved`)
+      check(where)
+    }
+  }
+  // The other tabs keep a plain number. 1/3 and √2 were typed there, so they have to come back.
+  for (const [name, x0] of [
+    ['1/3', 1 / 3],
+    ['−2/7', -2 / 7],
+    ['e', Math.E],
+    ['√2', Math.SQRT2],
+    ['ln(2)', Math.LN2],
+    ['π/3', Math.PI / 3],
+    ['7/10', 0.7],
+  ])
+    for (const text of ['sin(x)/x', '(x² − 2)/(x − 1)']) {
+      const changes = { text, x0, place: '', own: true }
+      open('steps', changes)
+      assert.equal(where(s), name, name)
+      assert.ok(Math.abs(placeOf(where(s)).n - x0) < 1e-9, name)
+      assert.equal(words('#numbers').includes(`x → ${name}`), true, name)
+      for (let i = 0; i <= 4; i++) (film(i / 4), check(`${name}, ${i}/4`))
+      asks(changes, `${text} at ${name}`)
+    }
+  // A place that has no name is still a place that can be read.
+  assert.equal(where({ place: '', x0: Math.E * 2 }), '5.436564')
+  // A place that was typed here, with a function that was typed here, and then the questions.
+  open('steps')
+  type('#fx', '(x^2 - 2)/(x - sqrt(2))')
+  type('#place', 'sqrt(2)')
+  assert.equal(words('#numbers').includes('x → √2'), true)
+  for (let i = 0; i < 7; i++) {
+    if (i) $('#another').onclick()
+    $('#show-me').onclick()
+    assert.ok(solved(), `typed: "${$('#ask').textContent}" cannot be solved`)
+    check('typed ' + i)
+    $('#one').onclick()
+  }
+})
 test('One step stops after every line', () => {
   for (const [name, example] of examples) {
     open('steps')
     choose(name)
-    const stops = []
+    const stops = [],
+      res = solveText(example.text, { at: example.place }),
+      first = [words('#step-title'), words('#step-text')],
+      said = []
     for (let i = 0; i < 40 && !$('#one').disabled; i++) {
       $('#one').onclick()
       stops.push(s.t)
+      // At a stop, the panel and the list for screen readers talk about the line that is on the board.
+      const line = res.lines[i]
+      said.push(words('#step-title') + ' ' + words('#step-text'))
+      assert.deepEqual(
+        [words('#step-title'), words('#step-text')],
+        i ? [line.rule, line.says] : first,
+        `${example.name}, stop ${i + 1}`,
+      )
+      assert.equal(all().length, i + 1, `${example.name}, stop ${i + 1} runs ahead`)
     }
-    const lines = solveText(example.text, { at: example.place }).lines.length
+    // Two stops one after the other never say the same, and the film has no gap between two lines.
+    assert.ok(said.every((text, i) => !i || text !== said[i - 1]), example.name + ' says one thing twice')
+    const { slots } = solution(s).time
+    assert.ok(slots.every(({ start }, i) => !i || start === slots[i - 1].end), example.name + ' has a gap')
+    const lines = res.lines.length
     assert.equal(stops.length, lines, example.name)
     assert.ok(
       stops.every((t, i) => !i || t > stops[i - 1]),
@@ -451,6 +654,9 @@ test('a limit that no rule solves is said honestly', () => {
     ['x²·sin(1/x) − x', '∞', '0'],
     ['sin(x)^x', '0', '1'],
     ['tan(x)/x', '∞', null],
+    ['tan(x)/x', '−∞', null],
+    ['tan(x)/x²', '∞', null],
+    ['x/sin(x)', '∞', null],
   ]) {
     open('steps', { text, place, x0: 0, away: 0, only: place === '0' ? 1 : 0, own: true })
     assert.equal(solution(s).limit.kind, 'cannot', text)
@@ -458,7 +664,9 @@ test('a limit that no rule solves is said honestly', () => {
     assert.equal(plain(), '= ?')
     assert.equal($('#play').disabled, true)
     assert.equal($('#one').disabled, true)
+    // Where there are poles, no number is near. Only numbers that really are are named.
     if (heads) assert.match(words('#step-text'), new RegExp(`head for about ${heads}`), text)
+    else assert.doesNotMatch(words('#step-text'), /head for about/, text)
     for (let i = 0; i <= 4; i++) (film(i / 4), check(text))
     assert.equal(s.t, 0)
   }
@@ -471,6 +679,11 @@ test('the program has the same function, place and side', () => {
     [{ place: '∞', text: '(3x² + 2x)/(5x² − 1)' }, 'x0 = sp.oo', 'print("Limit:", limit())'],
     [{ place: '−∞', text: '√(x² + 1)/x' }, 'x0 = -sp.oo', 'f.subs(x, -n)'],
     [{ text: 'a·x²', a: 3, x0: 1, place: '1' }, 'a = 3'],
+    // The place is the one that the page has, and not a number that is nearly the same.
+    [{ x0: 1 / 3, place: '1/3' }, 'x0 = sp.Rational(1, 3)'],
+    [{ x0: Math.SQRT2, place: '√2' }, 'x0 = sp.sqrt(2)'],
+    [{ x0: Math.E, place: 'e' }, 'x0 = sp.E'],
+    [{ x0: -Math.PI / 2, place: '−π/2' }, 'x0 = -sp.pi/2'],
   ]) {
     open('steps', { text: 'x²', place: '1', x0: 1, away: 1, own: true, ...changes })
     const code = boardCode(s)
@@ -500,6 +713,20 @@ test('the program has the same function, place and side', () => {
     if (limit.kind === 'up') assert.equal(said, 'oo', example.name)
     if (limit.kind === 'number' && /^−?\d+$/.test(limit.text))
       assert.equal(said, limit.text.replace('−', '-'), example.name)
+  }
+  // Typed limits: a place such as 1/3, and a wave, a root and a pole that the page does not call a limit.
+  for (const [text, place, side, want] of [
+    ['(x² − 1)/(x − 1)', '1/3', 0, '4/3'],
+    ['(x² − 2)/(x − √2)', '√2', 0, '2*sqrt(2)'],
+    ['sin(1/x)', '0', 0, 'does not exist'],
+    ['√x', '0', 0, 'does not exist'],
+    ['√(x − 1)', '1', -1, 'does not exist'],
+    ['tan(x)/x', '∞', 0, 'SymPy cannot say'],
+  ]) {
+    open('steps', { text, own: true, only: side })
+    type('#place', place)
+    const out = execFileSync('python3', ['-I', '-c', boardCode(s)], { encoding: 'utf8', timeout: 120000 })
+    assert.equal(out.match(/Limit: (.*)/)[1], want, `${text} at ${place}`)
   }
 })
 test('the film plays by itself, and a hand stops it', () => {

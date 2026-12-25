@@ -65,7 +65,7 @@ The first command installs the exact packages in the lockfile. The second starts
 | `samples.mjs`, `guesses.mjs` | The examples of Limits and Calculus, and the answers to choose from |
 | `limits.mjs` | Find out what a function is heading for, with numbers only |
 | `near.js`, `laws.js` | The first two tabs of Limits: close to a place, and the rules for two functions |
-| `far.js`, `lanes.js`, `swings.js`, `reach.mjs`, `terms.mjs` | The third tab of Limits: x walks off to infinity, and the terms and the race below the graph |
+| `far.js`, `farinfo.js`, `asks.js`, `farcode.js`, `lanes.js`, `swings.js`, `reach.mjs`, `terms.mjs` | The third tab of Limits: x walks off to infinity, what the page says about it, its questions, its Python program, and the terms and the race below the graph |
 | `board.js`, `formula.js` | The fourth tab of Limits: a solution on the board, set like a printed book |
 | `steps.mjs`, `exact.mjs` | Solve a limit line by line, with fractions, roots, π and e that are never rounded |
 | `calculus.js` | What the tabs of Limits and Calculus share: the field for the function, the film, the questions, and the pens for curves and areas |
@@ -91,7 +91,7 @@ npm run build
 npm run preview
 ```
 
-The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, every film and every question of the Calculus lesson, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
+The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, 1,200 limits, every film and every question of the Limits and Calculus lessons, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
 
 For optional local Python checks, use a Python environment with pip.
 

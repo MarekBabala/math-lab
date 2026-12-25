@@ -1026,9 +1026,9 @@ export function paper(x, y, wide, high = 36) {
 }
 // How many times closer the drawing has come, below the letter of the y-axis, and below a slip of
 // paper if there is one
-export function closer(deep, below = 0) {
+export function closer(deep, below = 0, at) {
   const times = '× ' + Math.round(10 ** deep),
-    [x, y] = [max(26, margins.side - 14), margins.top + (narrow() ? 38 : 24) + below]
+    [x, y] = at ?? [max(26, margins.side - 14), margins.top + (narrow() ? 38 : 24) + below]
   ctx.font = '800 22px DM, Greek, sans-serif'
   paper(x, y, ctx.measureText(times).width)
   text(times, x, y + 1, { size: 22, weight: 800, align: 'left' })

@@ -193,14 +193,14 @@ const modules = {
   limits: {
     heading: 'Limits',
     description:
-      'What are the heights of a curve heading for? Come closer from both sides, or walk off without end, and find out.',
+      'What are the heights of a curve heading for? Come closer from both sides, or walk off to infinity.',
     start: limitsStart,
     parts: [
       { id: '', name: 'Close in', icon: 'near', open: openNear, draw: drawNear, code: nearCode },
       { id: 'rules', name: 'Rules', icon: 'laws', open: openLaws, draw: drawLaws, code: lawsCode },
       {
         id: 'infinity',
-        name: 'Infinity and beyond',
+        name: 'To Infinity and Beyond',
         icon: 'far',
         open: openFar,
         draw: drawFar,

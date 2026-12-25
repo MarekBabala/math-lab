@@ -16,6 +16,7 @@ import {
   moved,
   Mistake,
 } from './functions.mjs'
+import { heightAt } from './limits.mjs'
 
 // Every run gets the same random numbers.
 let seed = 7
@@ -312,6 +313,41 @@ test('polynomials keep exact fractions', () => {
   assert.deepEqual(exactly(0.1), { ...number(1, 10), dec: true })
   assert.deepEqual(exactly(-3), number(-3))
   assert.ok(hasX(read('2 + x').tree) && !hasX(read('2 + a').tree))
+})
+test('a part that has no value somewhere is never folded away', () => {
+  // 1/x − 1/x and x/x + 1 have no value at 0, and √x − √x has none below 0.
+  for (const [text, x, gone] of [
+    ['1/x − 1/x', 0, true],
+    ['1/x² − 1/x²', 0, true],
+    ['|1/x| − |1/x|', 0, true],
+    ['0·(1/x)', 0, true],
+    ['x/x + 1', 0, true],
+    ['x/x + x/x', 0, true],
+    ['x/x − x/x', 0, true],
+    ['√x − √x', -1, true],
+    ['ln(x) − ln(x)', -1, true],
+    ['tan(x) − tan(x)', Math.PI / 2, true],
+    ['1/(x − 1) − 1/(x − 1)', 1, true],
+    ['0·ln(x)', 0, true],
+    // These have a value wherever they are written, so they may be tidied.
+    ['x − x', 0, false],
+    ['2x − x/2', 0, false],
+    ['x·x − x²', 0, false],
+    ['0·x', 0, false],
+    ['e^x − e^x', 0, false],
+    ['sin(x) − sin(x) + 1', 1, false],
+  ]) {
+    const own = settle(read(text).tree, {})
+    assert.equal(Number.isNaN(heightAt(own, x)), gone, `${text} at ${x}`)
+    assert.equal(!['0', '1', '3x/2'].includes(write(own)), gone, `${text} stays as it is: ${write(own)}`)
+  }
+  // The tidy forms stay for the functions of the Calculus lesson.
+  for (const [text, wanted] of [
+    ['x/2 + x/2', 'x'],
+    ['1/x + 3', '1/x + 3'],
+    ['(x² − 1)/(x − 1)', '(x² − 1)/(x − 1)'],
+  ])
+    assert.equal(write(settle(read(text).tree, {})), wanted, text)
 })
 test('Python gets the same function', () => {
   for (const [text, wanted] of [

@@ -40,7 +40,10 @@ let lanes = {}
 let numbers = [],
   titles = [],
   covered = [],
-  curves = []
+  curves = [],
+  // The lines that a lesson has drawn on top of the axes, if it asked to `guard` its numbers
+  strokes = [],
+  guarding = false
 
 // The function that draws the open lesson.
 export const onDraw = (draw) => (redraw = draw)
@@ -123,7 +126,12 @@ export function clear() {
   titles = []
   covered = []
   curves = []
+  strokes = []
+  guarding = false
 }
+// From here on, the lines, dots and texts of this picture keep the numbers of the axes away. A lesson
+// asks for that after its axes, when it has many dashes and boxes that the numbers could lie on.
+export const guard = () => (guarding = true)
 export function setView(sx, sy, ix, iy) {
   view = { sx, sy, ix, iy, scale: [sx(1) - sx(0), sy(0) - sy(1)] }
 }
@@ -150,7 +158,17 @@ export function lane(name, top, bottom, draw) {
 export function sheet(
   [x0, x1],
   [y0, y1],
-  { equal = false, axes = true, names, cell, room = margins, film = false, end = W } = {},
+  {
+    equal = false,
+    axes = true,
+    names,
+    cell,
+    room = margins,
+    film = false,
+    end = W,
+    big = false,
+    edges = false,
+  } = {},
 ) {
   const { side, top, bottom } = room
   const wide = end - 2 * side,
@@ -173,12 +191,18 @@ export function sheet(
     y = equal ? x : gap(sy)
   dots(x, y)
   if (!axes) return
-  const across = (room) => ticks(spread(x, sx, room), view.ix(0), view.ix(end)),
+  const across = (room) => ticks(spread(x, sx, room), view.ix(0), view.ix(end), big),
     list = across()
   // Long numbers such as −0.001 need more room beside each other.
   ctx.font = small
   const long = Math.max(0, ...list.map(([, label]) => ctx.measureText(label).width))
-  drawAxes(long > 33 ? across(long + 12) : list, ticks(spread(y, sy), view.iy(H), view.iy(0)), names, end)
+  drawAxes(
+    long > 33 ? across(long + 12) : list,
+    ticks(spread(y, sy), view.iy(H), view.iy(0), big),
+    names,
+    end,
+    edges,
+  )
 }
 // Glide to a new scale instead of jumping. Hold still while a handle is held.
 function glide(goal) {
@@ -219,12 +243,30 @@ const first = (low, step) => {
   const i = Math.ceil(low / step)
   return Number.isSafeInteger(i) ? i : Infinity
 }
-export function ticks(step, low, high) {
+// `big` is for axes that go very far out: 1,000 with a comma, and a power of ten from a million on.
+export function ticks(step, low, high, big = false) {
   const list = [],
     digits = Math.max(4, Math.ceil(-Math.log10(step)))
-  for (let i = first(low, step); i * step <= high; i++)
-    list.push([i * step, tidy(+(i * step).toFixed(digits))])
+  for (let i = first(low, step); i * step <= high; i++) {
+    // Far out, the product of a whole number and a step has noise in its last digits.
+    const n = Math.abs(i * step) < 1e15 ? +(i * step).toFixed(digits) : +(i * step).toPrecision(12)
+    list.push([i * step, big && Math.abs(n) >= 1e3 ? grouped(n) : tidy(n)])
+  }
   return list
+}
+// 10,000 and 2,500 for numbers below a million, and 10⁶ or 2.5·10⁹ above. The sign is a real minus.
+export function grouped(n) {
+  if (Math.abs(n) < 1e6)
+    return String(n)
+      .replace(/^-?\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, ','))
+      .replace('-', '−')
+  const [head, power] = (+n.toPrecision(6)).toExponential().split('e')
+  return (
+    (n < 0 ? '−' : '') +
+    (Math.abs(+head) === 1 ? '' : head.replace('-', '') + '·') +
+    '10' +
+    superscript(+power)
+  )
 }
 // Numbers of an axis: −3 with a real minus sign, and 2·10³¹ for what JavaScript writes as 2e+31
 const tidy = (n) =>
@@ -248,10 +290,11 @@ export function dots(stepX, stepY) {
 export const axis = (from, to) => line(from, to, '#aeadc4', 1.5)
 const small = '560 12.5px DM, Greek, sans-serif'
 // A small gray number. It is written when the rest of the drawing is finished.
-export const number = (label, x, y, align = 'center') => numbers.push([label, x, y, align])
+// `other` is a second place for it, if the first one is taken.
+export const number = (label, x, y, align = 'center', other) => numbers.push([label, x, y, align, other])
 // Numbers sit next to the axes, or at the edge when an axis is out of sight. With names,
 // the axes end in arrows.
-function drawAxes(xs, ys, names, end) {
+function drawAxes(xs, ys, names, end, edges) {
   const { top, bottom } = margins
   const x = Math.round(view.sx(0)) + 0.5,
     y = Math.round(view.sy(0)) + 0.5
@@ -278,35 +321,75 @@ function drawAxes(xs, ys, names, end) {
   for (const [v, label] of xs)
     if (v && view.sx(v) > 16 && view.sx(v) < end - 16) number(label, view.sx(v), row)
   for (const [v, label] of ys)
-    if (v && view.sy(v) > top - 8 && view.sy(v) < H - bottom + 8) number(label, column, view.sy(v), 'right')
+    if (v && view.sy(v) > top - 8 && view.sy(v) < H - bottom + 8)
+      // Next to a steep curve, the numbers of the y-axis can stand at the edge of the paper.
+      number(label, column, view.sy(v), 'right', edges ? wide + 6 : undefined)
   if (row === y + 15 && column === x - 9) number('0', column, row, 'right')
 }
 // Keep numbers and spare values away from a place that a lesson has drawn on by itself.
 export const cover = (x, y, wide, high) => covered.push([x, y, wide, high])
+// Does a line touch the box around (x, y) that is `wide` and `high` on both sides of it? Its corners
+// must lie on both sides of the line, and the line must not pass beside the box.
+function touches(points, x, y, wide, high) {
+  const [left, right, top, bottom] = [x - wide, x + wide, y - high, y + high]
+  return points.some(([px, py], i) => {
+    const [qx, qy] = points[i - 1] ?? [px, py]
+    if (Math.max(px, qx) < left || Math.min(px, qx) > right) return false
+    if (Math.max(py, qy) < top || Math.min(py, qy) > bottom) return false
+    const sides = [
+      [left, top],
+      [right, top],
+      [left, bottom],
+      [right, bottom],
+    ].map(([cx, cy]) => Math.sign((px - qx) * (cy - qy) - (py - qy) * (cx - qx)))
+    return !(sides.every((n) => n > 0) || sides.every((n) => n < 0))
+  })
+}
 // The names of the axes come last, so that no curve hides them, and then the numbers. Where a
-// value, a handle, a curve or another number is in the way, the number is left out.
+// value, a handle, a curve, a line or another number is in the way, the number is left out. A long
+// number has to be clear along its whole length.
 export function writeNumbers() {
+  guarding = false
   const crossed = (x, y, wide, high) =>
-    curves.some((points) =>
-      points.some(([px, py], i) => {
-        const [, before] = points[i - 1] ?? [px, py]
-        return Math.abs(px - x) < wide && Math.min(py, before) < y + high && Math.max(py, before) > y - high
-      }),
-    )
+      curves.some((points) =>
+        points.some(([px, py], i) => {
+          const [, before] = points[i - 1] ?? [px, py]
+          return Math.abs(px - x) < wide && Math.min(py, before) < y + high && Math.max(py, before) > y - high
+        }),
+      ),
+    struck = (x, y, wide, high) => strokes.some((points) => touches(points, x, y, wide, high))
   for (const [name, x, y, down] of titles) {
     const moved = down && crossed(x, y, 8, 9) && !crossed(x, y + down, 8, 9)
     text(name, x, y + (moved ? down : 0), { size: 20, weight: 800 })
   }
-  for (const [label, x, y, align] of numbers) {
-    const middle = align === 'right' ? x - 8 : x
-    if (
-      !crossed(middle, y, 13, 9) &&
-      !covered.some(([X, Y, wide, high]) => Math.abs(middle - X) < wide && Math.abs(y - Y) < high)
-    ) {
+  ctx.font = small
+  for (const [label, first, y, align, other] of numbers) {
+    const wide = ctx.measureText(label).width / 2,
+      room = Math.max(13, wide + 5)
+    for (const x of [first, other]) {
+      if (x === undefined || (x !== first && Math.abs(x - first) < 3 * room)) continue
+      const middle = align === 'right' ? x - Math.max(8, wide) : x
+      if (
+        crossed(middle, y, room, 9) ||
+        struck(middle, y, wide + 3, 8) ||
+        covered.some(
+          ([X, Y, w, high]) => Math.abs(middle - X) < w + Math.max(0, wide - 8) && Math.abs(y - Y) < high,
+        )
+      )
+        continue
       text(label, x, y, { size: 12.5, weight: 560, color: gray, align })
-      covered.push([middle, y, 17, 12])
+      covered.push([middle, y, Math.max(17, wide + 6), 12])
+      break
     }
   }
+}
+// Something that comes in or goes out smoothly: it is drawn with a part of its strength.
+export function fade(alpha, draw) {
+  if (alpha <= 0) return
+  ctx.save()
+  ctx.globalAlpha *= Math.min(1, alpha)
+  draw()
+  ctx.restore()
 }
 
 // Pens. Points are pairs of pixels. `at` turns numbers into pixels, and `corners`
@@ -321,6 +404,7 @@ export function arrow(from, to, color = '#9a99b3', width = 1.8) {
   path([barb(0.45), to, barb(-0.45)], color, width)
 }
 export function path(points, color, width = 2, { dash = [], fill, close = !!fill } = {}) {
+  if (guarding && color) strokes.push(close ? [...points, points[0]] : points)
   ctx.beginPath()
   points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
   if (close) ctx.closePath()
@@ -380,6 +464,7 @@ export function straight([a, b, d], color, width = 3.5, style) {
   return [points[0], points.at(-1)]
 }
 export function disc([x, y], r, fill, stroke, width = 2.5) {
+  if (guarding) covered.push([x, y, r + 6, r + 6])
   ctx.beginPath()
   ctx.arc(x, y, r, 0, 7)
   if (fill) {
@@ -394,8 +479,14 @@ export function disc([x, y], r, fill, stroke, width = 2.5) {
 }
 // A plain dot marks a result. Only handles have a halo, and only they move.
 export const dot = (point, color) => disc(point, 6, color, '#fff', 2.5)
-export function text(string, x, y, { color = ink, size = 17, weight = 720, align = 'center' } = {}) {
+// How wide a text is, with the letters of `text`
+export function textWidth(string, { size = 17, weight = 720 } = {}) {
   ctx.font = weight + ' ' + size + 'px DM, Greek, sans-serif'
+  return ctx.measureText(string).width
+}
+export function text(string, x, y, { color = ink, size = 17, weight = 720, align = 'center' } = {}) {
+  const wide = textWidth(string, { size, weight }) / 2
+  if (guarding) covered.push([x + wide * { left: 1, center: 0, right: -1 }[align], y, wide + 4, size / 2 + 2])
   ctx.textAlign = align
   ctx.textBaseline = 'middle'
   ctx.lineJoin = 'round'
@@ -422,7 +513,11 @@ export function tag(string, x, y, color, align = 'center', spare = false) {
     air = narrow() ? 0 : 12
   x = clamp(8, x - w * { left: 0, center: 0.5, right: 1 }[align], W - w - 8)
   y = clamp(top - air, y, H - bottom + 2 + air)
-  if (spare && !free(x + w / 2, y, w / 2 - 12, 6)) return false
+  if (
+    spare &&
+    !(free(x + w / 2, y, w / 2 - 12, 6) && !strokes.some((line) => touches(line, x + w / 2, y, w / 2, 14)))
+  )
+    return false
   covered.push([x + w / 2, y, w / 2 + 14, 22])
   ctx.beginPath()
   ctx.roundRect(x, y - 14, w, 28, 8)
@@ -495,8 +590,10 @@ export function handle(label, color, move, step = 0.25) {
     put = drag(button, label, move, step)
   button.className = 'grip'
   button.style.color = color
-  const show = (point, size = 48) => {
-    if (!put(point)) return
+  // In a film, a handle can fade into a plain dot, so that nothing changes in a single step.
+  const show = (point, size = 48, alpha = 1) => {
+    if (!put(alpha > 0 && point)) return
+    button.style.opacity = alpha < 1 ? alpha : ''
     covered.push([...point, 24, 20])
     size = Math.max(48, size)
     button.style.width = button.style.height = size * zoom + 'px'

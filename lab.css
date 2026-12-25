@@ -841,6 +841,16 @@ h1 {
     sans-serif;
   letter-spacing: -0.03em;
 }
+/* The answer comes in at the end of a film. The box keeps the height of its largest letters, so
+   nothing below it moves. */
+.formula.fixed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
+  box-sizing: content-box;
+  min-height: calc(1.6 * min(32px, (100cqi - 16px) / (0.536 * 14)));
+}
 /* All digits of a place, on as many lines as they need */
 .digits {
   display: grid;
@@ -1507,6 +1517,16 @@ h1 {
   font-size: 12px;
   font-weight: 500;
 }
+/* In a narrow window, a caption can need two lines. The paper keeps its size when it does. */
+@media (max-width: 1120px) {
+  .kind.steady {
+    min-height: calc(12px + 2lh);
+  }
+}
+/* The signs below the names of the two sides */
+.limits.near th small {
+  display: block;
+}
 :is(.limits, .data) :is(th, td):first-child {
   text-align: left;
 }
@@ -1583,6 +1603,10 @@ h1 {
 }
 .beside [type='range'] {
   grid-area: 1 / 2;
+}
+/* The rules are choices: at least 42 pixels wide, so that a finger finds them. */
+.draw-tools .tool.rule {
+  min-width: 42px;
 }
 .law p {
   margin: 0 0 3px;
@@ -1764,6 +1788,48 @@ h1 {
     gap: 6px;
   }
 }
+/* The two sides have their signs below their names, so the rows of Close in are a bit lower. */
+@media (max-height: 820px) and (min-width: 761px) {
+  .limits.near th {
+    padding-bottom: 3px;
+  }
+  .limits.near td {
+    height: 24px;
+  }
+  .constants:not([hidden]) ~ .limits.near td {
+    height: 19px;
+  }
+}
+/* All dials of a panel look alike: a, b, c and k have short rows as well, like the place and the
+   distance in a low window, and like k and n in Rules. */
+@media (max-height: 959px) and (min-width: 761px) {
+  .inspector:has(.limits.near) .constants .param {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+  }
+  .inspector:has(.limits.near) .constants [type='range'] {
+    grid-area: 1 / 2;
+  }
+  .inspector:has(.limits.near) .constants .param output {
+    grid-area: 1 / 3;
+  }
+}
+.inspector:has(.beside) .constants .param {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.inspector:has(.beside) .constants [type='range'] {
+  grid-area: 1 / 2;
+}
+.inspector:has(.beside) .constants .param output {
+  grid-area: 1 / 3;
+}
+/* A distance such as 0.000055 needs eight digits. */
+.limits.near ~ .slim .param .amount {
+  width: 96px;
+}
 @media (max-height: 740px) and (min-width: 761px) {
   .inspector:has(> :is(.data, .constants:not([hidden]))) {
     gap: 8px;
@@ -1888,6 +1954,7 @@ h1 {
 }
 .challenge-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 15px;
   margin-left: auto;
@@ -2383,6 +2450,23 @@ dialog h3 {
     padding-inline: 14px;
   }
 }
+/* In "To Infinity and Beyond", two ends and three layers do not fit beside the round buttons. The layers
+   follow the ends in one row, and what does not fit goes to the second row with the round buttons. */
+@media (min-width: 761px) and (max-width: 1120px) {
+  .draw-tools:has([data-way]) {
+    flex-wrap: wrap;
+  }
+  .draw-tools:has([data-way]) .tools {
+    display: contents;
+  }
+  .draw-tools:has([data-way]) .layer {
+    order: 1;
+  }
+  .draw-tools:has([data-way]) .sq {
+    order: 2;
+    align-self: center;
+  }
+}
 /* The menu slides in from the side. */
 @media (max-width: 1120px) {
   .app {
@@ -2482,9 +2566,13 @@ dialog h3 {
   .draw-tools .tool:not(.sq) {
     padding-inline: 10px;
   }
-  /* Six rules fit in one row. */
+  /* Six rules are two rows of three, so that a finger finds each of them. */
+  .draw-tools .tools:has(.rule) {
+    display: grid;
+    grid-template-columns: repeat(3, 60px);
+  }
   .draw-tools .tool.rule:not(.sq) {
-    min-width: 33px;
+    min-width: 42px;
     padding-inline: 3px;
   }
   .tools {
@@ -2570,8 +2658,8 @@ dialog h3 {
     display: none;
   }
 }
-/* Four tabs in a narrow window: smaller letters, and the bar scrolls sideways if that is not enough. */
-@media (max-width: 400px) {
+/* Four tabs in a narrow window: no icons, and the bar scrolls sideways if that is not enough. */
+@media (max-width: 480px) {
   .tabs:has(button:nth-child(4)) {
     margin-bottom: 13px;
     padding-bottom: 1px;
@@ -2580,6 +2668,9 @@ dialog h3 {
   }
   .tabs:has(button:nth-child(4)) button {
     flex: none;
+  }
+  .tabs:has(button:nth-child(4)) svg {
+    display: none;
   }
 }
 @media (max-width: 360px) {

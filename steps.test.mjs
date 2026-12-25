@@ -34,7 +34,7 @@ const cases = readFileSync(new URL('./steps.cases.txt', import.meta.url), 'utf8'
         : compile(read(answer).tree)(0),
   // One line per step: the rule, and the expression after it
   lines = (result) => result.lines.map((l) => `${l.rule || '·'}: ${l.text}`),
-  rules = ['Plug in', 'Factor', 'Cancel', 'Common denominator', 'Conjugate', 'Known limit'].concat([
+  rules = ['Plug in', 'Factor', 'Cancel', 'Common denominator', 'Conjugate', 'Rewrite', 'Known limit'].concat([
     'Divide by the highest power',
     'Squeeze',
     "L'Hospital's rule",
@@ -171,7 +171,7 @@ test('solutions read like a teacher wrote them', () => {
     'Common denominator: (x − 1)/((x − 1)(x + 1))',
   ])
   assert.equal(solveText('sin(x)/x', { at: '0' }).lines[1].says, 'sin(x)/x → 1, because x → 0.')
-  // All ten rules show up somewhere in the table.
+  // Every rule shows up somewhere in the table.
   const used = new Set()
   for (const [, r] of solved) for (const l of r.lines) used.add(l.rule)
   for (const name of rules) assert.ok(used.has(name), name)
@@ -342,6 +342,88 @@ test('places and sides', () => {
   assert.equal(solveText('x²', { at: '0.5' }).limit.text, '1/4')
   assert.equal(solve(read('a·x + b').tree, { at: '2', values: { a: 3, b: 1 } }).limit.text, '7')
   assert.equal(solveText('sin(a·x)/(b·x)', { at: '0', values: { a: 3, b: 2 } }).limit.text, '3/2')
+})
+
+test('the sentences are true for every function, not only for the examples', () => {
+  const one = (text, at, side = 'both') => solveText(text, { at, side }),
+    says = (text, at, i, side) => one(text, at, side).lines[i].says
+  // Far out at −∞, a root of x² is −x. The minus sign that comes out of it has a reason.
+  for (const text of ['√(x² + 1)/x', '√(4x² + 1)/(x + 1)', 'x/√(x² + 1)', '(2x + 1)/√(x² + 3)', '√(9x² + x)/(3x)'])
+    assert.match(says(text, '−∞', 1), /x is negative here, so √\(x²\) = −x/, text)
+  assert.match(says('√(x⁶ + 1)/x³', '−∞', 1), /√\(x⁶\) = −x³/)
+  // And only there: not at +∞, not for an even power, not without a root.
+  for (const [text, at] of [['√(x² + 1)/x', '∞'], ['√(x⁴ + 1)/x²', '−∞'], ['(3x² + 2x)/(5x² − 1)', '−∞']])
+    assert.doesNotMatch(says(text, at, 1), /negative/, text)
+  // In all cases: a minus sign that appears in front of a root is explained.
+  let divides = 0
+  for (const [c, r] of solved)
+    if (/^[−-]∞$/.test(c.at))
+      for (const l of r.lines)
+        if (l.rule === 'Divide by the highest power' && /√/.test(l.text)) {
+          divides++
+          const more = (l.text.match(/−/g) ?? []).length > (r.lines[l.after].text.match(/−/g) ?? []).length
+          assert.equal(/negative/.test(l.says), more, `${c.text}: ${l.text}`)
+        }
+  assert.ok(divides > 3, divides + ' lines')
+  // Powers of x beat logarithms only where there is a logarithm.
+  for (const [text, at, kind] of [['x³/x²', '∞', 'higher'], ['√x/x', '∞', 'higher'], ['x²/√x', '∞', 'higher']])
+    assert.match(says(text, at, 1), new RegExp(kind), text)
+  for (const [c, r] of solved)
+    for (const l of r.lines)
+      if (/logarithms/.test(l.says))
+        assert.match(r.lines[l.after].text, /ln|log/, `${c.text}: ${l.says}`)
+  // Where a root vanishes next to a polynomial, the conjugate comes first, and factoring says what is true.
+  assert.deepEqual(
+    one('(3 − √x)/(9 − x)', '9').lines.map((l) => l.rule),
+    ['', 'Conjugate', 'Conjugate', 'Cancel', 'Plug in', 'Plug in'],
+  )
+  assert.equal(one('(3 − √x)/(9 − x)', '9').lines[3].text, '1/(3 + √x)')
+  assert.match(says('(x² − 1)/(x − 1)', '1', 1), /Both are 0 at x = 1, so x − 1 is a factor of both/)
+  assert.match(says('ln(x)/(x² − 1)', '1', 1), /^x² − 1 is 0 at x = 1, so x − 1 is a factor of it\./)
+  // Over a tiny number, the sign of the top counts as well.
+  assert.match(says('(x² − x − 12)/(x² − 9)', '3', 1, 'left'), /^From the left, the top is near −6 and x² − 9 is a tiny negative/)
+  assert.match(says('1/x', '0', 1, 'left'), /^From the left, x is a tiny negative number/)
+  // ln(x + c)/(x + d) is a plain quotient for L'Hospital's rule.
+  for (const [a, b] of [[1, 2], [3, 5], [0, 7], [4, 1]]) {
+    const r = one(`ln(x + ${a})/(x + ${b})`, '∞')
+    assert.equal(r.limit.text, '0', r.text)
+    assert.equal(r.lines[1].rule, "L'Hospital's rule")
+  }
+  // L'Hospital's rule shows what cancels in the quotient of the slopes. A known limit that leaves a 0/0
+  // behind gets nowhere, so the rule goes first.
+  const slopes = one('(1 − sin(x))/cos²(x)', 'π/2').lines
+  assert.deepEqual(
+    slopes.map((l) => l.rule),
+    ['', "L'Hospital's rule", 'Cancel', 'Plug in', 'Plug in'],
+  )
+  assert.deepEqual([slopes[1].text, slopes[2].text, slopes[2].gone.length], ['(−cos(x))/(−2 cos(x) sin(x))', '1/(2 sin(x))', 2])
+  assert.deepEqual(
+    one('sin(x)/(sin(x) + x)', '0').lines.map((l) => l.rule),
+    ['', "L'Hospital's rule", 'Plug in', 'Plug in'],
+  )
+  // Plugging in can give nothing at all, and then the first line says so.
+  for (const [text, at] of [['1/x', '0'], ['1/(x − 2)²', '2'], ['x sin(1/x)', '0'], ['tan(x)', 'π/2'], ['cos(x)/x', '0']])
+    assert.deepEqual(one(text, at).lines[0].test?.form, 'no value', text)
+  assert.equal(one('1/x', '0').lines[0].test.text, '1/0')
+  assert.equal(one('x + 2step(x − 1)', '1').lines[0].test, undefined)
+  // The names are true. An identity is a rewrite, and a cancel has something on both sides.
+  assert.equal(one('x^x', '0', 'right').lines[1].rule, 'Rewrite')
+  const diff = one('ln(x + 1) − ln(x)', '∞').lines[1]
+  assert.deepEqual([diff.rule, /^A difference of logarithms is the logarithm of a quotient/.test(diff.says)], ['Rewrite', true])
+  assert.match(one('ln(x + 1) + ln(1/x)', '∞').lines[1].says, /^A sum of logarithms is the logarithm of a product/)
+  const zero = one('step(x)·step(−x)', '0').lines[1]
+  assert.deepEqual([zero.rule, zero.says], ['Rewrite', 'step(x) step(−x) is 0 for every x close to 0.'])
+  // A number in front is said when the parts that cancel do not read the same.
+  assert.match(says('(1 − √x)/(x − 1)', '1', 3), /^1 − x = −\(x − 1\)\. x − 1 is on the top and on the bottom/)
+  assert.match(says('(√(2x + 1) − 3)/(x − 4)', '4', 3), /^2x − 8 = 2\(x − 4\)\./)
+  // Nothing is written that nobody writes.
+  const texts = (text, at, side) => one(text, at, side).lines.flatMap((l) => [l.text, l.says])
+  assert.ok(!texts('(1/x − 1/(x + 1))x²', '∞').some((t) => /1x/.test(t)))
+  assert.ok(!texts('(2^x + 3^x)/4^x', '∞').some((t) => /\/1\)?$/.test(t)))
+  assert.match(one('(2 + sin(x))/x', '∞').lines[1].text, /^−3\/x ≤ .* ≤ 3\/x$/)
+  assert.ok(!texts('(cbrt(x) − 2)/(x − 8)', '8').some((t) => /cbrt/.test(t)))
+  assert.match(says('|x|/(x² + |x|)', '0', 1, 'left'), /^From the left, x is below 0, so \|x\| = −x\.$/)
+  assert.match(says('(√(x + 5) − 3)/(x − 4)', '4', 2), /\(√\(x \+ 5\) − 3\)\(√\(x \+ 5\) \+ 3\) is x \+ 5 − 9 = x − 4/)
 })
 
 test('it is quick, and it does not matter how often it runs', () => {

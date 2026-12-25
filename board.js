@@ -23,7 +23,7 @@ import {
 } from './paper.js'
 import { $, put, formulaBox } from './lesson.js'
 import { solve, moves, placeOf } from './steps.mjs'
-import { write, Mistake } from './functions.mjs'
+import { write, python, Mistake } from './functions.mjs'
 import { limitAt, farOut } from './limits.mjs'
 import {
   set,
@@ -43,7 +43,7 @@ import {
 import { simpler, familiar, eachSide, farOut as faraway } from './samples.mjs'
 import { steps as bank } from './guesses.mjs'
 import { lim, written } from './near.js'
-import { known, begin, touch, nice, bindField, pythonStart, pythonPlace } from './calculus.js'
+import { known, begin, touch, nice, bindField, pythonStart } from './calculus.js'
 
 const { abs, max, min } = Math,
   OLD = 0.6,
@@ -65,7 +65,22 @@ export function where(s) {
     const p = readPlace(s.place)
     if (p.inf ? s.away === s.x0 : abs(p.n - s.x0) < 1e-9 * (1 + abs(p.n))) return p.text
   } catch {}
-  return nice(s.x0, 12)
+  return plain(s.x0)
+}
+// The other tabs keep a plain number. A place that was typed there, such as 1/3 or √2, is found again by
+// its name or as a fraction, and else it is a decimal with six digits. The solver has to be able to read it.
+const named = { e: Math.E, '√2': Math.SQRT2, '√3': Math.sqrt(3), 'ln(2)': Math.LN2, '1/e': 1 / Math.E }
+function plain(n) {
+  const text = nice(n, 6),
+    sign = n < 0 ? '−' : '',
+    name = Object.keys(named).find((k) => abs(abs(n) - named[k]) < 1e-9)
+  if (text.includes('π')) return text
+  if (name) return sign + name
+  for (let bottom = 1; bottom <= 1000; bottom++) {
+    const top = Math.round(abs(n) * bottom)
+    if (abs(abs(n) - top / bottom) < 1e-9) return top ? sign + top + (bottom > 1 ? '/' + bottom : '') : '0'
+  }
+  return sign + +abs(n).toFixed(6)
 }
 // The solution for this function and place. It is made once and kept.
 let made = new Map()
@@ -112,20 +127,19 @@ function times(res) {
   const long = res.lines.map((line, i) => (i ? 2.2 : line.test ? 3.2 : 1.2)),
     all = long.reduce((a, b) => a + b, 0),
     k = cannot(res) ? 0 : all < 6 ? 6 / all : all > 18 ? 18 / all : 1
-  let start = 0
-  return {
-    slots: long.map((n) => ({ start: (start += n) * k - n * k, end: start * k })),
-    end: all * k,
-  }
+  // Every line starts exactly where the one before ended. Sums of rounded numbers would leave a gap.
+  let end = 0
+  return { slots: long.map((n) => ({ start: end, end: (end += n * k) })), end }
 }
 export const film = (s) => ({ name: 'Solve it', end: solution(s).time.end })
 // Where the steps of the film end: after every line
 export const stops = (s) => solution(s).time.slots.map(({ end }) => end)
-// The line that is on its way, and how far along it is
+// The line that is on its way, and how far along it is. A line owns the time after its start up to its
+// end, so at a stop of "One step" the panel and the board talk about the same line.
 function locate({ slots }, t) {
   const i = max(
       0,
-      slots.findLastIndex(({ start }) => start <= t),
+      slots.findLastIndex(({ start }) => start < t),
     ),
     { start, end } = slots[i]
   return { i, u: end > start ? clamp(0, (t - start) / (end - start), 1) : 1 }
@@ -189,13 +203,16 @@ function arrange(res, g) {
       kind = both(line) ? (seen ? 'verdict' : 'main') : line.side,
       sideways = kind === 'left' || kind === 'right',
       room = columns && sideways ? colW : right - pad,
-      test = i === 0 && line.test ? 64 : 0
+      // The bubble with 0/0 or no value stands next to the first line and needs room as well.
+      test = i === 0 && line.test ? 37 + 9 * line.test.form.length : 0
     seen ||= sideways
     // Where the line begins: below the last line, or at the top of its column
     let from = y
     if (sideways && columns) from = ends[kind] ??= y + 24
     else if (sideways && list.findIndex((o) => !both(o.line) && o.line.side === kind) === i) y = from = y + 24
     else if (kind === 'verdict' && columns) from = max(ends.left, ends.right)
+    // The verdict lies on a slip of paper that reaches a little above and below it: it needs air.
+    if (kind === 'verdict') from += 0.3 * base
     const put = (width) => {
       const k = base * clamp(0.3, min(1, width / (f.w * base)), 1),
         [up, down] = [f.up * k, f.down * k]
@@ -273,31 +290,44 @@ function tone(P, res, j, i, p) {
   if (end || P.plug[j].has(p.id)) return words[0]
   return j === 0 || P.keys[line.after]?.has(p.key) ? ink : purple
 }
-// One firm stroke through the two factors that cancel, in the line above
-function struck(P, res, j, slide, progress) {
-  const l = P.lines[j]
+// The strokes that cross out the factors that cancel in line j: one short stroke through each factor,
+// the upper one first. A single stroke from one to the other would miss them when they do not stand
+// exactly above each other.
+export function crossings(P, res, j, slide) {
+  const l = P.lines[j],
+    out = []
   res.lines.forEach((line, n) => {
-    const p = progress(n)
-    if (line.after !== j || !line.gone?.length || !p) return
-    for (let c = 0; c + 1 < line.gone.length; c += 2) {
-      const [a, b] = [line.gone[c], line.gone[c + 1]].map((id) => spot(l.f, id, l.x, l.y - slide, l.k)),
-        [up, down] = a[3] <= b[2] ? [a, b] : [b, a],
-        pad = 0.2 * l.k,
-        [from, to] = [
-          [down[0] - pad, down[3] + pad * 0.6],
-          [up[1] + pad, up[2] - pad * 0.6],
-        ]
-      ctx.save()
-      ctx.strokeStyle = purple
-      ctx.lineWidth = max(2.4, 0.09 * l.k)
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.moveTo(...from)
-      ctx.lineTo(from[0] + (to[0] - from[0]) * p, from[1] + (to[1] - from[1]) * p)
-      ctx.stroke()
-      ctx.restore()
+    if (line.after !== j) return
+    for (let c = 0; c + 1 < (line.gone?.length ?? 0); c += 2) {
+      const [a, b] = [line.gone[c], line.gone[c + 1]].map((id) => spot(l.f, id, l.x, l.y - slide, l.k))
+      for (const [k, box] of (a[3] <= b[2] ? [a, b] : [b, a]).entries()) {
+        const [x, y] = middle(box),
+          pad = 0.2 * l.k,
+          run = min((box[1] - box[0]) / 2 + pad, 1.1 * l.k),
+          rise = (box[3] - box[2]) / 2 + 0.6 * pad
+        out.push({ n, k, from: [x - run, y + rise], to: [x + run, y - rise] })
+      }
     }
   })
+  return out
+}
+function struck(P, res, j, slide, progress) {
+  const l = P.lines[j]
+  ctx.save()
+  // A line that slides out at the top takes its strokes with it.
+  ctx.globalAlpha *= above(l, slide)
+  ctx.strokeStyle = purple
+  ctx.lineWidth = max(2.4, 0.09 * l.k)
+  ctx.lineCap = 'round'
+  for (const { n, k, from, to } of crossings(P, res, j, slide)) {
+    const p = clamp(0, 2 * progress(n) - k, 1)
+    if (!p) continue
+    ctx.beginPath()
+    ctx.moveTo(...from)
+    ctx.lineTo(from[0] + (to[0] - from[0]) * p, from[1] + (to[1] - from[1]) * p)
+    ctx.stroke()
+  }
+  ctx.restore()
 }
 // A small pill with a short text, such as 0/0 in the color of warnings
 function pill(string, x, y, p = 1) {
@@ -389,18 +419,33 @@ export function drawBoard(s) {
   // The headings of the two columns
   for (const way of ['left', 'right']) {
     const first = P.lines.findIndex((l) => l.kind === way)
-    if (first >= 0 && first <= i)
+    if (first >= 0 && first <= i) {
+      ctx.save()
+      ctx.globalAlpha *= first < i ? 1 : ease(u, 0, 0.15)
       text(`from the ${way}`, P.lines[first].x, P.lines[first].top - slide - 9, {
         size: 13,
         weight: 720,
         color: words[1],
         align: 'left',
       })
+      ctx.restore()
+    }
   }
   // Every line before the present one is at rest, and paler. The one that is being copied fades slowly.
   P.lines.forEach((l, j) => {
     if (j >= i && !(still && j === 0)) return
-    const fade = i && j === source ? 1 - (1 - OLD) * ease(u, ...flying(line)) : still ? 1 : OLD
+    // The line that the copies come from turns pale as they set off, so that they do not fly across dark
+    // letters. If it is further up (the second side starts where the first one did), it first comes back,
+    // and the line that the last move made turns pale at once.
+    const [a] = flying(line),
+      pale = 1 - (1 - OLD) * ease(u, a, a + 0.25),
+      fade = !i
+        ? 1
+        : j === source
+          ? (j === i - 1 ? 1 : OLD + (1 - OLD) * ease(u, 0, 0.1)) * pale
+          : j === i - 1
+            ? 1 - (1 - OLD) * ease(u, 0, 0.1)
+            : OLD
     const gone =
       j === source && j === i - 1 && res.lines[j].tree.op === 'range' && line.tree.op === 'num'
         ? squeezed(res, P, j)
@@ -409,13 +454,13 @@ export function drawBoard(s) {
     for (const p of parts(P, j, slide))
       draw(
         p,
-        // What has just changed turns to ink when the next move begins.
-        j === source && j === i - 1
+        // What has just changed turns to ink when the next move begins. The place stays orange.
+        j === i - 1 && p.id !== 'lim.at'
           ? tint(tone(P, res, j, j, p), ink, ease(u, 0, 0.3))
           : tone(P, res, j, i, p),
         fade * above(l, slide) * (gone?.has(p.id) ? 1 - ease(u, 0.04, 0.38) : 1),
       )
-    tag(P, res, j, slide, fade * above(l, slide), false)
+    tag(P, res, j, slide, fade * above(l, slide), j === i - 1 ? 1 - ease(u, 0, 0.3) : 0)
     // The test of the first line has failed, and the bubble stays.
     if (j === 0 && res.lines[0].test && !still) {
       ctx.save()
@@ -503,7 +548,7 @@ function move(res, P, i, u, slide, source) {
     } else if (origin) draw(blend(origin, p, q), color, ease(q, 0, 0.45) * alpha)
     else draw(shift(p, 0, 6 * (1 - q)), color, ease(q, 0.15, 1) * alpha)
   }
-  tag(P, res, i, slide, ease(u, 0.3, 0.7) * alpha, true)
+  tag(P, res, i, slide, ease(u, 0.3, 0.7) * alpha, 1)
   verdict(res, P, i, u, slide)
 }
 // The parts of the two ends of a squeeze
@@ -544,7 +589,8 @@ function verdict(res, P, i, u, slide) {
       )
   }
 }
-// The name of the rule, small, at the right end of the line. The present one is purple.
+// The name of the rule, small, at the right end of the line. The present one is purple, and when the next
+// move begins, it turns gray (`present` is 1 for purple and 0 for gray).
 function tag(P, res, j, slide, alpha, present) {
   const l = P.lines[j],
     rule = res.lines[j]?.rule
@@ -585,7 +631,7 @@ function tag(P, res, j, slide, alpha, present) {
     text(string, x, y + (n - (lines.length - 1) / 2) * 14, {
       size: 11.5,
       weight: 650,
-      color: present ? purple : gray,
+      color: tint(gray, purple, present),
       align: 'right',
     }),
   )
@@ -629,9 +675,11 @@ function card(s, res, P, slide, i, u) {
   ctx.beginPath()
   ctx.rect(px - 4, py - 4, pw + 8, ph + 8)
   ctx.clip()
-  const line = res.lines[i],
-    way = res.way || WAY[line.side],
-    paint = (x) => (way && !inf ? (x < a === way < 0 ? marks[1] : '#d9d1ff') : purple)
+  // The two sides of the curve change their colors gradually when the next side begins.
+  const sideOf = (n) => res.way || WAY[res.lines[n].side],
+    color = (way, x) => (way && !inf ? (x < a === way < 0 ? marks[1] : '#d9d1ff') : purple),
+    change = ease(u, 0, 0.15),
+    paint = (x) => tint(color(sideOf(max(0, i - 1)), x), color(sideOf(i), x), change)
   ctx.lineWidth = 2.4
   ctx.lineCap = ctx.lineJoin = 'round'
   let pen = null
@@ -671,21 +719,24 @@ function card(s, res, P, slide, i, u) {
           .slice(0, i + 1)
           .some(({ gone }, n) => (n < i ? gone?.length : n === i && gone?.length && u > 0.34)),
         open = !Number.isFinite(f(a)),
-        done = s.t >= res.time.end
+        // At the end the dot turns orange and the height line comes, but not in one single picture.
+        done = ease(s.t, 0.97 * res.time.end, res.time.end)
       if (done) {
+        ctx.save()
+        ctx.globalAlpha *= done
         ctx.setLineDash([3, 4])
         ctx.strokeStyle = marks[0]
         ctx.beginPath()
         ctx.moveTo(px, Y(value))
         ctx.lineTo(X(a), Y(value))
         ctx.stroke()
-        ctx.setLineDash([])
+        ctx.restore()
       }
       ctx.beginPath()
       ctx.arc(X(a), Y(value), 4.5, 0, 7)
-      ctx.fillStyle = open && !closed ? '#fff' : done ? marks[0] : purple
+      ctx.fillStyle = open && !closed ? '#fff' : tint(purple, marks[0], done)
       ctx.fill()
-      ctx.strokeStyle = done && closed ? marks[0] : purple
+      ctx.strokeStyle = closed ? tint(purple, marks[0], done) : purple
       ctx.lineWidth = 2.2
       ctx.stroke()
       const ring = closed && i && res.lines[i].gone?.length ? ease(u, 0.34, 0.8) : 0
@@ -713,6 +764,7 @@ const rules = {
   Cancel: 'The same factor on top and bottom cancels',
   'Common denominator': 'Give both fractions the same bottom',
   Conjugate: 'The conjugate gets rid of the root',
+  Rewrite: 'Say the same thing in a way that helps',
   'Known limit': 'Use a limit that people know',
   'Divide by the highest power': 'Far out, only the highest power counts',
   Squeeze: 'Trapped between two heights that meet',
@@ -736,6 +788,14 @@ function caption(s, res) {
     return line.test ? `Put ${here} in for x: ${line.test.form}. No answer` : `Put ${here} in for x and see`
   return rules[line.rule] ?? line.rule
 }
+// tan and its family shoot up at every pole, and so does anything with a wave in the bottom. Between
+// the poles, the heights do not head for a number.
+const poles = (t) =>
+  !!t &&
+  ((t.op === 'f' && ['tan', 'sec', 'csc', 'cot'].includes(t.name)) ||
+    (t.op === '/' && !!features(t.b).wave) ||
+    poles(t.a) ||
+    poles(t.b))
 // The present move, as a heading and a sentence
 function step(s, res) {
   const { i } = locate(res.time, s.t),
@@ -744,7 +804,7 @@ function step(s, res) {
   if (cannot(res)) {
     const near = heights(known(s).own, res),
       about =
-        near.kind === 'number'
+        near.kind === 'number' && !poles(known(s).tree)
           ? ` The heights head for about ${written({ value: near.value }).replace(/^[=≈] /, '')}, but that is only numbers, no proof.`
           : ''
     return ['No rule fits', `This limit is out of reach of the rules on this page.${about}`]
@@ -753,12 +813,12 @@ function step(s, res) {
     return [
       'Plug in first',
       first.test
-        ? `Plugging in ${here} gives ${first.test.text}. That is ${first.test.form}, and it says nothing.`
+        ? `Plugging in ${here} gives ${first.test.text}. That ${first.test.form === 'no value' ? 'has no value' : `is ${first.test.form}`}, and it says nothing.`
         : res.lines[1]?.rule === 'Plug in'
           ? `Put ${here} in for x. Nothing breaks, so that is all it takes.`
           : far(res.at)
             ? '∞ is no number that can be put in for x. So another move comes first.'
-            : `Put ${here} in for x. That alone does not give the limit here.`,
+            : `Put ${here} in for x. That alone does not give the limit here${res.lines[1]?.rule === 'Look at each side' ? ', because the two sides need a look of their own' : ''}.`,
     ]
   return [res.lines[i].rule, res.lines[i].says]
 }
@@ -852,7 +912,8 @@ function bind(s) {
   )
   for (const [name, way] of Object.entries(WAY)) $('#side-' + name).onclick = () => touch(s, { only: way })
 }
-const insight = `<h2>How to take a limit when plugging in fails</h2><p>Try the easy thing first: put the place in for x. If the function is smooth there, you are done, and the board shows that in two short lines. Often it is not. <strong>0/0</strong> says nothing, because the top and the bottom both shrink, and what counts is how fast. A number over 0 says something else: the heights run away, and the signs of the two sides decide.</p><p>The big idea is that a limit looks <strong>next to</strong> the place and never at it. So every change that keeps the function the same for x next to the place is allowed, even if it fills in the hole at the place itself. You can factor x − 1 out of x² − 1 and cancel it, or multiply by the conjugate to get rid of a root. The curve is the same, only the hole is gone. Then plugging in works.</p><p>The known limits are a small dictionary: sin(u)/u, (1 − cos u)/u² and (eᵘ − 1)/u have a number to give when u heads for 0, and u can be any part, such as 3x. That is why the right factor matters. Far out, only the highest power counts, and something between −1 and 1 times something that heads for 0 is squeezed to 0.</p><p>L'Hospital's rule comes last. It gives the right answer when the new quotient has a limit, but it can be long. This page never guesses: it writes a limit only when every step is exact, and when no rule fits, it says so.</p>`
+const insight = `<h2>How to take a limit when plugging in fails</h2><p>Try the easy thing first: put the place in for x. If the function is continuous there, you are done, and the board shows that in two short lines. Often it is not. <strong>0/0</strong> says nothing, because the top and the bottom both shrink, and what counts is how fast. A number over 0 says something else: the heights run away, and the signs decide. A limit can come from the left or from the right, and if the two sides disagree, the limit does not exist.</p><p>The big idea is that a limit looks <strong>next to</strong> the place and never at it. So every change that keeps the function the same for x next to the place is allowed, even if it fills in the hole at the place itself. You can factor x − 1 out of x² − 1 and cancel it, or multiply by the conjugate to get rid of a root. The curve is the same, only the hole is gone. Then plugging in works.</p><p>The known limits are a small dictionary. When u heads for 0, sin(u)/u, tan(u)/u, arcsin(u)/u, arctan(u)/u, ln(1 + u)/u and (eᵘ − 1)/u all head for 1, (1 − cos u)/u² heads for 1/2, (aᵘ − 1)/u for ln(a), and (1 + u)^(1/u) heads for e. The u can be any part, such as 3x, so the trick is to write the function in that shape.</p><p><strong>Far out</strong>, only the highest power counts. And a part that stays between two heights, times a part that heads for 0, is <strong>squeezed</strong> to 0.</p><p>L'Hospital's rule comes last. When plugging in gives 0/0 or ∞/∞, differentiate the top and the bottom, each on its own, and if the new quotient has a limit, that is the limit of the old one. It can be long. This page never guesses: it writes a limit only when every step is exact, and when no rule fits, it says so.</p>`
+
 
 // ── Questions ───────────────────────────────────────────────────────────────
 // The name of a move on a button
@@ -865,7 +926,7 @@ export const short = (rule) =>
 const reads = (s, text) => s.text.replace(/\s|·/g, '') === text.replace(/\s|·/g, ''),
   examples = [...simpler, ...familiar, ...eachSide, ...faraway],
   // The first sentence is short enough for a button.
-  brief = (says) => (says.length < 100 ? says : says.split('. ')[0] + '.'),
+  brief = (says) => (says.length < 100 ? says : says.split('. ')[0].replace(/\.$/, '') + '.'),
   plugOnly = (res) =>
     !cannot(res) && res.limit.kind === 'number' && res.lines.slice(1).every(({ rule }) => rule === 'Plug in'),
   kinds = ['number', 'up', 'down']
@@ -877,7 +938,6 @@ function features(tree) {
       if (t.op === 'f') names.add(t.name)
       if (t.op === '^' && (t.b.q > 1 || !Number.isInteger(t.b.v))) names.add('sqrt')
       if (t.op === '^' && t.b.op !== 'num') names.add('exp')
-      if (t.op === 'num' && t.name === 'e') names.add('exp')
       walk(t.a)
       walk(t.b)
     }
@@ -917,7 +977,10 @@ function moveChips(s) {
       right !== 'Divide by the highest power' &&
         !out && ['Divide by the highest power', `That helps far out. Here, x stays close to ${here}.`],
       right !== 'Factor' &&
-        (wave || grows) && ['Factor', `There is nothing to factor: ${wave ?? grows} is no polynomial.`],
+        (wave || grows) && [
+          'Factor',
+          `There is nothing to factor: ${grows === 'exp' && !wave ? 'a power with x in the exponent' : (wave ?? grows)} is no polynomial.`,
+        ],
       right === 'Plug in' && ["L'Hospital's rule", 'It is for 0/0 or ∞/∞. Here, plugging in gives a number.'],
     ]
       .filter(Boolean)
@@ -975,9 +1038,7 @@ const oneSide = (s) => {
 const places = [0, 1, 2, -1, 3, -2, 0.5, 4, -3, 5, 10]
 // A place next to the open one where plugging in works
 const easy = (s) =>
-  [s.x0, ...places]
-    .map((x0) => Math.round(x0 * 1e9) / 1e9)
-    .find((x0) => plugOnly(solution({ ...s, place: '', x0, away: null })))
+  [s.x0, ...places].find((x0) => plugOnly(solution({ ...s, place: '', x0, away: null })))
 const five = (s) => {
   const at = where(s)
   return far(solution(s).at)
@@ -1052,7 +1113,8 @@ const tasks = [
 export function boardCode(s) {
   const res = solution(s),
     out = far(res.at),
-    at = out ? (out > 0 ? 'sp.oo' : '-sp.oo') : pythonPlace(s.x0),
+    // The place as the page has it, such as 1/3 or √2, and not as a number that is nearly the same
+    at = out ? (out > 0 ? 'sp.oo' : '-sp.oo') : python(placeOf(res.at.text).tree),
     way = res.way
   return `${pythonStart(s)}
 x0 = ${at}   # the place
@@ -1079,9 +1141,14 @@ except Exception as problem:
 # ${out ? '' : '3. '}SymPy finds the exact limit.
 def limit(side=None):
     try:
-        return sp.limit(f, x, x0, side) if side else sp.limit(f, x, x0)
+        # A root or a logarithm has no values on the other side of 0.
+        if side and sp.sympify(x0).is_finite and f.subs(x, x0 + (1 if side == "+" else -1) * sp.Rational(1, 10**6)).is_real is False:
+            return "does not exist"
+        found = sp.limit(f, x, x0, side) if side else sp.limit(f, x, x0)
     except Exception:
         return "SymPy cannot say"
+    # A wave between two heights has no limit, and a Limit(...) that is still there is no answer.
+    return "does not exist" if found.has(sp.AccumBounds) else "SymPy cannot say" if found.has(sp.Limit) else found
 ${
   out || way
     ? `print("Limit:", limit(${out ? '' : way < 0 ? '"-"' : '"+"'}))`
