@@ -295,8 +295,8 @@ const functions = {
 // The field for a function
 export const typed = (id, name) => `<label for="${id}">${name}(x) =</label>
   <input id="${id}" aria-describedby="oops" autocomplete="off" autocapitalize="off" spellcheck="false">`
-const topRow = (withTables, table, second = '') => `<div class="function">${
-  table ? `<span>Table</span><b>${table}</b>` : typed('fx', 'f')
+const topRow = (withTables, table, second = '', first) => `<div class="function">${
+  first ?? (table ? `<span>Table</span><b>${table}</b>` : typed('fx', 'f'))
 }
   <span class="tool sq select-wrap" title="Examples">${icon('down')}<select id="examples" aria-label="Examples"><option value="" hidden>Examples</option>
   ${Object.entries(examples())
@@ -341,7 +341,7 @@ export function begin(s, part) {
   shell({
     ...part.look(s),
     panel:
-      topRow(part.tables, part.plain, part.second) +
+      topRow(part.tables, part.plain, part.second, part.row) +
       part.panel(s) +
       filmRow(!!part.stops).replace(/%(\w+)/g, (_, name) => icon(name)),
     actions: `<span class="chips" id="chips" role="group" aria-label="Answers" hidden></span><button class="tool" id="another">Another question</button><button class="tool" id="show-me"></button>`,

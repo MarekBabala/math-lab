@@ -1517,10 +1517,19 @@ h1 {
   font-size: 12px;
   font-weight: 500;
 }
-/* In a narrow window, a caption can need two lines. The paper keeps its size when it does. */
+/* A caption with Greek letters is a pixel higher than one without, and a paper that has to move for a pixel
+   is not calm. */
+.kind.level {
+  min-height: 30px;
+}
+/* In a narrow window, a caption can need two lines. The paper keeps its size when it does, also when
+   both lines have Greek letters. */
 @media (max-width: 1120px) {
   .kind.steady {
     min-height: calc(12px + 2lh);
+  }
+  .kind.level {
+    min-height: calc(14px + 2lh);
   }
 }
 /* The signs below the names of the two sides */

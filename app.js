@@ -7,6 +7,7 @@ import { openCurves, drawCurves } from './curves.js'
 import { openLines, drawLines } from './lines.js'
 import { openPlanes, drawPlanes } from './planes.js'
 import { start as limitsStart, openNear, drawNear, nearCode } from './near.js'
+import { start as circleStart, openCircle, drawCircle, circleCode } from './circle.js'
 import { openLaws, drawLaws, lawsCode } from './laws.js'
 import { openFar, drawFar, farCode } from './far.js'
 import { openBoard, drawBoard, boardCode } from './board.js'
@@ -177,11 +178,20 @@ const modules = {
   },
   trig: {
     heading: 'Trigonometry explorer',
-    description: 'Connect circular motion to sine waves, amplitude, frequency and phase.',
-    start: { amp: 1, freq: 1, phase: 0, angle: 45, play: false },
-    open: trig,
-    draw: drawTrig,
-    code: trigCode,
+    description:
+      'Connect circular motion to sine waves, and see why a radian is the angle whose arc is as long as the radius.',
+    start: { part: 0, amp: 1, freq: 1, phase: 0, angle: 45, play: false, ...circleStart },
+    parts: [
+      { id: '', name: 'Waves', icon: 'trig', open: trig, draw: drawTrig, code: trigCode },
+      {
+        id: 'circle',
+        name: 'Unit circle',
+        icon: 'circle',
+        open: openCircle,
+        draw: drawCircle,
+        code: circleCode,
+      },
+    ],
   },
   functions: {
     heading: 'Move and stretch any graph',
