@@ -8,9 +8,9 @@
 use std::ops::Range;
 
 /// Red, green and blue from 0 to 255.
-type Color = [f32; 3];
+pub(crate) type Color = [f32; 3];
 
-const PAPER: Color = [255.0; 3];
+pub(crate) const PAPER: Color = [255.0; 3];
 /// The colors of A, B and C in every lesson.
 const SPHERES: [Color; 3] = [
     [250.0, 135.0, 59.0],
@@ -18,7 +18,7 @@ const SPHERES: [Color; 3] = [
     [119.0, 87.0, 250.0],
 ];
 /// The color that a ball takes on where no light reaches it.
-const SHADOW: Color = [60.0, 50.0, 120.0];
+pub(crate) const SHADOW: Color = [60.0, 50.0, 120.0];
 /// The light comes from this direction (x, y, z).
 const LIGHT: [f64; 3] = [0.35, -0.4, 0.8];
 
@@ -50,14 +50,14 @@ const TANGENT: Glass = Glass {
 // The compiler turns these comparisons into instructions that handle four
 // pixels at once. With the standard min and max, painting takes more than twice
 // as long.
-fn least(a: f32, b: f32) -> f32 {
+pub(crate) fn least(a: f32, b: f32) -> f32 {
     if a < b { a } else { b }
 }
-fn most(a: f32, b: f32) -> f32 {
+pub(crate) fn most(a: f32, b: f32) -> f32 {
     if a > b { a } else { b }
 }
 /// Keep a share between 0 and 1.
-fn share(a: f32) -> f32 {
+pub(crate) fn share(a: f32) -> f32 {
     least(most(a, 0.0), 1.0)
 }
 
@@ -590,7 +590,7 @@ fn farthest_first<T>(items: &mut [T], depth: impl Fn(&T) -> f64) {
 }
 
 /// One canvas pixel: red in the lowest byte, then green, blue and full opacity.
-fn pack([red, green, blue]: Color) -> u32 {
+pub(crate) fn pack([red, green, blue]: Color) -> u32 {
     0xff00_0000 | ((blue + 0.5) as u32) << 16 | ((green + 0.5) as u32) << 8 | (red + 0.5) as u32
 }
 

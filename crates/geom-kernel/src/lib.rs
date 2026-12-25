@@ -2,6 +2,7 @@
 //! plain lists of numbers, then reads the finished pixels from its memory.
 
 mod scene;
+mod solids;
 
 use scene::{Camera, Floor, Row, Scene};
 use wasm_bindgen::prelude::*;
@@ -12,6 +13,7 @@ use wasm_bindgen::prelude::*;
 pub struct Painter {
     pixels: Vec<u32>,
     row: Row,
+    work: solids::Work,
 }
 
 #[wasm_bindgen]
@@ -72,6 +74,53 @@ impl Painter {
         for (j, pixels) in self.pixels.chunks_exact_mut(width).enumerate() {
             scene.paint(j, &mut self.row, pixels);
         }
+        self.pixels.as_ptr()
+    }
+
+    /// Paint a picture of solids that turn around an axis, and return the address
+    /// of its first pixel. The numbers are described at the top of `solids.rs`
+    /// and of `solids.mjs`, which makes them.
+    ///
+    /// * `camera`: yaw and pitch in radians, pixels per unit, the point in the
+    ///   middle of the picture (x, y, z), and screen pixels per CSS pixel.
+    /// * `parts`: 32 numbers for each part: the kind, the axis, the place of the axis
+    ///   line, the color and alpha, and then what the kind needs.
+    /// * `profiles`: 4 numbers for each corner of the profile of a skin.
+    pub fn draw_solids(
+        &mut self,
+        width: usize,
+        height: usize,
+        camera: &[f64],
+        parts: &[f64],
+        profiles: &[f64],
+    ) -> *const u32 {
+        if !parts.len().is_multiple_of(solids::RECORD) {
+            wasm_bindgen::throw_str("every part needs 32 numbers")
+        }
+        let scene =
+            solids::Solids::new(width, height, &solids::camera_from(camera), parts, profiles);
+        self.pixels.resize(width * height, 0);
+        scene.paint(&mut self.work, false, &mut self.pixels);
+        self.pixels.as_ptr()
+    }
+
+    /// Like `draw_solids`, but every pixel holds which face is in front instead
+    /// of a color: (part number + 1) * 256 + face. The tests use it.
+    pub fn draw_solid_faces(
+        &mut self,
+        width: usize,
+        height: usize,
+        camera: &[f64],
+        parts: &[f64],
+        profiles: &[f64],
+    ) -> *const u32 {
+        if !parts.len().is_multiple_of(solids::RECORD) {
+            wasm_bindgen::throw_str("every part needs 32 numbers")
+        }
+        let scene =
+            solids::Solids::new(width, height, &solids::camera_from(camera), parts, profiles);
+        self.pixels.resize(width * height, 0);
+        scene.paint(&mut self.work, true, &mut self.pixels);
         self.pixels.as_ptr()
     }
 }

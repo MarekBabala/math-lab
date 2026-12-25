@@ -74,7 +74,9 @@ The first command installs the exact packages in the lockfile. The second starts
 | `triangles.py` | Editable SymPy example used by the workshop |
 | `triangle-python.js` | Transfer the current drawing to Python |
 | `crates/geom-kernel/src/scene.rs` | The 3D view, painted pixel by pixel in Rust |
-| `kernel.js` | Load the Rust painter and show its picture |
+| `crates/geom-kernel/src/solids.rs` and `solids/` | Slices, rings, balls, a rolled-out sheet, glass and a table, painted exactly in Rust |
+| `solids.mjs` | Builders for those solids, their volumes and areas, and the lists that Rust reads |
+| `kernel.js` | Load the Rust painters and show their pictures |
 | `lab.css` | Layout, type and colors |
 
 ## Test and build

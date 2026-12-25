@@ -14,6 +14,7 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
 | 3D mathematics | **Rust**, drawn on a canvas | [`crates/geom-kernel`](../crates/geom-kernel), [`kernel.js`](../kernel.js), `drawSpatial` in [`app.js`](../app.js) |
+| Solids that turn around an axis: slices, rings, a ball, a sheet | **Rust**, drawn on a canvas | [`solids.rs`](../crates/geom-kernel/src/solids.rs), [`solids.mjs`](../solids.mjs), [`kernel.js`](../kernel.js), [the description](solids.md) |
 | Python workspace and proofs | Python, through [Pyodide](https://pyodide.org) | [`python-worker.js`](../python-worker.js), [`triangles.py`](../triangles.py) |
 | Layout and style | Astro and CSS | [`Workshop.astro`](../Workshop.astro), [`lab.css`](../lab.css) |
 
@@ -133,7 +134,7 @@ Astro packs the layout, styles, fonts and JavaScript into a single file, `index.
 
 Two larger pieces stay outside and load only when someone needs them:
 
-- **Rust** loads when a visitor opens **3D mathematics**. The file is 45 KB.
+- **Rust** loads when a visitor opens a lesson that needs it, such as **3D mathematics**. The file is 155 KB.
 - **Python** loads when a visitor presses **Run Python** for the first time.
 
 ## Add a lesson
@@ -188,7 +189,7 @@ The JavaScript picture stays. That happens in a browser that is too old or block
 You need Rust only for this. Everyone else uses the compiled files in `crates/geom-kernel/pkg`, which are part of the repository.
 
 1. Install Rust with [rustup](https://rustup.rs). It also needs a C compiler, such as `build-essential` on Ubuntu or the Xcode command line tools on a Mac. On Windows, rustup offers to install one.
-2. Edit [`crates/geom-kernel/src/scene.rs`](../crates/geom-kernel/src/scene.rs).
+2. Edit [`crates/geom-kernel/src/scene.rs`](../crates/geom-kernel/src/scene.rs) or [`crates/geom-kernel/src/solids.rs`](../crates/geom-kernel/src/solids.rs) and the files in its folder.
 3. Run these commands in the project folder:
 
 ```sh
@@ -200,10 +201,39 @@ npm test
 
 The first build downloads the exact compiler named in `rust-toolchain.toml` and takes a minute or two. `npm test` tells you if you forgot to rebuild the Rust code or the page.
 
+## Solids in Rust
+
+The same engine room paints slices, rings, a ball, a tube, a rolled-out sheet, glass panes and a table with a shadow. [`solids.mjs`](../solids.mjs) describes them as plain data, `Painter.draw_solids` paints them, and [the description of solids](solids.md) has every number and rule. This is what happens for one picture:
+
+1. JavaScript turns the parts and the camera into three flat lists of numbers.
+2. Rust sorts the parts along their axis. A line of sight meets slices in that order, so it takes the nearest one first and looks at a pixel only until something covers it.
+3. For each pixel it calculates exactly where the line of sight meets a cylinder, a cone, a sphere, a disc, a plane or the bent sheet. Nothing is made of triangles, so circles stay round at every size, and the light changes smoothly.
+4. A pixel that lies next to another surface gets eight more lines of sight. That is what takes the steps out of the edges.
+5. Glass and the table get a depth and an alpha at every pixel. All layers are put over the paper from far to near, pixel by pixel, so a pane that cuts through a ball is right everywhere. The shadow is a small picture in the coordinates of the table, blurred and looked up at each pixel.
+
+Parts of a stack, an exact ray caster and the formulas of the solids check each other in `solids.test.mjs` and `npm run test:rust`.
+
+### How fast solids are
+
+These are times for one picture of the scenes in the films, in milliseconds. Each is the fastest of 25 pictures (12 at 2560 × 1440) painted by the compiled file in Chromium 159, in the best of several runs. The computer was shared and busy, and slower than the one behind the times in [Why Rust helps here](#why-rust-helps-here): in the same minutes, the painter of 3D mathematics needed 9.3 ms for 1513 × 860 pixels, where that table says 4.0 ms. So the number in brackets is the time divided by 2.3, an estimate for a computer like that one. Node 26 takes about 15 % longer than Chromium.
+
+| Scene | 1 million pixels | 1.5 million pixels | 2560 × 1440 |
+| :--- | ---: | ---: | ---: |
+| 8 strips under the curve, glass ball, table | 10.1 (4.3) | 14.2 (6.1) | 36.9 (15.9) |
+| 8 coins with a quarter missing | 18.9 (8.1) | 25.6 (11.0) | 63.5 (27.3) |
+| 32 coins | 27.6 (11.9) | 36.6 (15.7) | 82.6 (35.5) |
+| 64 coins | 38.3 (16.5) | 49.8 (21.4) | 109.5 (47.1) |
+| 8 rings sliding onto the glass tube | 28.4 (12.2) | 39.0 (16.8) | 100.4 (43.2) |
+| 24 thin rings | 33.3 (14.3) | 43.4 (18.7) | 99.3 (42.7) |
+| The sheet, rolled up, 60 % and flat | 13.2, 22.3, 14.3 (5.7, 9.6, 6.2) | 18.0, 30.8, 19.5 (7.7, 13.2, 8.4) | 45.6, 81.8, 49.3 (19.6, 35.2, 21.2) |
+| The tube seen from its end | 26.4 (11.4) | 32.1 (13.8) | 63.2 (27.2) |
+
+The goals were 8 ms at 1 million pixels, 14 ms at 1.5 million and 120 ms at 2560 × 1440. At rest, every scene stays below 120 ms at 2560 × 1440 in Chromium, even on this slow computer. While a view moves, the plain scenes are fast enough: strips, 8 coins (just over the goal), and the sheet. Scenes with many coins or rings are not. Of the 40 ms for 64 coins, about 11 ms go to finding the faces, 17 ms to colors and smooth edges, 8 ms to the table and its shadow, and 3 ms to the glass ball. Every pixel next to another face takes eight more lines of sight, and 64 coins have up to 87,000 such pixels, against 18,000 for 8 coins. When such a scene moves, paint fewer pixels, as the 3D lesson does.
+
 ## What the tests check
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. In 227 films of the Calculus lesson, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
-| `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. In 227 films of the Calculus lesson, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The numbers of slices, rings and sheets fit their formulas, and the compiled Rust paints the same faces as an exact ray caster in 50 random scenes. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. For solids: the four-pixel kernels give the hits of a plain one-pixel version, circles are round at every size, flat strips show from both sides, slices that touch leave no gap, glass tints and a solid wins over glass that lies on it, the table has grid lines on whole numbers and a shadow, a sheet is stable while it unrolls, a fading solid fades its shadow, a huge list is quick, and NaN, infinity, 1e300, zero radius and thickness, reversed ranges and exact quarter turns never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |
