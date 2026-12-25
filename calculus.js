@@ -431,7 +431,7 @@ const unheard = (s) =>
         .filter((task) => fits(s)(task) && !heard.has(task) && !solved(s, task))
     : []
 const listed = () => Object.values(examples()).flatMap(([, list]) => list),
-  parts = ['text', 'g', 'rule']
+  parts = ['text', 'g', 'rule', 'way']
 function nextExample(s) {
   const list = listed()
   follow(s)
@@ -694,13 +694,13 @@ function numberOf(text, most = 1000) {
   return n
 }
 // Read a field while people type. `use` can refuse a number with a reason.
-export function bindField(s, id, value, use) {
+export function bindField(s, id, value, use, most) {
   const input = $('#' + id)
   input.oninput = () => {
     delete faults[id]
     later = clearTimeout(later)
     try {
-      const n = numberOf(input.value),
+      const n = numberOf(input.value, most),
         refusal = use(n)
       if (refusal) faults[id] = refusal
     } catch (e) {
@@ -725,8 +725,8 @@ export function bindField(s, id, value, use) {
   input.show = value
 }
 // A dial has a slider and a field. Its slider can have its own scale.
-export function bindDial(s, id, value, use, { scale = (n) => n, back = (n) => n, text = show } = {}) {
-  bindField(s, id + '-text', () => text(value()), use)
+export function bindDial(s, id, value, use, { scale = (n) => n, back = (n) => n, text = show, most } = {}) {
+  bindField(s, id + '-text', () => text(value()), use, most)
   const input = $('#' + id)
   input.oninput = () => use(back(+input.value))
   input.place = () => scale(value())
@@ -1057,9 +1057,11 @@ export function label(string, color, places) {
   const write = ([x, y, align], spare) => tag(string, x, y, color, align, spare)
   if (!places.some((place) => write(place, true))) write(places[0])
 }
+// The edge of the paper that is farther from the place `px`, which everybody looks at
+export const spare = (px) => (px > W - 190 ? 34 : W - 34)
 // What somebody has guessed, as a gray line at that height. A film shows how far away it is. An arrow
-// stands for a guess that is not on the paper: at the right edge, or at the place `at`.
-export function drawGuess(s, at) {
+// stands for a guess that is not on the paper.
+export function drawGuess(s, at = spare(view.sx(s.x0))) {
   const [guess = ''] = ahead(() => chosen(s)) ?? []
   if (!s.t || !/^[−\d.,/πe∞]+$/.test(guess)) return
   const words = 'Your guess: ' + guess,
@@ -1070,10 +1072,9 @@ export function drawGuess(s, at) {
     // curve has a sign of its own at both edges.
     const way = Math.sign(y - H / 2),
       edge = way < 0 ? margins.top + 94 : H - margins.bottom - 40,
-      left = at ?? view.sx(s.x0) > W - 190,
-      x = at ?? (left ? 34 : W - 34)
-    arrow([x, edge - way * 34], [x, edge], gray, 2.4)
-    return tag(words, left ? x + 16 : x - 16, edge - way * 16, gray, left ? 'left' : 'right')
+      left = at < W - 34
+    arrow([at, edge - way * 34], [at, edge], gray, 2.4)
+    return tag(words, left ? at + 16 : at - 16, edge - way * 16, gray, left ? 'left' : 'right')
   }
   // The line lies behind everything else, and it leaves room for the numbers at the y-axis.
   const axis = clamp(margins.side, view.sx(0), W - margins.side),

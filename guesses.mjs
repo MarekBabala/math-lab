@@ -158,3 +158,118 @@ export const laws = {
     ['no limit', 'The rule says nothing, but look at the numbers: at x = 0.1 the sum is 10 − 10 = 0.'],
   ],
 }
+
+// The same for x walking away without end. The keys are the texts of the examples. A function with
+// another answer at the left end has a key of its own, with −∞ at the end.
+export const far = {
+  '(3x² + 2x + 1)/(x² − 5)': [
+    ['0', 'The bottom grows too. At x = 1,000 the height is 3.002, and it does not shrink.'],
+    ['1', '∞ ÷ ∞ is not 1. The top grows 3 times as fast. At x = 1,000 the height is 3.002.'],
+    ['3', 'For big x, 3x² ÷ x² = 3. The other terms turn to dust: at x = 1,000 the height is 3.002.', true],
+    ['∞', 'The top grows, but so does the bottom. At x = 1,000 the height is 3.002.'],
+  ],
+  '(5x + 1)/(x² + 3)': [
+    ['0', 'The bottom grows faster: x² beats 5x. At x = 1,000 the height is 0.005.', true],
+    ['1/3', 'That is f(0), where x is missing. Here x runs off to ∞: at x = 1,000 the height is 0.005.'],
+    ['5', '5 is only the number in front of x. The bottom grows faster: at x = 1,000 the height is 0.005.'],
+    ['∞', 'The top grows, but x² grows faster. At x = 1,000 the height is 0.005.'],
+  ],
+  'x/√(x² + 1)': [
+    ['0', 'The bottom grows too, almost like x. At x = 100 the height is 0.99995.'],
+    [
+      '1',
+      'The root is almost x, so top and bottom are almost the same. At x = 100 the height is 0.99995.',
+      true,
+    ],
+    ['∞', 'The top grows, but so does the bottom. At x = 100 the height is 0.99995.'],
+    [
+      'no limit',
+      'The heights do settle. At x = 100 the height is 0.99995, and on the left it is the same, but negative.',
+    ],
+  ],
+  'x/√(x² + 1) −∞': [
+    [
+      '−1',
+      'For negative x, the root is about |x|, so f is about −1. At x = −100 the height is −0.99995.',
+      true,
+    ],
+    ['0', 'The bottom grows too. At x = −100 the height is −0.99995, far from 0.'],
+    ['1', '√(x²) is |x|, not x. For negative x, f is negative: at x = −100 the height is −0.99995.'],
+    ['no limit', 'On the right it heads for 1, on the left for −1. This question asks only about the left.'],
+  ],
+  '√(x² + x) − x': [
+    ['0', '∞ − ∞ is not 0. The root is a bit bigger than x: at x = 100 the height is 0.4988.'],
+    [
+      '1/2',
+      'Multiply by √(x² + x) + x on the top and the bottom. That leaves x ÷ (√(x² + x) + x), about 1/2.',
+      true,
+    ],
+    ['1', 'At x = 100 the height is 0.4988, not 1. The root is about x + 1/2.'],
+    ['∞', '∞ − ∞ is not ∞. The two runaways nearly cancel: at x = 100 the height is 0.4988.'],
+  ],
+  '(1 + 1/x)^x': [
+    ['1', 'The base heads for 1, but the power grows with it. At x = 1,000 the height is 2.7169.'],
+    ['e', 'At x = 1,000 the height is 2.7169. That is how people found e = 2.71828…', true],
+    ['∞', 'A base above 1 grows only if it stays away from 1. At x = 1,000 the height is 2.7169.'],
+  ],
+  'x^10/2^x': [
+    ['0', 'In the end 2ˣ wins. At x = 10 the height is 9,765,625, but at x = 100 it is below 0.001.', true],
+    [
+      '1',
+      '∞ ÷ ∞ is not 1. One of the two wins. At x = 10 the height is 9,765,625, but 2ˣ doubles every step.',
+    ],
+    [
+      '∞',
+      'x¹⁰ is huge: at x = 10 the height is 9,765,625. But 2ˣ doubles every step, and wins from x = 59 on.',
+    ],
+  ],
+  'x²/(x + 1)': [
+    ['0', 'The bottom grows, but the top grows faster. At x = 100 the height is 99.01.'],
+    ['1', '∞ ÷ ∞ is not 1. The top has the higher power. At x = 100 the height is 99.01.'],
+    ['∞', 'x² beats x + 1, so f is about x. At x = 100 the height is 99.01, and it keeps growing.', true],
+  ],
+  'x³/(x² + 1) −∞': [
+    ['0', 'The bottom grows, but the top grows faster. At x = −100 the height is −99.99.'],
+    ['∞', 'For negative x, x³ is negative. At x = −100 the height is −99.99: it runs down.'],
+    ['−∞', 'f is about x, so on the left it runs down: at x = −100 the height is −99.99.', true],
+  ],
+  'e^x/x²': [
+    ['0', 'x² is big, but eˣ is bigger. At x = 10 the height is 220.26, and it explodes from there.'],
+    ['1', '∞ ÷ ∞ is not 1. eˣ outgrows x² by far: at x = 10 the height is 220.26.'],
+    ['∞', 'Exponentials beat powers. At x = 10 the height is 220.26, and it explodes from there.', true],
+  ],
+  'ln(x)': [
+    ['0', 'ln(x) is not small. At x = 1,000 the height is 6.9078, and it only goes up.'],
+    ['10', 'It flattens, but it passes 10 at x = 22,027 and goes on. At x = 10,000 the height is 9.2103.'],
+    ['∞', 'Slowly, but without end: ln(x) reaches every height. At x = 1,000 the height is 6.9078.', true],
+  ],
+  'sin(x)': [
+    ['0', 'It crosses 0 again and again, but never stays. At x = 1,000 the height is 0.8269.'],
+    ['1', 'It reaches 1 again and again, but then it comes back down. At x = 1,000 the height is 0.8269.'],
+    ['no limit', 'However far x goes, the heights still go up to 1 and down to −1.', true],
+  ],
+  'sin(x)/x': [
+    ['0', 'The waves are squeezed between −1/x and 1/x. At x = 1,000 the height is 0.00083.', true],
+    ['1', 'That is sin(x)/x for x → 0, not for x → ∞. At x = 1,000 the height is 0.00083.'],
+    ['no limit', 'It swings, but the swings shrink: no height is farther from 0 than 1/x.'],
+  ],
+  '(a·x² + x)/(b·x² + 1)': [
+    [
+      '2/3',
+      'Upside down! For big x, the top is almost 3x², and the bottom 2x². At x = 1,000 the height is 1.5005.',
+    ],
+    ['3/2', 'For big x, 3x² ÷ 2x² = 3/2. At x = 1,000 the height is 1.5005.', true],
+    ['3', 'That is only the top. The bottom 2x² counts too. At x = 1,000 the height is 1.5005.'],
+    ['∞', 'The top grows, but so does the bottom. At x = 1,000 the height is 1.5005.'],
+  ],
+  'a/(1 + b·e^(−k·x))': [
+    ['0', 'The bottom heads for 1, not for 0. At x = 10 the height is 3.9995.'],
+    ['1', 'That is f(0) = 4 ÷ (1 + 3). Here x runs off to ∞, and at x = 10 the height is 3.9995.'],
+    [
+      '4',
+      'e^(−x) shrinks to 0, the bottom heads for 1, and f heads for a = 4. At x = 10 the height is 3.9995.',
+      true,
+    ],
+    ['∞', 'e^(−x) shrinks, it does not grow. At x = 10 the height is 3.9995.'],
+  ],
+}

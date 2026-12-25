@@ -315,8 +315,10 @@ export function trace(f, from, to, step, high) {
       return abs(l - r) < 1e-4 * (1 + abs(l)) && calm ? (l + r) / 2 : NaN
     },
     add = (x, y) => chain.push([x, limited(y)])
-  // Holes are at round places. The other samples miss them.
-  for (let x = Math.ceil(from * 2) / 2; x <= to; x += 0.5)
+  // Holes are at round places. The other samples miss them. On very wide paper, a hole is much
+  // smaller than a pixel, so every few round places will do.
+  const hop = 0.5 * max(1, Math.round((to - from) / 2000))
+  for (let x = Math.ceil(from * 2) / 2; x <= to; x += hop)
     if (!real(f(x)) && real(limit(x))) holes.push([x, limit(x)])
   let before = null,
     usual = Infinity

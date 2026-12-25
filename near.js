@@ -84,6 +84,12 @@ export const start = {
   rule: 'sum',
   power: 2,
   side: -1,
+  // Second part: how far x is away from 0, the end that it walks to (−1 for x → −∞), the box beyond
+  // x, and what the lower half of the paper shows (nothing, the terms or a race)
+  far: 10,
+  way: 1,
+  beyond: true,
+  lane: '',
 }
 
 // ── What is there to know ───────────────────────────────────────────────────
@@ -100,7 +106,7 @@ export const limitOf = (s, place = s.x0) => limitIn(known(s), place)
 const heightOf = (s, x) => (settled() ? heightAt(known(s).own, x) : now(s)(x))
 // The height at the place itself, or null
 const valueOf = (s) => (s.point ? s.y0 : limitOf(s).value)
-const same = (a, b) => abs(a - b) < 1e-9 * (1 + abs(b))
+export const same = (a, b) => abs(a - b) < 1e-9 * (1 + abs(b))
 
 // Everything that the film moves, at this moment. In three rounds, the two points come closer, and
 // then the paper comes closer. At the end, the points arrive and the whole curve is back. `sure` is
@@ -144,7 +150,8 @@ export function written({ value, name }) {
 }
 // People write 1/4 for 0.25, but not 21/10 for 2.1.
 const short = (name) => /\/[23468]$/.test(name)
-const exactly = ({ value, name }) => (name && short(name) ? name : brief({ kind: 'number', value, name }))
+export const exactly = ({ value, name }) =>
+  name && short(name) ? name : brief({ kind: 'number', value, name })
 // lim with x → 1 below it. `way` is there if x can only come from one side.
 export const lim = (place, way) => {
   const sign = way ? `<sup>${way > 0 ? '+' : '−'}</sup>` : ''
@@ -542,7 +549,7 @@ function labels(s, spots, h, deep, ground) {
   ])
 }
 // As many digits as it takes to see how far a height is from the limit
-function digits(n, goal) {
+export function digits(n, goal) {
   if (abs(n) === Infinity) return n > 0 ? 'over 10³⁰⁸' : 'below −10³⁰⁸'
   const off = abs(n - goal),
     few = abs(n) < 10 ? 2 : abs(n) < 100 ? 1 : 0
