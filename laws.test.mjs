@@ -248,6 +248,17 @@ test('wherever a rule speaks, it is right', () => {
       }
   assert.ok(seen.rule > 200 && seen.silent > 50, JSON.stringify(seen))
 })
+test('a question that does not fit the new place is not solved by chance', () => {
+  // How close x must be is a question where both f and g have a limit. At 0, ln(x) · x has none.
+  open('laws')
+  pick('product')
+  type('#fx', 'ln(x)')
+  type('#gx', 'x')
+  assert.match($('#ask').textContent, /^How close must x be/)
+  type('#x0', '0')
+  assert.ok(!solved(), $('#ask').textContent)
+  assert.doesNotMatch($('#ask').textContent, /close enough/)
+})
 test('every question can be solved, and none is solved before', () => {
   const heard = new Set()
   for (const example of examples)
@@ -264,6 +275,8 @@ test('every question can be solved, and none is solved before', () => {
         heard.add(question)
         $('#show-me').onclick()
         assert.ok(solved(), where + ' cannot be solved')
+        // Only "You got it!" has an exclamation mark.
+        assert.ok(!$('#ask').textContent.includes('!'), where)
         check(where)
         $('#another').onclick()
         assert.ok(!solved(), `after ${where}, "${$('#ask').textContent}" is solved before`)
@@ -297,7 +310,7 @@ test('people can guess first, and every answer says why', () => {
       choose(example)
       guess(i)
       const why = $('#ask').textContent
-      assert.ok(why.length < 112, `${example}, ${label}: ${why.length} letters`)
+      assert.ok(why.length < 112 && !why.includes('!'), `${example}, ${label}: ${why}`)
       // The film has shown why, and the paper has the guess.
       assert.equal(s.t, 12.4)
       check(`${example}, guess ${label}`)
@@ -383,6 +396,42 @@ test('the answers and the captions fit every n, every k and every pair', () => {
     open('laws', { text, rule: 'power', power, x0, own: true })
     assert.equal(says(wrong), says_, `${text}, n = ${power}`)
   }
+  // A negative number after a sign has brackets, as in 3 · (−1) and 1 − (−3).
+  for (const [rule, text, g, x0, wrong, says_] of [
+    [
+      'sum',
+      'x',
+      'x − 4',
+      3,
+      '−3',
+      'That is 3 · (−1). But one bar stands on top of the other one, so add them.',
+    ],
+    ['difference', 'x', 'x − 4', 3, '−4', 'That is g − f. The order counts: 3 − (−1).'],
+    ['product', 'x', 'x − 4', 3, '2', 'That adds the sides. The area is one side times the other: 3 · (−1).'],
+    [
+      'quotient',
+      'x + 1',
+      'x − 5',
+      3,
+      '−8',
+      'That is f · g. But here, f is the area and g is its base: 4 ÷ (−2).',
+    ],
+  ]) {
+    open('laws', { text, g, rule, x0, own: true })
+    assert.equal(says(wrong), says_, `${text} ${rule} ${g}`)
+  }
+  // The same in the answers to the other questions: the base of a power, and the g of a sum.
+  open('laws', { text: 'x − 4', rule: 'power', x0: 2, own: true })
+  while (!/^For which n/.test($('#ask').textContent)) $('#another').onclick()
+  $('#show-me').onclick()
+  assert.equal($('#ask').textContent, 'For n = 4: (−2)⁴ = 16.')
+  open('laws', { text: 'x² + 3', g: 'x', rule: 'sum', x0: 3, own: true })
+  while (!/^Change g/.test($('#ask').textContent)) $('#another').onclick()
+  $('#show-me').onclick()
+  assert.equal(
+    $('#ask').textContent.replaceAll('\u00a0', ' '),
+    '12 + (−2) = 10. Many other functions work as well.',
+  )
   // The base of f³ is f², and the base of f² is f again.
   open('laws', { text: 'x', rule: 'power', power: 3, x0: 3, own: true })
   film(0.1)
@@ -563,6 +612,20 @@ test('people can type every number and both functions', () => {
   type('#x', '0.1')
   assert.equal(s.h, 0.1)
   check('√x')
+})
+test('the note about a mistake in f does not cover g while somebody types there', async () => {
+  open('laws')
+  type('#fx', 'sinn(x) +')
+  $('#fx').onkeydown({ key: 'Enter' })
+  assert.equal($('#oops').hidden, false)
+  type('#gx', 'x + 2')
+  assert.equal($('#oops').hidden, true)
+  assert.equal(s.g, 'x + 2')
+  // When g is left, the mistake in f is still there, and so is the note.
+  $('#gx').blur()
+  await new Promise((done) => setTimeout(done, 30))
+  assert.equal($('#oops').hidden, false)
+  assert.equal($('#oops').textContent, 'What is sinn? Did you mean sin(x)?')
 })
 test('hands and arrow keys move x and the place', () => {
   open('laws')
