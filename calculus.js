@@ -394,6 +394,8 @@ export function begin(s, part) {
   }
   part.bind(s)
   grown = calm.matches ? 1 : 0
+  addEventListener('resize', fitTexts)
+  document.fonts?.load(fieldFont).then(fitTexts)
   // Nobody has changed anything yet, so there is nothing to tell.
   told = null
   update(s)
@@ -805,6 +807,19 @@ function writeFunction(s) {
     fillTrack(input)
   }
 }
+// A long function gets smaller letters, so that people can read all of it. The font can arrive
+// after the page, and with another font every text has another width.
+const fieldFont = '780 18px Manrope'
+function fitText(input) {
+  const now = [input.value, input.clientWidth, document.fonts?.check(fieldFont)].join()
+  if (input.fitted === now) return
+  input.fitted = now
+  for (let size = 1; size > 0.7; size -= 0.03) {
+    input.style.fontSize = size + 'em'
+    if (input.scrollWidth <= input.clientWidth) return
+  }
+}
+const fitTexts = () => document.querySelectorAll('.function > input').forEach(fitText)
 function update(s) {
   const active = document.activeElement
   if (!tab.plain) writeFunction(s)
@@ -850,6 +865,7 @@ function update(s) {
   $('#state').classList.toggle('alert', !!warn)
   $('#tip').textContent = t ? '' : tip
   showCode(code)
+  fitTexts()
   writeQuestion(s)
   tell(running)
   repaint()
