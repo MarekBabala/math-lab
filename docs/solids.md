@@ -54,7 +54,7 @@ Yaw and pitch of exactly 0° or 90° are fine. A flat part seen exactly edge on 
 | `rings(radius, n, { tau })` | `n` rings of equal height. `tau` can be a function of the number of the ring |
 | `skin(radius, from, to, options)` | a smooth skin of any curve |
 | `sheet({ radius, kappa, from, to, stripes })` | the wall of the tube, cut along the top and rolled out: `P(x, s) = (x, -r + (1 - cos κs)/κ, sin(κs)/κ)`, −πr ≤ s ≤ πr. κ = 1/r is the tube, κ = 0 is flat. Stable all the way |
-| `ball`, `tube`, `pane`, `table` | glass and the table. A `ball` with alpha 1 is a solid |
+| `ball`, `tube`, `pane`, `table` | glass and the table. A `ball` with alpha 1 is a solid. Glass around a solid of the same radius loses its tint, because a solid wins within three quarters of a pixel: make the glass a little wider (the lesson Sphere takes 1.015 r) |
 
 A slice that is turned by 0° is a flat strip with no thickness. It can be seen from both sides, and it is the start of the film in which strips spin into slices. Slices of up to 200 are fine.
 

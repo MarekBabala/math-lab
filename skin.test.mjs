@@ -268,7 +268,10 @@ test('the slip at the top and the brackets say the numbers of the panel', async 
   assert.match(words('#numbers'), /5\.1·10⁸ km²/)
 })
 test('the page says what the book says', async () => {
+  // The formula is the answer to the first question, so it waits for the guess, and it stays.
   await show()
+  assert.deepEqual(cells().slice(0, 2), ['S =', '?'])
+  $('#show-me').onclick()
   assert.deepEqual(cells(), [
     'S = 4πr² =',
     '16π',
@@ -283,7 +286,22 @@ test('the page says what the book says', async () => {
   ])
   assert.equal($('#lo').value, '−0.5')
   assert.equal($('#hi').value, '1')
+  $('#show-me').onclick()
+  assert.equal(cells()[1], '16π')
+  // The film gives it away, too.
+  await show()
+  film(8.9 / 18)
+  assert.equal(cells()[1], '?')
+  film(9.4 / 18)
+  assert.deepEqual(cells().slice(0, 2), ['S =', '16π'])
+  film(12.7 / 18)
+  assert.deepEqual(cells().slice(0, 2), ['S = 4πr² =', '16π'])
+  // It does so when somebody jumps to its end, too.
+  await show()
+  film(1)
+  assert.deepEqual(cells().slice(0, 2), ['S = 4πr² =', '16π'])
   await show({ r: 2.88, lo: -1, hi: 1 })
+  $('#show-me').onclick()
   assert.deepEqual(cells().slice(0, 6), [
     'S = 4πr² =',
     '33.1776π',
@@ -305,16 +323,10 @@ test('the Earth opens with the planes at the tropics, and a real ball has units'
   assert.deepEqual([s.r, s.ball], [6371, 'earth'])
   near(s.hi, sin((23.44 * PI) / 180))
   near(s.lo, -sin((23.44 * PI) / 180))
-  assert.deepEqual(cells().slice(0, 6), [
-    'S = 4πr² ≈',
-    '5.1·10⁸ km²',
-    'Zone 2πr · h',
-    '≈ 2·10⁸ km²',
-    'Share of the skin',
-    // The share is the answer to the question about the tropics, so it waits for the guess
-    '?',
-  ])
+  // The share is the answer to the question about the tropics, so it waits for the guess.
+  assert.deepEqual(cells().slice(0, 6), ['S =', '?', 'Zone 2πr · h', '≈ 2·10⁸ km²', 'Share of the skin', '?'])
   $('#show-me').onclick()
+  assert.deepEqual(cells().slice(0, 2), ['S = 4πr² ≈', '5.1·10⁸ km²'])
   assert.equal(cells()[5], '≈ 39.8 %')
   assert.equal(words('#name'), 'Earth')
   check('the Earth')

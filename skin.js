@@ -3,14 +3,14 @@
 // 2r high. The film "Peel the ball" is in peel.js, and the flat discs at its end are in flat.js.
 import { marks, words, clamp, ease, fade } from './paper.js'
 import { $, formulaBox, measures, facts, put, layer } from './lesson.js'
-import { begin, bindField, bindLayer, touch, small, field, guessing } from './calculus.js'
+import { begin, bindField, bindLayer, touch, small, field, guessed, guessing } from './calculus.js'
 import { skin as skinOf, disc, zone, part, unitsOf, written, balls } from './ball.mjs'
 import { spheres, realBalls } from './samples.mjs'
 import { skin as answers } from './guesses.mjs'
 import * as stage from './stage.js'
-import { scene, look, draw, caption, moment, heights, stops, end, WALL, brief } from './peel.js'
+import { scene, look, draw, caption, moment, heights, stops, end, says, WALL, brief } from './peel.js'
 
-const { abs, sqrt, sin, cos, PI } = Math,
+const { abs, sqrt, sin, cos, PI, max } = Math,
   TAU = 2 * PI
 
 // The planes: their heights as shares of r, so that a zone stays where it is when the ball grows
@@ -21,7 +21,10 @@ export const start = {
   can: true,
   zone: true,
 }
-let grips
+let grips,
+  // The formula of the skin is the answer to the first question. It is there (2) after the guess, or when the
+  // film has come to it. The film adds up the belts first, and then the box has only the number (1).
+  told = 0
 
 // Every ball has the planes where they were at the start, and the Earth has them at the tropics.
 const tropics = { lo: -sin((balls.earth.tilt * PI) / 180), hi: sin((balls.earth.tilt * PI) / 180) },
@@ -45,7 +48,7 @@ export function drawSkin(s) {
   if (s.zone)
     fade(moment(s).zone, () => {
       for (const y of [a, b]) {
-        const inner = sqrt(Math.max(0, r * r - y * y))
+        const inner = sqrt(max(0, r * r - y * y))
         for (let k = 0; k < 12; k++) {
           const [x, z] = [sin((k * TAU) / 12), cos((k * TAU) / 12)]
           stage.trace(
@@ -73,6 +76,7 @@ export function drawSkin(s) {
 export function openSkin(s) {
   Object.assign(seen, { asked: false, cap: false, belt: false })
   before = null
+  told = 0
   begin(s, {
     example: { r: 2, ball: '' },
     examples,
@@ -157,9 +161,13 @@ function update(s) {
     zoneText = brief(written(area, stage.tidy)),
     unit = units ? ' ' + units.area : ''
   see(s)
+  told = max(told, guessed(s) || !guessing(s) ? 2 : says(s.t))
   put(
     '#numbers',
-    formulaBox(`S = 4πr² ${all.sign} <em>${all.text}${unit}</em>`, 11 + all.text.length + unit.length) +
+    formulaBox(
+      told ? `S ${told > 1 ? '= 4πr² ' : ''}${all.sign} <em>${all.text}${unit}</em>` : 'S = <em>?</em>',
+      11 + all.text.length + unit.length,
+    ) +
       measures(
         ['Zone 2πr · h', (zoneText.exact ? zoneText.text : '≈ ' + zoneText.rounded) + unit, words[1]],
         // Between the tropics, the share is the answer to the question about the Earth, so it waits for the guess.

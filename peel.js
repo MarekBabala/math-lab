@@ -90,6 +90,8 @@ const slides = (i) => at.slide + at.gap * (BELTS - 1 - i),
 // Where a film can stop and wait for a click on "One step"
 export const stops = [2.55, 4.8, 9.3, 10.0, 12.6, 14.6, 15.3, 17.5]
 export const end = 18
+// How much the film has said about the skin at a moment: nothing (0), its area as a sum of belts (1), or the formula (2)
+export const says = (t) => +(t >= at.product[1]) + +(t >= at.rectangle[1])
 
 // ── The moment ──────────────────────────────────────────────────────────────
 export function moment({ t }) {

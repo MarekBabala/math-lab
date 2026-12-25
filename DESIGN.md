@@ -181,6 +181,7 @@ White paper on a cool, very light gray page, one purple for actions, and three b
 - In Calculus, each color belongs to a kind of number: orange to heights, the slope of the tangent and everything that a hand holds, teal to widths, steps and the slope between two points, violet to sums, areas and the centered slope. The function itself is purple. Gray parts are an error. An area below the x-axis has stripes, because it counts as negative.
 - In Functions, orange is what a and d do to the heights, and teal is what b and c do to the widths. The new graph g is purple. The graph of f before the move is a pale dashed purple line, and the curve to cover is dotted. While the film runs, a card shows how x and y change: beside the drawing on wide paper, above it on a phone.
 - In Limits, orange is the place that x comes closer to and the height that everything is heading for. Teal is how far away x still is: the two points, their distance and the boxes around their heights. In Rules, f is purple, g is teal and the result is orange. A guess is a gray dashed line.
+- In Sphere, orange is a radius and everything that a hand holds, teal is a thickness, a length around the ball and the zone between two planes, and violet is a volume or an area. Coins and belts next to each other are violet and light violet, so that they can be counted. The glass table and the glass around the ball have no color of their own. Until a visitor has guessed, or the film has shown it, the result says "?".
 
 ### Neutral
 
