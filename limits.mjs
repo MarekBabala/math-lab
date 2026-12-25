@@ -3,99 +3,298 @@
 // tell, it says so.
 import { careful, hasX } from './functions.mjs'
 
-const { abs, max, min, sqrt, PI, E } = Math,
+const { abs, exp, hypot, log, max, min, sign, sqrt, PI, E } = Math,
   real = Number.isFinite
 
 // ── From one side ───────────────────────────────────────────────────────────
 // `g` gives the height at the distance u from the place, for any u above 0, and how far off that
-// height can be. Look through windows that are four times closer each time, and see how far apart
-// the lowest and the highest height are in each one. The result is one of these:
+// height can be. Look through windows that are four times closer each time. Each window has a
+// lowest and a highest height. That makes two rows of numbers, and a row goes to a number or
+// away without end. The result is one of these:
 //   number   the heights settle on `value`, which is right up to `off`
-//   up, down they grow or fall without end
+//   up, down they grow or fall without end: the lowest ones climb, or the highest ones fall
 //   wiggles  they go up and down between `low` and `high`, however close you come
 //   none     there are no heights at all, or only here and there
 //   unsure   nothing that this page knows
 // `least` is the smallest distance that still means something.
 const closer = 4,
-  count = 90
+  count = 90,
+  wiggles = (low, high) => ({ kind: 'wiggles', low, high })
 export function heading(g, least = 1e-30) {
-  let windows = [],
-    usual = Infinity
-  // Rounding can be all that is left: close to 0, 1 − cos(x) is 0 for a computer.
+  let [windows, usual, ended] = [[], Infinity]
+  // Rounding can be all that is left: close to 0, 1 − cos(x) is 0 for a computer. A height that is
+  // too large for a computer is no better.
   const blind = ([y, off]) =>
-    real(y) ? off > 1e-5 * (usual + abs(y)) + 1e-11 : off === Infinity && Number.isNaN(y)
+      real(y)
+        ? !(off <= 1e-5 * (usual + abs(y)) + 1e-11)
+        : abs(y) === Infinity || (off === Infinity && y !== y),
+    torn = ({ ys }) => ys.length < 0.9 * count
   for (let far = 0.5; far > least * closer; far /= closer) {
-    const next = look(g, far)
+    const next = look(g, far),
+      lost = next.all.filter(blind)
     if (windows.length < 4) usual = min(usual, next.usual)
-    const lost = next.all.filter(blind)
     if (!lost.length) windows.push(next)
     // But a pole that x only passes on the way is very high, and soon it is behind x.
-    else if (lost.some(([y]) => abs(y) < 1e9 * (1 + usual)) || look(g, far / closer ** 2).all.some(blind))
+    else if (lost.some(([y]) => abs(y) < 1e9 * (1 + usual)) || look(g, far / closer ** 2).all.some(blind)) {
+      ended = next
       break
-    else [windows, usual] = [[], Infinity]
+    } else [windows, usual] = [[], Infinity]
   }
+  const huge = overflow(g, ended, usual),
+    near = windows.slice(-8)
+  if (huge) return huge
   // Only what happens close to the place counts.
-  const near = windows.slice(-8)
   if (near.length < 3) return { kind: 'unsure' }
   if (near.every(({ ys }) => !ys.length)) return { kind: 'none' }
-  if (near.some(({ ys }) => ys.length < 0.9 * count)) return { kind: 'none', torn: true }
-  return away(near) ?? settles(g, windows) ?? restless(near) ?? creeps(near) ?? { kind: 'unsure' }
+  if (near.some(torn)) return { kind: 'none', torn: true }
+  const cut = ended?.all.findIndex(blind),
+    full = windows.slice(windows.findLastIndex(torn) + 1),
+    scale = full[0].usual,
+    judge = (run) => {
+      const [far, tol] = [
+        run.map((window) => window.far),
+        run.map(({ size, off }) => 1e-9 * (size + scale) + 4 * off),
+      ]
+      return ['low', 'high'].map((end) =>
+        trend(
+          run.map((window) => window[end]),
+          tol,
+          far,
+        ),
+      )
+    }
+  let [run, [a, b]] = [full, judge(full)]
+  // A short run gets one more window, cut where the digits are used up, unless it is leaving already.
+  if (full.length < 6 && cut > 20 && ![a, b].some((row) => ['up', 'down'].includes(row?.kind)))
+    [a, b] = judge((run = [...full, look(g, ended.far, cut)]))
+  const big = 1e6 * (1 + scale)
+  // Poles on both sides, in every window: the lowest heights are far below, the highest far above.
+  if (run.filter(({ low, high }) => low < -big && high > big).length >= 0.8 * run.length)
+    return wiggles(-Infinity, Infinity)
+  if (!a || !b) return { kind: 'unsure' }
+  // The highest heights are above the lowest ones, so one row cannot leave without the other.
+  if (a.kind === 'up' || b.kind === 'down') return a.kind === b.kind ? { kind: a.kind } : { kind: 'unsure' }
+  if (a.kind === 'number' && b.kind === 'number' && abs(a.value - b.value) <= a.off + b.off)
+    return settles(g, run, a, b)
+  return wiggles(
+    a.kind === 'down' ? -Infinity : min(...near.map(({ low }) => low)),
+    b.kind === 'up' ? Infinity : max(...near.map(({ high }) => high)),
+  )
 }
-function look(g, far) {
-  const all = Array.from({ length: count + 1 }, (_, i) => g(far * closer ** (-i / count))),
-    there = all.filter(([y]) => !Number.isNaN(y)),
-    ys = there.map(([y]) => y),
-    [low, high] = [min(...ys), max(...ys)],
-    // Do the heights only rise, or only fall, on the way to the place?
-    runs = (way) => there.every(([y, off], i) => !i || y === ys[i - 1] || (y - ys[i - 1]) * way >= -off)
+function look(g, far, n = count + 1) {
+  const us = Array.from({ length: n }, (_, i) => far * closer ** (-i / count)),
+    all = us.map(g),
+    ys = all.map(([y]) => y).filter((y) => y === y),
+    sizes = [...ys.filter(real).map(abs)].sort((a, b) => a - b),
+    [low, high] = [-1, 1].map((way) => extreme(g, us, all, way))
   return {
     all,
+    us,
     ys,
     far,
     low,
     high,
     size: high - low || 0,
-    usual: ys.map(abs).sort((a, b) => a - b)[ys.length >> 1] ?? 0,
-    off: max(0, ...there.map(([y, off]) => (real(y) ? off : 0))),
-    way: ys[0] === ys.at(-1) ? 0 : ys[0] < ys.at(-1) ? +runs(1) : -runs(-1),
+    usual: sizes[sizes.length >> 1] ?? 0,
+    off: max(0, ...all.map(([y, off]) => (real(y) ? off : 0))),
   }
 }
-// Heights without end go the same way in every window, and they do not slow down. The logarithm
-// takes the same step every time. That is slow, but it never ends.
-function away(near) {
-  const { way, ys } = near.at(-1),
-    steps = near.map(({ ys }) => abs(ys.at(-1) - ys[0])),
-    lasting = near.every(({ off }, i) => steps[i] > 3 * off && (!i || steps[i] > 0.96 * steps[i - 1])),
-    same = near.length > 3 && way && near.every((window) => window.way === way)
-  if (abs(ys.at(-1)) === Infinity) return { kind: ys.at(-1) > 0 ? 'up' : 'down' }
-  return same && lasting ? { kind: way > 0 ? 'up' : 'down' } : null
+// The highest (way 1) or lowest (way −1) height of a window. The samples only say where the best
+// one is. A wave can be much higher between two of them, so look closer there.
+function extreme(g, us, all, way) {
+  const heights = all.map(([y]) => (y === y ? way * y : -Infinity)),
+    top = max(...heights),
+    at = heights.indexOf(top),
+    hilly = heights.some((y, i) => i > 1 && (y - heights[i - 1]) * (heights[i - 1] - heights[i - 2]) < 0)
+  // Rounding makes a flat window look hilly, and a height that only rises or falls has its best at
+  // one end. There is nothing to find there.
+  if (!hilly || top - min(...heights) <= 8 * all[at][1]) return all[at]?.[0] ?? NaN
+  const golden = (sqrt(5) - 1) / 2,
+    height = (u) => {
+      const [y] = g(u)
+      return real(y) ? way * y : -Infinity
+    }
+  let [lo, hi] = [us[min(at + 1, us.length - 1)], us[max(at - 1, 0)]],
+    [c, d] = [hi - golden * (hi - lo), lo + golden * (hi - lo)],
+    [yc, yd] = [c, d].map(height),
+    best = top,
+    calm = 0
+  // A hump can be hit in the middle by chance, so the two heights have to agree three times.
+  while (hi - lo > 1e-15 * hi && calm < 3) {
+    if (yc > yd) {
+      ;[hi, d, yd] = [d, c, yc]
+      yc = height((c = hi - golden * (hi - lo)))
+    } else {
+      ;[lo, c, yc] = [c, d, yd]
+      yd = height((d = lo + golden * (hi - lo)))
+    }
+    best = max(best, yc, yd)
+    calm = abs(yc - yd) <= 1e-11 * abs(top) + all[at][1] ? calm + 1 : 0
+  }
+  // A height that falls to a millionth of what the samples saw, or into the rounding, is 0: the
+  // wave touches it.
+  return abs(best) <= max(1e-6 * abs(top), 4 * all[at][1]) ? 0 : way * best
 }
-// 1/ln(x) comes closer to 0 so slowly that it never seems to settle. But 1 over it has no end.
-function creeps(near) {
-  const over = near.map(({ ys, low, high, off, way }) => ({
-    ys: ys.map((y) => 1 / y),
-    off: off / min(low ** 2, high ** 2),
-    way: low * high > 0 ? -way : 0,
-  }))
-  return away(over) && { kind: 'number', value: 0, off: 0 }
+// A height that is too large for a computer ends the run. If the heights were climbing into it, they
+// run away, but only when even the lowest ones do. Waves that were already huge on both sides leave in
+// both directions. Anything else says nothing, since x − ln(eˣ + 1) is 0 but eˣ is too large from x = 710 on.
+function overflow(g, ended, usual) {
+  const at = ended?.all.findIndex(([y]) => abs(y) === Infinity),
+    [edge, us] = [ended?.all, ended?.us].map((list) => list?.slice(max(0, at - 10), at)),
+    ys = edge?.map(([y]) => y).filter(real) ?? [],
+    big = 1e30 * (1 + usual),
+    climbs = (way) => ys.every((y, i) => way * y > big && (!i || way * (y - ys[i - 1]) > 0))
+  if (!(at > 0) || ys.length < 3) return null
+  if (min(...ys) < -big && max(...ys) > big) return wiggles(-Infinity, Infinity)
+  if (climbs(1) && extreme(g, us, edge, -1) > big) return { kind: 'up' }
+  return climbs(-1) && extreme(g, us, edge, 1) < -big ? { kind: 'down' } : null
 }
-// Heights that settle are closer together in every window, up to the last one.
-function settles(g, windows) {
-  const shrinks = ({ size, off }, i) => !i || size < 0.78 * windows[i - 1].size || size <= 4 * off,
-    from = windows.findLastIndex((window, i) => !shrinks(window, i)) + 1,
-    row = windows.slice(max(0, from - 1)),
-    { far, low, high, size, off, usual } = row.at(-1)
-  if (row.length < 3 || !(size < 0.03 * (usual + row[0].usual) || size <= 4 * off)) return null
-  // Two rows of places that lie between each other. If they do not agree, the heights wiggle on
-  // their way, and the middle of the last window is the best guess.
-  const [a, b] = [1, 0.7].map((part) => ahead(g, row[0].far * part, far / closer)),
-    { value, off: wrong } = a.off < b.off ? a : b,
-    apart = abs(a.value - b.value) + wrong,
-    // The root of the root of x is slow, so its last window is still far from the end.
-    room = 6 * size + 4 * off
-  return value >= low - room && value <= high + room && apart <= room
-    ? { kind: 'number', value, off: apart }
-    : { kind: 'number', value: (low + high) / 2, off: room }
+// Where does a row of heights go? To a number, away without end, back and forth, or nobody can
+// tell. `tol` says how far a step can be from 0 without meaning anything. The sizes of the steps
+// tell how it goes on: they shrink by a fixed factor every time (1/x), or like a power of the
+// number of windows (1/ln(x)), which is much slower. The whole run tells these two apart.
+function trend(row, tol, far, again) {
+  const steps = row.slice(1).map((y, i) => y - row[i]),
+    small = steps.map((s, i) => abs(s) <= max(tol[i], tol[i + 1])),
+    last = small.lastIndexOf(false),
+    way = sign(steps[last]),
+    flat = {
+      kind: 'number',
+      value: row[last < 0 ? tol.indexOf(min(...tol)) : last + 1],
+      off: 4 * max(...tol.slice(-3)),
+      from: 0,
+    }
+  if (steps.length < 3) return null
+  if (last < 0) return flat
+  // The end of the run, where all steps go the same way
+  let from = last
+  while (from > 0 && (small[from - 1] || sign(steps[from - 1]) === way)) from--
+  flat.from = from
+  const used = steps.map((_, i) => i).filter((i) => i >= from && !small[i]),
+    sizes = used.map((i) => abs(steps[i])),
+    // The steps after the last one that means something can still add up.
+    slack = tol.slice(last + 1).reduce((sum, n) => sum + n, 0),
+    // Where in the run a step lies, counted in windows
+    at = (i) => -(log(far[i]) + log(far[i + 1])) / (2 * log(closer)),
+    points = used.slice(used.length < 9 ? 0 : (used.length / 3) | 0),
+    law =
+      used.length > 2 &&
+      laws(
+        points.map(at),
+        points.map((i) => log(abs(steps[i]))),
+      ),
+    tail = law?.slow
+      ? (exp(law.intercept) * (at(last) + 0.5) ** (law.slope + 1)) / -(law.slope + 1)
+      : law && exp(law.intercept + law.slope * (at(last) + 1)) / (1 - exp(law.slope))
+  let found = null
+  if (used.length > 2 && sizes.every((size, i) => !i || size <= 0.25 * sizes[i - 1])) {
+    // Four times smaller every time: what is left is less than a third of the last step.
+    const rest = abs(steps.at(-1)) / 3
+    found = { kind: 'number', value: row[last + 1] + (way * rest) / 2, off: rest / 2 + slack, from }
+  } else if (law?.say === 'go') found = { kind: way > 0 ? 'up' : 'down' }
+  else if (law)
+    found = {
+      kind: 'number',
+      value: row[last + 1] + way * tail,
+      off: (law.slow ? 0.5 : 0.05) * tail + slack,
+      slow: law.slow,
+      from,
+    }
+  // 1/ln(x) comes closer to 0 so slowly that it never seems to settle. But 1 over it has no end. The
+  // same goes for 10 + 1/ln(x), when the guess of the steps that are left points to 10.
+  const end = row.slice(from),
+    near = found ? [0, Math.round(found.value * 2) / 2].filter((c) => abs(c - found.value) <= found.off) : [0]
+  for (const c of again || (found && !found.slow) ? [] : near) {
+    const rest = end.map((y) => y - c),
+      back =
+        rest.every((y) => y * rest.at(-1) > 0) &&
+        trend(
+          rest.map((y) => 1 / y),
+          tol.slice(from).map((n, i) => n / rest[i] ** 2),
+          far.slice(from),
+          true,
+        )
+    if (back?.kind === 'up' || back?.kind === 'down') return { kind: 'number', value: c, off: 0, slow: true }
+  }
+  if (found) return found
+  // The steps are gone, or they die out so fast that nothing is left.
+  const dying = steps.slice(last).map(abs)
+  if (
+    steps.length - 1 - last >= 3 ||
+    (dying.length > 1 && dying.every((s, i) => !i || s <= 0.25 * dying[i - 1]))
+  )
+    return flat
+  if (used.length >= 4) return null
+  // Waves that go on in the same way
+  const third = Math.ceil(steps.length / 3),
+    turns = steps.slice(-third).filter((s, i) => !small[small.length - third + i]),
+    range = (part) => max(...part) - min(...part)
+  return turns.some((s) => s > 0) &&
+    turns.some((s) => s < 0) &&
+    range(row.slice(-third)) >= 0.8 * range(row.slice(-2 * third, -third))
+    ? { kind: 'restless' }
+    : null
+}
+// How the sizes of the steps (their logarithms `size`) go with the number of windows `t`. A law says
+// `go` (no end), `end`, or nothing. The same law has to hold in both halves of the run, and two laws
+// that fit about as well have to agree on an end.
+function laws(t, size) {
+  const half = t.length >> 1,
+    fit = (x, floor) => {
+      const [all, early, late] = [
+        [0, t.length],
+        [0, half],
+        [half, t.length],
+      ].map(([from, to]) => line(t.slice(from, to).map(x), size.slice(from, to)))
+      const steady =
+        abs(early.slope - late.slope) <= 3 * hypot(early.se, late.se) + 0.15 * abs(all.slope) + floor
+      return { ...all, steady: t.length < 6 || steady }
+    },
+    [geometric, power] = [fit((n) => n, 1e-6), fit(log, 0.1)],
+    [best, other] = [
+      {
+        ...geometric,
+        say:
+          geometric.slope < -max(3 * geometric.se, 1e-9, t.length < 5 ? 1 : 0)
+            ? 'end'
+            : (t.length >= 6 && geometric.slope + 3 * geometric.se >= 0) ||
+                geometric.slope - 3 * geometric.se >= 0.4
+              ? 'go'
+              : false,
+      },
+      {
+        ...power,
+        say:
+          t.length >= 8 &&
+          (-power.slope - 3 * power.se >= 1.8 ? 'end' : -power.slope + 3 * power.se <= 1.1 && 'go'),
+        slow: true,
+      },
+    ]
+      .filter((model) => model.rms <= 0.3 && model.steady)
+      .sort((a, b) => a.rms - b.rms)
+  const agree = !other || other.rms > 3 * best.rms || (best.say === 'end') === (other.say === 'end')
+  return best?.say && agree ? best : null
+}
+// The straight line through the points: how steep it is, and how far off it is
+function line(xs, ys) {
+  const [mx, my] = [xs, ys].map((list) => list.reduce((sum, y) => sum + y, 0) / list.length),
+    spread = xs.reduce((sum, x) => sum + (x - mx) ** 2, 0),
+    slope = xs.reduce((sum, x, i) => sum + (x - mx) * (ys[i] - my), 0) / spread,
+    rms = sqrt(ys.reduce((sum, y, i) => sum + (y - my - slope * (xs[i] - mx)) ** 2, 0) / ys.length)
+  return { slope, intercept: my - slope * mx, rms, se: rms / sqrt(spread) }
+}
+// Both rows go to the same number. The heights themselves tell better which one. The method of
+// Wynn takes them from two rows of places that lie between each other. If they do not agree with
+// the rows, or with each other, the rows are all there is.
+function settles(g, run, a, b) {
+  const guess = { kind: 'number', value: (a.value + b.value) / 2, off: a.off + b.off }
+  if (a.slow || b.slow) return guess
+  const [x, y] = [1, 0.7].map((part) =>
+      ahead(g, run[max(0, min(max(a.from, b.from), run.length - 5))].far * part, run.at(-1).far / closer),
+    ),
+    { value, off: wrong } = x.off < y.off ? x : y,
+    apart = abs(x.value - y.value) + wrong
+  return abs(value - guess.value) <= guess.off + apart ? { kind: 'number', value, off: apart } : guess
 }
 // The number that a row is heading to, long before it gets there. This is the method of Wynn: it
 // takes away one error after another, as long as each one shrinks by a fixed factor.
@@ -116,19 +315,6 @@ function ahead(g, from, to) {
     ;[before, now] = [now, now.slice(1).map((y, i) => before[i + 1] + 1 / (y - now[i]))]
   }
   return best
-}
-// Heights that go up and down in the same way, however close you come. Slow waves need several
-// windows for that.
-function restless(near) {
-  if (near.length < 6 || near.every(({ way }) => way && way === near[0].way)) return null
-  const half = near.length >> 1,
-    [a, b] = [near.slice(0, half), near.slice(half)].map((part) => ({
-      low: min(...part.map(({ low }) => low)),
-      high: max(...part.map(({ high }) => high)),
-    }))
-  return b.high - b.low > 0.5 * (a.high - a.low)
-    ? { kind: 'wiggles', low: min(a.low, b.low), high: max(a.high, b.high) }
-    : null
 }
 
 // ── From both sides ─────────────────────────────────────────────────────────
@@ -168,16 +354,12 @@ export function side(tree, place, way) {
   }
   return named(heading(g, place ? 1e-14 * abs(place) : undefined))
 }
-// The same far out, where x grows without end (1) or falls without end (−1)
+// The same far out, where x grows without end (1) or falls without end (−1). From 2⁵² on, every
+// number of a computer is whole, so xˣ for x < 0 only looks like a function there. It is not.
 export const farOut = (tree, way) => {
-  const f = careful(tree)
-  if (
-    empty(
-      tree,
-      [1, 2, 3, 5, 8, 11, 15].map((n) => way * 10 ** n),
-    )
-  )
-    return { kind: 'none' }
+  const f = careful(tree),
+    steps = Array.from({ length: 60 }, (_, k) => way * exp(0.3 + k / 2))
+  if (empty(tree, steps)) return { kind: 'none' }
   return named(heading((u) => f(way / u, 2.3e-16 / u)))
 }
 // Both sides, the height at the place itself, and what they mean together: `limit` is the limit if
