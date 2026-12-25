@@ -62,8 +62,10 @@ export const X = { op: 'x' },
       ? t.text
       : t.op === 'range'
         ? `${words(t.lo)} ≤ ${words(t.a)} ≤ ${words(t.hi)}`
-        : // 1e^1 looks like a number with an exponent of ten
-          write(t).replace(/(\d)(e(?:\^|\b))/g, '$1 · $2'),
+        : // 1e^1 looks like a number with an exponent of ten. People write ∛, and not cbrt.
+          write(t)
+            .replace(/(\d)(e(?:\^|\b))/g, '$1 · $2')
+            .replaceAll('cbrt(', '∛('),
   value = (t) => compile(t)(0)
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -287,10 +289,16 @@ function terms(t) {
   if (t.op === '+') return plus(A, B)
   if (t.op === '-') return plus(A, negate(B))
   if (t.op === '*') return times(A, B)
-  if (t.op === '/') return times(A, inverse(B))
+  // A sum at the bottom keeps the quotient together: (π² − 1)/(π − 1), and not π²/(π − 1) − 1/(π − 1)
+  if (t.op === '/') {
+    if (B.length < 2) return times(A, inverse(B))
+    return same(A, B) ? unit(frac(1)) : atom(words(div(back(A), back(B))), div(back(A), back(B)))
+  }
   // A power
   const n = B.length === 1 && B[0].r === 1n && !names(B[0].f).length ? B[0].c : B.length ? null : frac(0)
   if (n && whole(n) && abs(Number(n.top)) < 200) return raise(A, Number(n.top))
+  // 0 to any power above 0 is 0, also for a root: 2√0 is 0.
+  if (n && !A.length && sign(n) > 0) return []
   if (n && A.length === 1 && sign(A[0].c) > 0) {
     // 8^(1/3) and 4^(1/2) are whole numbers
     const d = Number(n.bottom),

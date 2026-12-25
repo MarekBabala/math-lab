@@ -10,6 +10,8 @@ import {
   tints,
   clamp,
   ease,
+  fade,
+  guard,
   ctx,
   cover,
   narrow,
@@ -23,7 +25,7 @@ import {
   path,
   disc,
   text,
-  tagWidth,
+  textWidth,
   handle,
 } from './paper.js'
 import { $, put } from './lesson.js'
@@ -31,7 +33,7 @@ import { constants, exactly, compile, python, superscript } from './functions.mj
 import { heightAt, named } from './limits.mjs'
 import { laws, lawless } from './samples.mjs'
 import { laws as guesses } from './guesses.mjs'
-import { limitIn, both, endless, plain, snap } from './near.js'
+import { limitIn, both, endless, plain, snap, where } from './near.js'
 import {
   known,
   now,
@@ -48,18 +50,19 @@ import {
   begin,
   touch,
   turn,
-  nice,
   small,
   settling,
   equals,
   slip,
   fly,
+  paper,
+  closer,
   label,
   drawGuess,
   pythonPlace,
 } from './calculus.js'
 
-const { abs, max, min, sign, PI } = Math,
+const { abs, max, min, sign, log10, PI } = Math,
   real = Number.isFinite,
   // The paper shows this much of the curves on both sides of the place. Close to it, they matter most.
   around = 2.2,
@@ -67,7 +70,9 @@ const { abs, max, min, sign, PI } = Math,
   sides = [-1, 1]
 let grips,
   // Where the numbers of the bars stand, by their color
-  ends = []
+  ends = [],
+  // The lens for the gap between the result and its answer, if the film needs one
+  lens = null
 
 // ── The rules ───────────────────────────────────────────────────────────────
 // `work` makes one number out of two. k · f and fⁿ have no g: there, the second number is k or n.
@@ -180,7 +185,6 @@ const word = (found) =>
     split: 'runs away on both sides',
     jump: 'jumps',
     wiggles: 'never settles',
-    unsure: 'settles too slowly to say where',
     none: 'has no height at all',
   }
 // The calculation as pieces of text. `mark` is the color of a number: 2 for f, 1 for g and 0 for the
@@ -196,12 +200,19 @@ const reasons = {
   difference: 'Both bars settle, so their difference settles, too',
   times: 'f settles, so all copies of it settle, too',
   product: 'Both sides settle, so the area settles, too',
-  quotient: 'Area and base settle, and the base is not 0. So the height settles',
+  quotient: 'Area and base settle, and the base does not head for 0. So the height settles',
   power: 'Both sides settle, so the area settles, too',
 }
+// Add or take away something with a limit, and what is left cannot have a limit if the first part has
+// none: otherwise it would give that part back.
+const lonely = ({ rule }, L, M) =>
+  ['sum', 'difference'].includes(rule) && (L.limit === undefined) !== (M.limit === undefined)
 function conclusion(s) {
   const { L, M, T, why } = verdict(s),
-    here = `${title(s)} ${T.limit !== undefined ? 'heads for ' + word(T) : fails[T.kind]}`
+    here =
+      T.kind === 'unsure'
+        ? `the numbers do not tell where ${title(s)} is heading`
+        : `${title(s)} ${T.limit !== undefined ? 'heads for ' + word(T) : fails[T.kind]}`
   return !why
     ? reasons[s.rule]
     : why === 'zero'
@@ -209,27 +220,31 @@ function conclusion(s) {
       : why === 'end'
         ? `${word(L)} ÷ 0 is no number. Here, ${here}`
         : why === 'none'
-          ? `There is no x next to ${nice(s.x0)} where both have a height`
+          ? `There is no x next to ${where(s.x0)} where both have a height`
           : (why === 'f' ? L : M).kind === 'unsure'
-            ? `${why} settles too slowly to say where it is heading`
-            : `${why} has no limit at ${nice(s.x0)}, so the rule says nothing. Here, ${here}`
+            ? `The numbers do not tell where ${why} is heading`
+            : lonely(s, L, M)
+              ? `${why === 'f' ? 'g' : 'f'} has a limit and ${why} has none. So ${title(s)} has none: otherwise ${why} would have one`
+              : `${why} has no limit at ${where(s.x0)}, so the rule says nothing. Here, ${here}`
 }
-const starts = {
-  sum: 'Put g on top of f. That is as high as f + g',
-  difference: 'Take g away from f. That leaves f − g',
-  times: 'Stack copies of f. That is as high as k · f',
-  product: 'f high and g wide: that area is f · g',
-  quotient: 'The same area f, but g wide: its height is f ÷ g',
-  power: 'f high, and f again for the base: the area is the power',
-}
+// For fⁿ, the base is f once for n = 2, and f · f for n = 3: the area is f high and fⁿ⁻¹ wide.
+const starts = (s) =>
+  ({
+    sum: 'Put g on top of f. That is as high as f + g',
+    difference: 'Take g away from f. That leaves f − g',
+    times: 'Stack copies of f. That is as high as k · f',
+    product: 'f high and g wide: that area is f · g',
+    quotient: 'The same area f, but g wide: its height is f ÷ g',
+    power: `f high, and ${s.power > 2 ? 'f' + superscript(s.power - 1) : 'f again'} for the base: the area is f${superscript(s.power)}`,
+  })[s.rule]
 function caption(s) {
   const { t } = s,
-    x = nice(s.x0)
+    x = where(s.x0)
   if (!t) return look(s).sure ? conclusion(s) : `Move x closer to ${x}. Watch the heights`
   return t >= walks[3] + 0.6
     ? conclusion(s)
     : t < walks[0]
-      ? starts[s.rule]
+      ? starts(s)
       : `x comes closer to ${x}. Watch the bars`
 }
 
@@ -247,7 +262,7 @@ export function openLaws(s) {
       picture:
         'On the left, a graph with labeled x- and y-axes: f, g and the function that the rule makes of them. On the right, bars show the heights at x, with the same scale. x comes closer to a place on the x-axis.',
       insight:
-        '<h2>Why can you put limits together?</h2><p>At one x, f(x) and g(x) are two plain numbers. Put one bar on top of the other, and you have <span class="math">f(x) + g(x)</span>. Now x comes closer to the place. If one bar settles at 4 and the other one at 3, their sum has no choice: it settles at 7. That is the <strong>sum rule</strong>, and all the other rules work in the same way.</p><p>A product is an area, with f as its height and g as its base. If both sides settle, so does the area. A quotient turns that around: the area is f, the base is g, and you ask for the height. That works as long as the base does not head for 0.</p><p>If the base does head for 0, look at the area. If it settles at another number, such as 5, the height runs away. If the area shrinks as well, people write <strong>0 ÷ 0</strong>. That is no number. It is a race: 3x ÷ x heads for 3, x² ÷ x for 0, and x ÷ x² runs away. So 0 ÷ 0 means: look closer, or change the formula first.</p><p>A rule needs a limit for f and one for g. Without them, it says nothing, not even “no limit”. The heights of 1/x and −1/x both run away at 0, but their sum is always 0.</p><p>The heights of x head for the place, and a constant stays where it is. With the rules, that is enough for every polynomial, and for every fraction of polynomials whose bottom is not 0: just put the number in.</p>',
+        '<h2>Why can you put limits together?</h2><p>At one x, f(x) and g(x) are two plain numbers. Put one bar on top of the other, and you have <span class="math">f(x) + g(x)</span>. Now x comes closer to the place. If one bar settles at 4 and the other one at 3, their sum has no choice: it settles at 7. That is the <strong>sum rule</strong>, and all the other rules work in the same way.</p><p>A product is an area, with f as its height and g as its base. If both sides settle, so does the area. A quotient turns that around: the area is f, the base is g, and you ask for the height. That works as long as the base does not head for 0.</p><p>If the base does head for 0, look at the area. If it settles at another number, such as 5, the height runs away. If the area shrinks as well, people write <strong>0 ÷ 0</strong>. That is no number. It is a race: 3x ÷ x heads for 3, x² ÷ x for 0, and x ÷ x² runs away. So 0 ÷ 0 means: look closer, or change the formula first.</p><p>A rule needs a limit for f and one for g. Without them, it says nothing, not even “no limit”. The heights of 1/x and −1/x both run away at 0, but their sum is always 0. Only one case is sure: if f has a limit and g has none, then f + g has none, because otherwise g = (f + g) − f would have one. For a product, even that fails: x · sin(1/x) heads for 0.</p><p>The heights of x head for the place, and a constant stays where it is. With the rules, that is enough for every polynomial, and for every fraction of polynomials whose bottom is not 0: just put the number in. The same works for a function inside another one, such as sin(x²), as long as the outer function is continuous there.</p>',
     }),
     pair,
     more,
@@ -268,6 +283,7 @@ export function openLaws(s) {
 }
 const xOf = (s) => s.x0 + wayOf(s) * look(s).h
 function bind(s) {
+  $('#state').classList.toggle('steady', true)
   document.querySelectorAll('[data-rule]').forEach((button) => {
     const { rule } = button.dataset
     button.onclick = () =>
@@ -292,7 +308,7 @@ function bind(s) {
   bindField(
     s,
     'x0',
-    () => nice(s.x0),
+    () => where(s.x0),
     (x0) => touch(s, { x0 }),
   )
   bindField(
@@ -301,7 +317,7 @@ function bind(s) {
     () => (look(s).h ? '' : '→ ') + small(xOf(s), 6),
     (x) => {
       const { way } = verdict(s),
-        place = nice(s.x0),
+        place = where(s.x0),
         h = +abs(x - s.x0).toPrecision(10)
       if (!h) return `x comes close to ${place}, but it never is ${place}.`
       if (h < 1e-6) return 'Closer than 0.000001 is too close to see.'
@@ -339,7 +355,7 @@ const colored = ({ text, mark }) =>
 function box(s, sure) {
   const { L, M, T, why, way } = verdict(s),
     { own, name, sign } = rules[s.rule],
-    x = nice(s.x0),
+    x = where(s.x0),
     lim = `<span class="lim" role="math" aria-label="Limit for x to ${x}"><span>lim</span><span>x → ${x}${way ? `<sup>${way > 0 ? '+' : '−'}</sup>` : ''}</span></span>`,
     [f, g] = ['f', 'g'].map((text, i) => lim + colored({ text, mark: 2 - i })),
     law = `${lim}${colored({ text: s.rule === 'power' ? name : `(${name})`, mark: 0 })} = ${
@@ -384,7 +400,7 @@ function update(s) {
       there = size ? h <= size * 1.0001 : sure,
       heights = size ? heightsAt(s, s.x0 + way * size) : [],
       cells = [...row.children].slice(1),
-      name = size ? nice(s.x0 + way * size) : '→ ' + nice(s.x0)
+      name = size ? where(s.x0 + way * size) : '→ ' + where(s.x0)
     buttons[i].textContent = name
     buttons[i].setAttribute('aria-label', size ? 'Set x to ' + name : name + ', show the limits')
     row.classList.toggle('gone', !there)
@@ -416,10 +432,53 @@ function part(s) {
     air = (top - low) * 0.14,
     up = [low - air, top + air],
     first = s.t ? heightsAt(s, s.x0 + wayOf(s) * begins(s)).filter((y, i) => use.includes(i) && real(y)) : [],
-    share = 70 / (H - margins.top - margins.bottom),
+    high = H - margins.top - margins.bottom
+  lens = lensOf(s, high / (1.28 * (top - low)))
+  // The slip needs room at the top, and in the film the lens as well.
+  const share = (70 + (lens ? 50 : 0)) / high,
     room = (min(top, max(0, ...goals, ...first)) - share * up[0]) / (1 - share)
   if (room > up[1]) up[1] += (room - up[1]) * ease(s.t, 0, 0.6)
   return up
+}
+// The gap between a result and its answer is only a few pixels in the end. A lens shows how it closes:
+// the gap is 7 to 14 pixels high when a round begins, and the lens looks 8 or 80 times closer. `scale`
+// is about how many pixels a number is high. Nothing is there if the gap is plain to see all along.
+function lensOf(s, scale) {
+  const { T, why } = verdict(s)
+  if (!s.t || why || narrow() || T.limit === undefined) return null
+  const way = wayOf(s),
+    first = begins(s)
+  let times = 1,
+    zoom = 0
+  stops.forEach((h, i) => {
+    const gap = abs(heightsAt(s, s.x0 + way * min(first, h))[2] - T.limit) * scale,
+      // Rounded down to one digit: 14 ÷ gap = 11.8 is 10, and 19 is 10, too.
+      ten = 10 ** Math.floor(log10(14 / gap)),
+      more = ten * Math.floor(14 / gap / ten)
+    if (real(more) && more >= 2 && more > times) {
+      // The lens gets closer before the round, while x waits.
+      zoom += log10(more / times) * ease(s.t, walks[i + 1] - 1, walks[i + 1] - 0.2)
+      times = more
+    }
+  })
+  return times > 1 ? { zoom, goal: T.limit } : null
+}
+function drawLens(s, w) {
+  if (!lens || !real(w)) return
+  const { zoom, goal } = lens,
+    badge = '× ' + Math.round(10 ** zoom),
+    x = W - 106,
+    y = margins.top + 72
+  fade(ease(zoom, 0, 0.3) * (1 - ease(s.t, 11.2, 11.8)), () => {
+    closer(zoom, 0, [x - 36 - textWidth(badge, { size: 22, weight: 800 }), y])
+    paper(x, y, 84)
+    // The answer is dashed. The result lies a bit above or below, as far as the lens makes it.
+    const gap = clamp(-15, (w - goal) * view.scale[1] * 10 ** zoom, 15)
+    text('gap', x, y + 1, { color: gray, size: 13, weight: 700, align: 'left' })
+    line([x + 30, y], [x + 84, y], marks[0], 1.8, { dash: [3, 5] })
+    line([x + 33, y], [x + 33, y - gap], gray, 3.4)
+    line([x + 42, y - gap], [x + 84, y - gap], marks[0], 3.4)
+  })
 }
 export function drawLaws(s) {
   const moment = look(s),
@@ -429,7 +488,8 @@ export function drawLaws(s) {
     there = drawn(),
     edge = border(),
     two = pair(s)
-  sheet([s.x0 - around, s.x0 + around], part(s), { names: ['x', 'y'], film: s.t > 0, end: edge })
+  sheet([s.x0 - around, s.x0 + around], part(s), { names: ['x', 'y'], film: s.t > 0, end: edge, edges: true })
+  guard()
   // The slip of paper at the top needs its place.
   if (s.t) cover(W / 2, margins.top + 30, W / 2, 26)
   const [X, place, zero] = [view.sx(x), view.sx(s.x0), view.sy(0)],
@@ -463,29 +523,32 @@ export function drawLaws(s) {
       if (limit !== undefined) disc([place, view.sy(limit)], 5.5, '#fff', marks[2 - i], 2.6)
     })
   names.forEach((name, i) => (i !== 1 || two) && nameCurve(s, now(s, i), name, words[2 - i], edge, place))
-  label(h ? 'x = ' + small(x, 6) : 'x → ' + nice(s.x0), ink, [
+  label(h ? 'x = ' + small(x, 6) : 'x → ' + where(s.x0), ink, [
     [X, ground + 28, 'center'],
     [X - 20, ground + 28, 'right'],
     [X + 20, ground + 28, 'left'],
     [X, ground - 28, 'center'],
   ])
   drawGuess(s, edge)
+  drawLens(s, numbers[2])
   if (s.t) drawSlip(s)
 }
 // Whatever is too high or too low waits at the edge of the paper.
 const held = (s, y) => clamp(margins.top + (s.t ? 60 : -8), y, H - margins.bottom + 8)
-// The name of a curve stands where it leaves the graph.
+// The name of a curve stands where it leaves the graph, or a bit before that if the place is taken.
 function nameCurve(s, f, name, color, edge, place) {
-  for (let px = edge - 16; px > place; px -= 3) {
-    const y = view.sy(f(view.ix(px)))
-    if (y === held(s, y))
-      return label(name, color, [
-        [px - 8, y - 22, 'right'],
-        [px - 8, y + 22, 'right'],
-        [px - 30, y - 22, 'right'],
-        [px - 30, y + 22, 'right'],
-      ])
-  }
+  const at = (px) => [px, view.sy(f(view.ix(px)))],
+    inside = ([, y]) => y === held(s, y)
+  let px = edge - 16
+  while (px > place && !inside(at(px))) px -= 3
+  const places = [0, 40, 80, 120]
+    .map((back) => at(px - back))
+    .filter(inside)
+    .flatMap(([x, y]) => [
+      [x - 8, y - 22, 'right'],
+      [x - 8, y + 22, 'right'],
+    ])
+  if (px > place) label(name, color, places)
 }
 
 // ── The bars ────────────────────────────────────────────────────────────────
@@ -514,14 +577,15 @@ function block(left, right, from, to, mark, unit = 0) {
 // its number stands inside, or beside a thin one that is only twice `half` wide.
 function write(s, n, x, height, mark, below = height < 0, half = 0) {
   const style = { color: words[mark] ?? gray, size: narrow() ? 13 : 16, weight: 760 },
-    room = tagWidth(small(n)) / 2,
+    // The whole number has to stay on the paper.
+    wide = textWidth(small(n), style),
     y = view.sy(height),
     end = held(s, y)
-  x = min(x, W - room)
+  x = clamp(wide / 2 + 6, x, W - wide / 2 - 6)
   ends[mark] = [x, end]
   if (y === end) return text(small(n), x, y + (below ? 15 : -14), style)
   if (!half) return text(small(n), x, end + (below ? -28 : 18), style)
-  const right = x + half + 2 * room < W
+  const right = x + half + 8 + wide < W - 6
   text(small(n), x + (right ? half + 8 : -half - 8), end + (below ? -10 : 18), {
     ...style,
     align: right ? 'left' : 'right',
@@ -597,11 +661,23 @@ function drawAreas(s, [u, v, w], { carry, build, link }, X) {
     // Numbers beside the area need some room.
     beside = divides || narrow() ? 0 : 46,
     unit = min(44, (right - left - gap - beside) / (to - from + 1)),
+    // 0 ÷ 0: f and g are both tiny. The area and its base get a scale of their own, times `more`, so that
+    // they can be seen: the base about half as wide as the area, and the area not higher than a third of
+    // the paper. The bar of the quotient keeps the scale of the graph.
+    more =
+      divides && base && verdict(s).why === 'zero'
+        ? clamp(
+            1,
+            min(0.5 / abs(base), (0.3 * (H - margins.top - margins.bottom)) / view.scale[1] / abs(u)),
+            1000,
+          )
+        : 1,
+    [tiny, wide] = [more * u, more * base],
     start = (left + right + beside - gap - (to - from + 1) * unit) / 2,
     strip = divides ? start : start + (to - from) * unit + gap,
     // The area begins at this corner, and with a negative base it goes to the left.
     corner = (divides ? start + unit + gap : start) - from * unit,
-    [l, r] = [corner + min(0, base) * unit, corner + max(0, base) * unit],
+    [l, r] = [corner + min(0, wide) * unit, corner + max(0, wide) * unit],
     zero = view.sy(0),
     [side, foot] = [divides ? 0 : 2, power ? 2 : 1],
     first = divides ? strip : corner,
@@ -610,14 +686,15 @@ function drawAreas(s, [u, v, w], { carry, build, link }, X) {
     open = divides ? clamp(0, 3 * carry[0] - 2, 1) : ease(build, 0, 0.35),
     p = ease(build, divides ? 0 : 0.35, 1)
   if (real(w)) tie(s, divides ? l : strip, X, w, link)
-  if (open) block(divides ? strip : l, divides ? strip + unit * open : l + (r - l) * open, 0, u, area, unit)
+  if (open)
+    block(divides ? strip : l, divides ? strip + unit * open : l + (r - l) * open, 0, tiny, area, unit)
   // On its way, the shape gets wider or narrower, but its area stays the same.
   if (p && !Number.isNaN(w)) {
-    const [a, b] = divides ? [1, abs(base)] : [abs(base), 1],
-      wide = a ** (1 - p) * b ** p,
-      tall = base > 0 ? (divides ? u : w) / wide : u + (w - u) * p,
+    const [a, b] = divides ? [1, abs(wide)] : [abs(base), 1],
+      across = a ** (1 - p) * b ** p,
+      tall = base > 0 ? (divides ? tiny : w) / across : tiny + (w - tiny) * p,
       x = divides ? strip + (l - strip) * p : l + (strip - l) * p
-    block(x, x + wide * unit, 0, clamp(-1e9, tall, 1e9), area, unit)
+    block(x, x + across * unit, 0, clamp(-1e9, tall, 1e9), area, unit)
   }
   // The height of f comes first, and then the height of g lies down and becomes the base.
   const x = X + (first - X) * carry[0]
@@ -634,17 +711,29 @@ function drawAreas(s, [u, v, w], { carry, build, link }, X) {
   if (Number.isNaN(w)) return
   if (divides) line([l, zero], [l, clamp(-40, view.sy(w), H + 40)], marks[0], 5)
   write(s, 1, strip + unit / 2, 0, 3, (divides ? u : w) >= 0)
-  write(s, divides ? u : w, strip + unit / 2, divides ? u : w, area, undefined, unit / 2)
+  write(s, divides ? u : w, strip + unit / 2, divides ? tiny : w, area, undefined, unit / 2)
+  if (more > 1.5) {
+    // The badge stands beyond the number of the area, on the side where the area is.
+    const wide = textWidth('× ' + Math.round(more), { size: 22, weight: 800 }),
+      way = u < 0 ? 1 : -1
+    closer(log10(more), 0, [
+      min(strip + unit / 2 - wide / 2, l - 24 - wide),
+      clamp(margins.top + 90, view.sy(tiny) + way * 46, H - margins.bottom - 24),
+    ])
+  }
   write(s, base, middle, 0, foot, tall >= 0)
   if (!beside) return write(s, tall, middle, tall, side, undefined, max(1, (r - l) / 2))
   // The height stands beside its edge, and the area is inside.
   const y = view.sy(u),
     half = (zero + y) / 2
-  text(small(u), corner + (base < 0 ? 9 : -9), u < 0 ? max(half, zero + 12) : min(half, zero - 12), {
-    color: words[2],
-    size: 16,
-    weight: 760,
-    align: base < 0 ? 'left' : 'right',
+  const number = { color: words[2], size: 16, weight: 760 },
+    room = textWidth(small(u), number),
+    // It lies on the other side if a long number would leave the paper.
+    [roomRight, roomLeft] = [corner + 9 + room < W - 6, corner - 9 - room > border() - 20],
+    after = base < 0 ? roomRight || !roomLeft : !roomLeft && roomRight
+  text(small(u), corner + (after ? 9 : -9), u < 0 ? max(half, zero + 12) : min(half, zero - 12), {
+    ...number,
+    align: after ? 'left' : 'right',
   })
   if (r - l > 62 && abs(y - zero) > 26)
     text(small(w), middle, half, { color: words[0], size: 16, weight: 760 })
@@ -697,8 +786,8 @@ const mistakes = {
     [u + v, `That adds g. But here, g is taken away from f.`],
   ],
   times: ([u, k], a, b) => [
-    [u, `That is f alone. But every height counts ${b} times.`],
-    [u + k, `That adds ${b}. But every height counts ${b} times.`],
+    [u, `That is f alone. But every height is multiplied by ${b}.`],
+    [u + k, `That adds ${b}. But every height is multiplied by ${b}.`],
   ],
   product: ([u, v], a, b) => [
     [u + v, `That adds the sides. The area is one side times the other: ${a} · ${b}.`],
@@ -710,15 +799,20 @@ const mistakes = {
     [u * v, `That is f · g. But here, f is the area and g is its base: ${a} ÷ ${b}.`],
     [u, `That is f alone. But the area has a base of ${b}, not of 1.`],
   ],
-  power: ([u, n], a, b) => [
-    [u * n, `That is ${a} · ${b}. But the power takes ${a} times itself.`],
-    [u, `That is f alone. But the power takes ${a} times itself.`],
-  ],
+  power: ([u, n], a, b) => {
+    // (−2)³ is (−2) · (−2) · (−2), and not 3 times −2.
+    const base = a.startsWith('−') ? `(${a})` : a,
+      said = `But ${base}${superscript(n)} is ${Array(n).fill(base).join(' · ')}.`
+    return [
+      [u * n, `That is ${a} · ${b}. ${said}`],
+      [u, `That is f alone. ${said}`],
+    ]
+  },
 }
 const because = {
   sum: 'Both bars settle, so their sum settles, too',
   difference: 'Both bars settle, so what is left settles, too',
-  times: 'Every height counts that often, and so does the limit',
+  times: 'Every height is multiplied by k, and so is the limit',
   product: 'Both sides of the area settle, so the area settles, too',
   quotient: 'The area settles and so does its base. So the height settles, too',
   power: 'Both sides of the area settle, so the area settles, too',
@@ -767,7 +861,7 @@ const tasks = [
     when: (s) => !!answers(s),
     says: (s) => {
       const { L, M, why } = verdict(s),
-        x = nice(s.x0),
+        x = where(s.x0),
         asks = `What does ${title(s)} head for?`,
         lost = [
           [L, 'f'],
@@ -796,7 +890,7 @@ const tasks = [
     when: (s) => s.rule === 'difference' && same(s) !== undefined,
     says: () => 'Find a place where f and g head for the same number.',
     done: (s) =>
-      even(verdict(s)) && `At ${nice(s.x0)}, both head for ${word(verdict(s).L)}. So f − g heads for 0.`,
+      even(verdict(s)) && `At ${where(s.x0)}, both head for ${word(verdict(s).L)}. So f − g heads for 0.`,
     solve: (s) => ({ x0: same(s) }),
   },
   {
@@ -827,7 +921,9 @@ const tasks = [
     done: (s) => {
       const { why, T } = verdict(s)
       return (
-        why === 'zero' && T.limit === 5 && '0 ÷ 0 can be any number. Here, f shrinks just as fast as 5 · g.'
+        why === 'zero' &&
+        T.limit === 5 &&
+        'A quotient of two things that head for 0 can head for any number. Here, f shrinks just as fast as 5 · g.'
       )
     },
     solve: (s) => ({ text: `5(${s.g})` }),
@@ -837,7 +933,7 @@ const tasks = [
     says: () => 'Move the place to where the rule for f ÷ g says nothing.',
     done: (s) =>
       zero(verdict(s)) &&
-      `At ${nice(s.x0)}, g heads for 0. Nothing can be divided by 0, so the rule says nothing.`,
+      `At ${where(s.x0)}, g heads for 0. Nothing can be divided by 0, so the rule says nothing.`,
     solve: (s) => ({ x0: silent(s) }),
   },
   {
@@ -873,7 +969,7 @@ const tasks = [
         s.rule === 'sum' &&
         [L.limit, M.limit].every((limit) => limit === undefined) &&
         T.limit !== undefined &&
-        `Yes! f and g have no limit at ${nice(s.x0)}, but f + g heads for ${word(T)}.`
+        `Yes! f and g have no limit at ${where(s.x0)}, but f + g heads for ${word(T)}.`
       )
     },
     // Whatever f does, −f does the opposite.
@@ -926,10 +1022,14 @@ for h in [${steps.join(', ')}]:
 def limit(part):
     ${
       one
-        ? `return sp.limit(part, x, x0, "${one < 0 ? '-' : '+'}")`
+        ? `found = sp.limit(part, x, x0, "${one < 0 ? '-' : '+'}")`
         : `left, right = [sp.limit(part, x, x0, side) for side in "-+"]
-    return left if left == right else f"{left} from the left, {right} from the right"`
+    found = left if left == right else f"{left} from the left, {right} from the right"`
     }
+    # Waves that never settle are no limit, even if both sides show the same waves.
+    if isinstance(found, sp.AccumBounds):
+        return f"no limit, it swings between {found.min} and {found.max}"
+    return found
 
 ${names.map((name) => `print("${name}:", limit(${name}))`).join('\n')}`
 }

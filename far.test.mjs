@@ -20,10 +20,18 @@ import {
   type,
   words,
   check,
+  written,
+  placed,
+  size,
 } from './test-page.mjs'
 
 const { start } = await import('./near.js'),
-  { openFar, drawFar, farOf, farCode } = await import('./far.js'),
+  { openFar, drawFar, farOf, farCode, spots } = await import('./far.js'),
+  { percent } = await import('./lanes.js'),
+  { ribbonShare, wavesAt } = await import('./swings.js'),
+  { ticks, grouped } = await import('./paper.js'),
+  reachings = await import('./reach.mjs'),
+  { far: guesses } = await import('./guesses.mjs'),
   { read, compile } = await import('./functions.mjs')
 lesson(start, { far: [openFar, drawFar] })
 const examples = Object.entries({ lies, grows, swings, tuned }).flatMap(([group, list]) =>
@@ -139,13 +147,23 @@ test('the page says what a textbook says', () => {
     type('#far-text', String(way * 1000))
     assert.ok(words('#numbers').endsWith(`x → ${sign} f(x) ${answer}`), `${example}: ${words('#numbers')}`)
     assert.equal(words('#state'), state, example)
-    // The film ends with the same words.
+    // The film says the same, and then it ends with words of its own.
     open('far')
     choose(example)
     if (s.way !== way) turn(way)
+    const said = []
+    for (let k = 60; k <= 100; k++) {
+      film(k / 100)
+      said.push(words('#state'))
+    }
+    assert.ok(said.includes(state), `${example}: the film does not say "${state}"`)
     film(1)
     assert.ok(words('#numbers').endsWith(`x → ${sign} f(x) ${answer}`), `${example}: ${words('#numbers')}`)
-    assert.equal(words('#state'), state, example)
+    assert.match(
+      words('#state'),
+      /^Nobody gets to −?∞, (but|and) beyond x |^f has no heights|^These heights/,
+      example,
+    )
   }
   // Both ends of x/√(x² + 1) are known, and the code agrees.
   open('far')
@@ -210,10 +228,10 @@ test('the table fills up on the way to the limit', () => {
   open('far')
   for (const [share, rows] of [
     [0, 1],
-    [0.1, 1],
-    [0.3, 2],
-    [0.55, 3],
-    [0.8, 4],
+    [0.09, 1],
+    [0.27, 2],
+    [0.49, 3],
+    [0.72, 4],
     [1, 4],
   ]) {
     film(share)
@@ -258,10 +276,13 @@ test('questions give true answers', () => {
     return words('#ask')
   }
   // chips, 0.01, the other end, terms, race, crossing, y = 5
-  assert.match(text('lies 0', 1), /^From x = 208 on, every height is within 0.01 of 3\./)
+  assert.match(text('lies 0', 1), /^Beyond x = 208, every height is within 0.01 of 3\./)
   assert.match(text('lies 0', 2), /^Yes: y = 3 at both ends\./)
-  assert.match(text('lies 0', 3), /^3x² makes up 99.9 % of the top, and x² makes up 99.999 % of the bottom\./)
-  assert.match(text('lies 0', 4), /^eˣ has 10⁴³, then 2ˣ has 10³⁰, and x¹⁰ has 10²⁰\./)
+  assert.match(
+    text('lies 0', 3),
+    /^3x² makes up 99.93 % of the top, and x² makes up 99.9995 % of the bottom\./,
+  )
+  assert.match(text('lies 0', 4), /^eˣ is about 10⁴³, then 2ˣ about 10³⁰, and x¹⁰ about 10²⁰\./)
   assert.match(text('lies 0', 5), /^At x = −8 the curve crosses its asymptote\./)
   assert.match(text('lies 0', 6), /^Yes: its heights come as close to 5/)
   assert.equal(s.text, '5x/(x + 1)')
@@ -450,6 +471,403 @@ test('the program asks for the same limit', () => {
     if (extra) assert.match(code, extra)
     assert.equal(code, farCode(s), 'the page shows the program')
   }
+})
+test('the left end has its own terms, race and distance', () => {
+  // Open an example, and go on asking until the question says `part`. Then solve it.
+  const ask = (example, way, part) => {
+    open('far')
+    choose(example)
+    if (s.way !== way) turn(way)
+    for (let k = 0; k < 10 && !words('#ask').includes(part); k++) $('#another').onclick()
+    const question = words('#ask')
+    $('#show-me').onclick()
+    return [question, words('#ask')]
+  }
+  // How far out: the minus sign is there, and it is true at that place.
+  const [far, said] = ask('lies 0', -1, 'How far out')
+  assert.match(far, /^How far out/)
+  assert.match(said, /^Beyond x = −192, every height is within 0.01 of 3\./)
+  const f = compile(read(s.text).tree)
+  assert.ok(Math.abs(f(-192) - 3) < 0.01 && Math.abs(f(192) - 3) < 0.0109)
+  // Terms: at the left end, e^(−x) is the term that takes over, not the 1.
+  const [, terms] = ask('tuned 1', -1, 'Terms')
+  assert.match(terms, /^3e\^\(−x\) makes up more than 99.9999 % of the bottom/)
+  const right = ask('tuned 1', 1, 'Terms')[1]
+  assert.match(right, /^1 makes up more than 99.9999 % of the bottom/)
+  // Race: the runners have the names that they have there, and f is about as big as it is.
+  const [, race] = ask('lies 0', -1, 'Race')
+  assert.match(
+    race,
+    /^e⁻ˣ is about 10⁴³, then 2⁻ˣ about 10³⁰, and x¹⁰ about 10²⁰\. At x = −10, x¹⁰ was in front\./,
+  )
+  assert.match(race, /never keeps up with e⁻ˣ\.$/)
+  // The text of the lanes themselves at x = −100
+  written.length = 0
+  open('far', { lane: 'race', way: -1 })
+  type('#far-text', '−100')
+  // The raised signs are written as small letters of their own.
+  assert.ok(
+    written.includes('How big is each one at x = −100?') && written.includes('−x') && written.includes('e'),
+  )
+  // Both lanes keep the minus sign of x in their rows.
+  written.length = 0
+  open('far', { lane: 'terms', way: -1 })
+  type('#far-text', '−1000')
+  assert.ok(written.includes('−1,000') && written.includes('−10'))
+})
+test('a pole is no crossing, and once means once', () => {
+  const crossings = (text) => {
+    open('far', { text, own: true })
+    for (let k = 0; k < 8; k++) {
+      if (/crosses its own line/.test(words('#ask'))) return words('#ask')
+      $('#another').onclick()
+    }
+    return null
+  }
+  assert.match(crossings('(3x² + 2x + 1)/(x² − 5)'), /y = 3 once/)
+  // 1/(x − 7) is never 2 − 2: x = 7 is a pole. And the cube root of −100 is a pole of the second one,
+  // while its real crossings are x = 1 and x = 2.
+  assert.equal(crossings('1/(x − 7) + 2'), null)
+  assert.equal(crossings('1 + (x − 1)(x − 2)/(x³ + 100)'), null)
+  assert.equal(crossings('sin(x)/x'), null)
+  // One more crossing far out, and it is no longer once.
+  assert.equal(crossings('(3x² + 2x + 1)/(x² − 5) + sin(x)/x'), null)
+})
+test('a height that a computer cannot hold is a power of ten, and never a wrong 0', () => {
+  const column = (text, way, x) => {
+    open('far', { text, own: true, way })
+    type('#far-text', String(way * x))
+    return cells()
+  }
+  // Too small: the population fills its room, but it never reaches it.
+  let rows = column('a/(1 + b·e^(−k·x))', -1, 10000)
+  assert.deepEqual(
+    rows.map(([height]) => height),
+    ['0.0000454', '3.7·10⁻⁴⁴', '5.1·10⁻⁴³⁵', '1.1·10⁻⁴³⁴³', '0'],
+  )
+  assert.ok(
+    rows.every(([height, gap], i) => i === 4 || gap === height),
+    'the gap of a height near 0 is the height',
+  )
+  rows = column('a/(1 + b·e^(−k·x))', 1, 10000)
+  assert.deepEqual(
+    rows.map(([, gap]) => gap),
+    ['0.0000454', '&lt; 10⁻¹⁴', '&lt; 10⁻¹⁴', '&lt; 10⁻¹⁴', '0'],
+  )
+  // Too small for x¹⁰/2ˣ, too large for 3ˣ/2ˣ where a computer says ∞ ÷ finite or NaN.
+  assert.equal(column('x^10/2^x', 1, 10000)[3][0], '5·10⁻²⁹⁷¹')
+  assert.deepEqual(
+    column('3^x/2^x', 1, 10000).map(([height]) => height),
+    ['57.66504', '4.1·10¹⁷', '1.2·10¹⁷⁶', '8.2·10¹⁷⁶⁰', '∞'],
+  )
+  assert.deepEqual(
+    column('3^x/2^x', 1, 10000).map(([, more]) => more),
+    ['', '× 7.1·10¹⁵', '× 3·10¹⁵⁸', '× 6.6·10¹⁵⁸⁴', ''],
+  )
+  assert.equal(column('2^x/3^x', 1, 1000)[2][0], '8.1·10⁻¹⁷⁷')
+  // Where it cannot be worked out, there is a dash, and never 0 or a size.
+  rows = column('x − ln(e^x + 1)', 1, 1000)
+  assert.deepEqual(rows[2], ['—', '—'])
+  open('far', { text: 'x − ln(e^x + 1)', own: true, far: 500 })
+  assert.equal(words('#state'), 'A computer cannot work out f(500). But what happens beyond it?')
+  // The sentence before the answer says how big, and it says ≈ for a rounded number.
+  open('far', { text: 'e^(−x)', own: true })
+  type('#far-text', '1000')
+  assert.equal(words('#state'), 'The curve lies down on y = 0, its asymptote')
+  open('far', { text: 'x·e^(−x)', own: true, far: 800 })
+  assert.equal(words('#state'), 'f(800) ≈ 2.9·10⁻³⁴⁵. But what happens beyond it?')
+  open('far')
+  assert.equal(words('#state'), 'f(10) ≈ 3.3789. But what happens beyond it?')
+  // The answers quote a place where f has a height, never a dash.
+  for (const [text, way] of [
+    ['1000x/(x + 1000)', -1],
+    ['(e^x + 1)/(e^x − 1)', 1],
+    ['x − ln(e^x + 1)', 1],
+  ]) {
+    open('far', { text, own: true, way })
+    const count = [...$('#chips').innerHTML.matchAll(/data-i="\d">/g)].length
+    for (let k = 0; k < count; k++) {
+      open('far', { text, own: true, way })
+      $('#chips').onclick({ target: { closest: () => ({ dataset: { i: k } }) } })
+      assert.ok(!words('#ask').includes('—'), `${text}: ${words('#ask')}`)
+    }
+  }
+})
+test('the words hold for every function', () => {
+  const say = (text, way = 1) => {
+    open('far', { text, own: true, way })
+    film(0.63)
+    return words('#state')
+  }
+  // Waves that stay as high, and waves that grow: two different stories
+  assert.equal(say('sin(x)'), 'However far x goes, the box stays as high')
+  assert.equal(say('x·sin(x)'), 'However far x goes, the box has no top and no bottom')
+  assert.equal(say('tan(x)'), 'However far x goes, the box has no top and no bottom')
+  open('far', { text: 'x·sin(x)', own: true })
+  type('#far-text', '1000')
+  assert.equal(words('#state'), 'The swings grow wider and wider, so there is no limit')
+  // ≈ for a rounded line, and = for an exact one
+  open('far', { text: '√2/10 + 1/x', own: true })
+  type('#far-text', '1000')
+  assert.equal(words('#state'), 'The curve lies down on y ≈ 0.1414, its asymptote')
+  open('far', { text: 'e·x − e/2 + 1/x', own: true })
+  type('#far-text', '1000')
+  assert.equal(words('#state'), 'No flat line, but the curve follows y ≈ e·x − 1.3591')
+  open('far', { text: 'x/2 + 1/x', own: true })
+  type('#far-text', '1000')
+  assert.equal(words('#state'), 'No flat line, but the curve follows y = 1/2·x')
+  // No sentence of a guess has an exclamation mark or a long dash, and none is longer than 111 letters.
+  for (const [, list] of Object.entries(guesses))
+    for (const [label, why] of list) assert.ok(!/[!—]/.test(why) && why.length < 112, `${label}: ${why}`)
+})
+test('the program runs for a constant, and for a number to the power x at the left end', () => {
+  open('far', { text: '7', own: true })
+  assert.match(farCode(s), /^f = sp\.sympify\(f\)/m)
+  open('far', { text: '2^x', own: true, way: -1 })
+  assert.match(farCode(s), /sp\.exp\(e\.exp \* sp\.log\(e\.base\)\)/)
+  assert.match(farCode(s), /^limit = sp\.limit\(g, x, -sp\.oo\)$/m)
+  // The right end is right without it, and e^x is no such power.
+  open('far', { text: '2^x', own: true })
+  assert.doesNotMatch(farCode(s), /e\.exp/)
+  open('far', { text: 'e^x', own: true, way: -1 })
+  assert.doesNotMatch(farCode(s), /e\.exp/)
+  // Swings that grow have a line of their own.
+  open('far', { text: 'x·sin(x)', own: true })
+  assert.match(farCode(s), /swings grow/)
+})
+test('percentages have at most four decimals and never claim 100 %', () => {
+  assert.deepEqual(
+    [0.935, 0.99334, 0.99933, 0.999995, 0.9999996, 1, 0.5].map((p) => percent(p)),
+    ['93.5 %', '99.3 %', '99.93 %', '99.9995 %', '> 99.9999 %', '> 99.9999 %', '50 %'],
+  )
+  assert.equal(percent(1, true), 'more than 99.9999 %')
+})
+test('a wave is a line or a ribbon because of the function, and it changes once', () => {
+  open('far')
+  const f = (text) => compile(read(text).tree),
+    window = (x) => [-0.2 * x, 1.22 * x],
+    at = (text, x) => ribbonShare(wavesAt(f(text), '', x, window))
+  // sin(x) at the paper of 800 pixels: a line up to x = 100, the ribbon from x = 300 on, and no flicker
+  // in between, whatever x is. Before, x = 2,500 and 100,000 showed a slow wave that is not there.
+  for (const text of ['sin(x)', 'cos(x)', 'x·sin(x)', 'sin(x²)', 'sin(x)/x', 'tan(x)']) {
+    let before = 0
+    for (let k = 0; k <= 520; k++) {
+      const x = 10 ** (1 + k / 100),
+        now = at(text, x)
+      assert.ok(now >= before - 0.02 && now - before < 0.2, `${text} at ${x}: ${before} to ${now}`)
+      before = now
+    }
+  }
+  assert.equal(at('sin(x)', 100), 0)
+  for (const x of [400, 1500, 2000, 2500, 3000, 4000, 20000, 100000, 1e6, 1e9])
+    assert.equal(at('sin(x)', x), 1, x)
+  // A curve that does not swing is never a ribbon.
+  for (const x of [10, 1e3, 1e6]) assert.equal(at('x/(x² + 1)', x) + at('e^(−x)', x) + at('atan(x)', x), 0)
+  // The same with a cache, which is what the film uses: the grid is smooth in the logarithm of x.
+  let last = 0
+  for (let k = 0; k <= 400; k++) {
+    const now = ribbonShare(wavesAt(f('sin(x)'), 'film sin', 10 ** (1 + k / 100), window))
+    assert.ok(now >= last - 0.02 && now - last < 0.12, `cache at ${k}: ${last} to ${now}`)
+    last = now
+  }
+})
+test('with a ribbon, the point is a bar with its two heights', () => {
+  open('far', { text: 'sin(x)', own: true })
+  written.length = 0
+  type('#far-text', '10000')
+  assert.ok(written.includes('1') && written.includes('−1'), 'the two heights are at the ribbon: ' + written)
+  // Waves that grow have ends that grow.
+  open('far', { text: 'x·sin(x)', own: true })
+  written.length = 0
+  type('#far-text', '10000')
+  assert.ok(written.includes('10,000') && written.includes('−10,000'), written.join(' '))
+  // A curve that settles has the number at its point, and no bar.
+  open('far')
+  written.length = 0
+  type('#far-text', '10000')
+  assert.ok(written.includes('3.0002') && !written.includes('−1'))
+})
+test('the labels of the point never jump', () => {
+  const bottom = 440,
+    top = 60,
+    look = { top, bottom, lane: false, narrow: false },
+    sweep = (name, make) => {
+      let before = null
+      for (let k = 0; k <= 800; k++) {
+        const found = spots(make(k / 2)),
+          now = [found.under, found.above, found.other]
+        // One pixel of the point moves a label by less than four pixels.
+        if (before)
+          now
+            .slice(0, 2)
+            .forEach((y, i) => assert.ok(Math.abs(y - before[i]) < 4, `${name} ${k}: ${before[i]} to ${y}`))
+        if (before) assert.ok(Math.abs(now[2] - before[2]) < 0.2, `${name} ${k}`)
+        before = now
+      }
+    }
+  // The point walks up and down along the paper, or the axis does.
+  sweep('point', (y) => ({ ...look, py: top + y, ground: 300 }))
+  sweep('axis', (y) => ({ ...look, py: 200, ground: top + y }))
+  sweep('lane', (y) => ({ ...look, py: top + y / 2, ground: 200 + y / 8, lane: true }))
+  // On the usual place, x is below the axis, and the height is above the point.
+  const usual = spots({ ...look, py: 200, ground: 300 })
+  assert.deepEqual([usual.other, usual.under, usual.above], [0, 340, 170])
+  // A point below the axis has the labels on the two sides away from each other.
+  const below = spots({ ...look, py: 360, ground: 300 })
+  assert.ok(below.other === 1 && below.under < 300 && below.above > 360)
+  // An axis at the bottom has x above it, and the height of a point on the axis is above that.
+  const low = spots({ ...look, py: bottom - 4, ground: bottom - 4 })
+  assert.ok(low.under < bottom - 4 && low.above < low.under - 28, `${low.under} ${low.above}`)
+})
+test('a number flies from its label', () => {
+  calm.matches = false
+  open('far')
+  film(0.001)
+  // The height of x = 10 has a label of its own. The number takes off from there, in the first moments
+  // of its flight, and not from the point that is 30 pixels below.
+  const labelAt = () => {
+    written.length = 0
+    placed.length = 0
+    film(0.001 + 0.35 / 13.4)
+    const { x, y } = placed.find(({ text }) => text === '3.38') ?? {}
+    return [x, y]
+  }
+  const [lx, ly] = labelAt(),
+    starts = placed.filter(({ text }) => text === '3.38')
+  assert.ok(starts.length >= 3, 'the label and the flying copies: ' + starts.length)
+  film(0.001 + 0.372 / 13.4)
+  const { x: fx, y: fy } = placed.findLast(({ text }) => text === '3.38')
+  assert.ok(
+    Math.hypot(fx - lx, fy - ly) < 26,
+    `the copy is ${Math.hypot(fx - lx, fy - ly)} away from its label`,
+  )
+  calm.matches = true
+})
+test('the box has a lens when it is too flat to see, and the answer waits', () => {
+  const lens = (text, x, changes = {}) => {
+    open('far', { text, own: true, ...changes })
+    written.length = 0
+    type('#far-text', String(x))
+    return written.filter((string) => /^× [\d,.]+$|^box .* high$/.test(string))
+  }
+  assert.deepEqual(lens('(3x² + 2x + 1)/(x² − 5)', 10), [])
+  const flat = lens('(3x² + 2x + 1)/(x² − 5)', 1000)
+  assert.match(flat[0], /^× \d/)
+  assert.equal(flat[1], 'box 0.00202 high')
+  assert.equal(lens('(3x² + 2x + 1)/(x² − 5)', 1e4)[1], 'box 0.0002 high')
+  // Ten times farther, ten times flatter: the lens is about ten times stronger.
+  const strength = (list) => +list[0].replace(/[^\d.]/g, '')
+  assert.ok(strength(lens('(3x² + 2x + 1)/(x² − 5)', 1e5)) / strength(flat) > 50)
+  // Not for a box that stays as high, a box without a top, a constant, or a box under a lane.
+  for (const text of ['sin(x)', 'x²', 'e^x/x²', '5', 'x·sin(x)']) assert.deepEqual(lens(text, 1e4), [], text)
+  assert.deepEqual(lens('(3x² + 2x + 1)/(x² − 5)', 1e4, { lane: 'terms' }), [])
+  // A box that is as high as the rounding of a computer is no news.
+  assert.deepEqual(lens('(3x² + 2x + 1)/(x² − 5)', 1e14), [])
+  // The orange line is the answer, and the box in the lens does not know it before.
+  const { beyond } = reachings
+  const f = compile(read('x²').tree)
+  assert.ok(beyond(f, 10, 1, null)[1] < Infinity && beyond(f, 10, 1, { kind: 'up' })[1] === Infinity)
+  const g = compile(read('(3x² + 2x + 1)/(x² − 5)').tree)
+  assert.ok(beyond(g, 1000, 1, null)[0] > 3 - 1e-9, 'it has only seen heights')
+})
+test('the numbers of an axis that goes far out', () => {
+  assert.deepEqual([0, 5, 1000, 9999, 10000, -12500, 999999, 1e6, 2.5e6, -3e9, 1e15, 12345.5].map(grouped), [
+    '0',
+    '5',
+    '1,000',
+    '9,999',
+    '10,000',
+    '−12,500',
+    '999,999',
+    '10⁶',
+    '2.5·10⁶',
+    '−3·10⁹',
+    '10¹⁵',
+    '12,345.5',
+  ])
+  assert.deepEqual(
+    ticks(5e14, 1, 1e15, true).map(([, label]) => label),
+    ['5·10¹⁴', '10¹⁵'],
+  )
+  // No garbage in the last digits: 9.999999999999999·10²⁷⁵ is 10²⁷⁶.
+  for (const [, label] of ticks(1e275, 0, 1e276, true)) assert.ok(!/9999|0000/.test(label), label)
+  // Other lessons keep their ticks.
+  assert.deepEqual(
+    ticks(5000, 0, 10000).map(([, label]) => label),
+    ['0', '5000', '10000'],
+  )
+})
+test('the lanes have letters of 12 pixels or more, and raised exponents are letters of their own', () => {
+  for (const lane of ['race', 'terms'])
+    for (const text of ['(3x² + 2x + 1)/(x² − 5)', 'e^x/x²']) {
+      open('far', { lane, text, own: true })
+      placed.length = 0
+      type('#far-text', '100')
+      const small = placed.filter(({ font }) => +/(\d+(?:\.\d+)?)px/.exec(font)[1] < 12)
+      assert.deepEqual(small, [], `${lane} ${text}`)
+      if (lane === 'race') {
+        // 10⁴³ is written as 10 and 43, and x¹⁰ as x and 10.
+        const texts = placed.map((item) => item.text)
+        assert.ok(texts.includes('43') && texts.includes('10') && texts.includes('e') && texts.includes('x'))
+      }
+    }
+})
+test('a height that a computer cannot hold still has a point, with its size', () => {
+  open('far', { text: 'e^x/x²', own: true })
+  written.length = 0
+  type('#far-text', '1000')
+  assert.ok(
+    handles.some((button) => !button.hidden),
+    'the point can be moved',
+  )
+  assert.ok(written.includes('2·10⁴²⁸'), written.join(' '))
+  open('far', { text: 'x^10/2^x', own: true, way: -1 })
+  written.length = 0
+  type('#far-text', '-1000')
+  assert.ok(
+    written.some((text) => /^1\.3·10³³¹$|^1\.\d·10³³¹$/.test(text)),
+    written.join(' '),
+  )
+})
+test('in the race, runners that are far apart never lie on each other', () => {
+  for (const [text, x] of [
+    ['x/√(x² + 1)', 100],
+    ['(1 + 1/x)^x', 100],
+    ['(3x² + 2x + 1)/(x² − 5)', 1000],
+  ]) {
+    open('far', { text, own: true, lane: 'race' })
+    placed.length = 0
+    type('#far-text', String(x))
+    const rows = ['ln x', '√x', 'f'].map((name) => placed.findLast((item) => item.text === name)?.y)
+    assert.ok(rows.every(Boolean), `${text}: ${rows}`)
+    for (let i = 1; i < rows.length; i++)
+      assert.ok(Math.abs(rows[i] - rows[i - 1]) >= 13, `${text}: rows ${rows}`)
+  }
+  // At the place where two runners are level, they change places by gliding: the row of eˣ is
+  // between its two places, and it comes to the first row after x = 36.
+  const rowOf = (x) => {
+    open('far', { text: 'x^10/2^x', own: true, lane: 'race' })
+    placed.length = 0
+    type('#far-text', String(x))
+    return placed.findLast((item) => item.text === 'e' && /^\d+ 16px/.test(item.font))?.y
+  }
+  const [before, level, after] = [30, 35.77, 42].map(rowOf)
+  assert.ok(before > level && level > after, `${before} ${level} ${after}`)
+})
+test('a phone has room for six runners in the race', () => {
+  open('far', { lane: 'race' })
+  size(390, 844)
+  placed.length = 0
+  type('#far-text', '100')
+  const names = placed.map(({ text }) => text)
+  assert.ok(
+    names.includes('How big is each one at x = 100?') && names.includes('A longer bar has more digits'),
+  )
+  assert.ok(!names.includes('ln x') && !names.includes('√x'))
+  size(800, 520)
+  placed.length = 0
+  type('#far-text', '100')
+  assert.ok(placed.map(({ text }) => text).includes('ln x'), 'a laptop has all of them')
 })
 test('the film plays by itself, and a hand can stop it', () => {
   calm.matches = false

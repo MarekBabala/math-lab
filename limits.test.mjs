@@ -403,6 +403,15 @@ test('both sides together', () => {
     ['ln(x)', 0, 'down', undefined, null],
     ['ln(x)', -2, 'none', undefined, null],
     ['1 + √(−x²)', 0, 'none', undefined, 1],
+    // A part without a height is no part of nothing: 1/x − 1/x and x/x + 1 are holes.
+    ['1/x − 1/x', 0, 'hole', 0, null],
+    ['1/x² − 1/x²', 0, 'hole', 0, null],
+    ['1/(x − 1)² − 1/(x − 1)²', 1, 'hole', 0, null],
+    ['x/x + 1', 0, 'hole', 2, null],
+    ['|1/x| − |1/x|', 0, 'hole', 0, null],
+    ['ln(x) − ln(x)', 0, 'end', 0, null],
+    // The same formula twice is exactly 0, but two formulas for the same numbers are rounding.
+    ['1/x² − (1/x)²', 0, 'unsure', undefined, null],
   ]) {
     const found = limitAt(tree(text), place)
     assert.deepEqual([found.kind, found.limit, found.value], [kind, limit, height], text)

@@ -120,7 +120,7 @@ export const laws = [
     { name: 'Without limits: 1/x + (−1/x)', rule: 'sum', text: '1/x', g: '−1/x', x0: 0 },
   ]
 
-// Infinity and beyond: x walks away without end. Every example has a different story at
+// To Infinity and Beyond: x walks away without end. Every example has a different story at
 // the far end of the paper.
 export const lies = [
     { name: '(3x² + 2x + 1)/(x² − 5)', text: '(3x² + 2x + 1)/(x² − 5)' },
