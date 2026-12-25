@@ -18,6 +18,7 @@ import { start as unrollStart, openUnroll, drawUnroll, unrollCode } from './unro
 import { start as aroundStart, openAround, drawAround, aroundCode } from './around.js'
 import { start as insideStart, openInside, drawInside, insideCode } from './inside.js'
 import { openSlope, drawSlope, slopeCode } from './slope.js'
+import { start as motionStart, openMotion, drawMotion, motionCode } from './motion.js'
 import { openSums, drawSums, sumsCode } from './sums.js'
 import { openSoFar, drawSoFar, soFarCode } from './sofar.js'
 import { openCalculator, drawCalculator, calculatorCode } from './calculator.js'
@@ -254,9 +255,10 @@ const modules = {
   calculus: {
     heading: 'Calculus explorer',
     description: 'Type any function. See its slope, add up its area, and look inside a calculator.',
-    start: calculusStart,
+    start: { ...calculusStart, ...motionStart },
     parts: [
       { id: '', name: 'Slope', icon: 'slope', open: openSlope, draw: drawSlope, code: slopeCode },
+      { id: 'motion', name: 'Motion', icon: 'motion', open: openMotion, draw: drawMotion, code: motionCode },
       { id: 'sums', name: 'Sums', icon: 'sums', open: openSums, draw: drawSums, code: sumsCode },
       {
         id: 'area',

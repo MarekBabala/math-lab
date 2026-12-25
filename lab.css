@@ -2867,3 +2867,13 @@ dialog h3 {
 }
 
 /* Sphere, Skin: the styles of the second tab go below this line, and nowhere else. */
+
+/* Motion: the three rows of s, v and a keep to one line each, and the two numbers below them share the width. */
+.inspector:has(#fname) .facts :is(dt, dd) {
+  white-space: nowrap;
+}
+.inspector:has(#fname) .facts dt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
