@@ -22,7 +22,7 @@
 // never disagree, because then the answer is not given at all. Text that cannot be read, and a
 // place that is no number, throw a Mistake with a sentence that helps. A line is
 //   { rule, says, after, side, lim, tree, text, gone, test?, join? }
-//   rule   'Plug in', 'Factor', 'Cancel', 'Common denominator', 'Conjugate', 'Known limit',
+//   rule   'Plug in', 'Factor', 'Cancel', 'Common denominator', 'Conjugate', 'Rewrite', 'Known limit',
 //          'Divide by the highest power', 'Squeeze', "L'Hospital's rule" or 'Look at each side'.
 //          The first line is the limit as it was asked, and its rule is ''.
 //   says   one sentence that says why
@@ -527,7 +527,7 @@ const likeness = (base) => {
 function cancel({ sgn, c, fs }) {
   const groups = new Map(),
     out = { sgn, c, fs: [] },
-    [gone, names] = [[], []]
+    [gone, names, notes] = [[], [], []]
   for (const f of fs) {
     const same = likeness(f.base),
       k = same?.key ?? key(f.base)
@@ -554,6 +554,11 @@ function cancel({ sgn, c, fs }) {
       out.c = out.c.times(ratio.size)
       // The part that cancels is the polynomial without the number in front: x − 4, and not 2x − 8
       names[names.length - 1] = plain
+      for (const [f, { lead }] of list)
+        if (key(f.base) !== key(plain))
+          notes.push(
+            `${words(f.base)} = ${words(build({ sgn: sign(lead), c: lead.size, fs: [{ base: plain, pow: 1 }] }))}`,
+          )
       if (net) out.fs.push({ base: plain, pow: net })
     } else if (net) {
       const win = net > 0 ? up : down,
@@ -561,7 +566,7 @@ function cancel({ sgn, c, fs }) {
       out.fs.push(win.length === 1 && f.pow === net ? f : { ...f, pow: net, moved: true })
     }
   }
-  return { list: out, gone, names }
+  return { list: out, gone, names, notes: [...new Set(notes)] }
 }
 
 // The heights of the part t, from one side of the place. Everything that needs a rule of its own is
@@ -689,15 +694,19 @@ function stays({ seen, place, sides }, E, ns, E2, subs) {
 }
 
 // ── The rules ───────────────────────────────────────────────────────────────
-const step = (rule, says, tree, more) => ({ rule, says, tree, ...more })
+const step = (rule, says, tree, more) => ({ rule, says, tree, ...more }),
+  // A sum or a quotient between other parts needs brackets in a sentence, as in the formula.
+  held = (t) => ('+-/'.includes(t.op) ? `(${words(t)})` : words(t))
 // A rule gets everything about the problem and returns the lines that it makes, or null. Each line
 // is the whole expression after one step. The rules are tried in the order of the list at the end.
 const list = (names) => names.map(words).join(names.length > 2 ? ', ' : ' and '),
   // "x − 1 is on the top and on the bottom, so it cancels."
-  cancels = (names) =>
-    names.length > 1
+  // A number in front is said first, because the line shows 1 − x and not x − 1: "1 − x = −(x − 1)."
+  cancels = ({ names, notes }) =>
+    (notes.length ? notes.join(' and ') + '. ' : '') +
+    (names.length > 1
       ? `${list(names)} are on the top and on the bottom, so they cancel.`
-      : `${list(names)} is on the top and on the bottom, so it cancels.`,
+      : `${list(names)} is on the top and on the bottom, so it cancels.`),
   simple = (t) => build(cancel(flat(t)).list)
 
 // Cancel what is on the top and on the bottom of a product
@@ -705,7 +714,7 @@ function cancelRule({ E, entry }) {
   const n = entry.node,
     done = '*/'.includes(n.op) ? cancel(flat(n)) : null
   if (!done?.gone.length) return null
-  return [step('Cancel', cancels(done.names), replace(E, n.id, build(done.list)), { gone: done.gone })]
+  return [step('Cancel', cancels(done), replace(E, n.id, build(done.list)), { gone: done.gone })]
 }
 
 // Powers. (1 + w)^(1/w) → e when w → 0. The other odd forms go through e^(b · ln a).
@@ -743,7 +752,7 @@ function powerRule({ E, entry, seen, place, sides }) {
   if (form !== '1^∞')
     return [
       step(
-        'Known limit',
+        'Rewrite',
         `${form} says nothing, so write the power with e: a^b = e^(b · ln a). Now only the exponent needs a limit.`,
         replace(E, n.id, ided(pow(EE, mul(n.b, fn('ln', n.a))))),
       ),
@@ -811,30 +820,33 @@ function factorRule({ E, entry, place }) {
     a = place.q
   if (!a || n.op !== '/' || entry.val.form !== '0/0') return null
   const f = flat(n),
-    [names, changes] = [[], []]
+    [names, bases, changes] = [[], [], []],
+    // Is there a polynomial that is 0 at the place above the line, and one below it?
+    zero = (way) => f.fs.some((fac) => fac.pow * way > 0 && pull(fac.base, a)),
+    many = (list, one, more) => (list.length > 1 ? more : one)
   let c = f.c
   const fs = f.fs.flatMap((fac) => {
     const r = pulled(fac, a)
     if (!r) return [fac]
     c = c.times(power(r.k, fac.pow))
     names.push(r.lin)
+    bases.push(words(fac.base))
     changes.push(r.text)
     return r.out
   })
   if (!changes.length) return null
-  // The new parts get their ids now, so that the next step can point at them.
-  const after = rebuild(n, build({ ...f, c, fs })),
-    steps = [
-      step(
-        'Factor',
-        `Both are 0 at x = ${place.text}, so ${words(names[0])} is a factor of both. ${changes.join(' and ')}.`,
-        replace(E, n.id, after),
-      ),
-    ],
+  // A part such as ln(x) or √x is no polynomial, so then the factor is only in the part that has one.
+  const says =
+      zero(1) && zero(-1)
+        ? `Both are 0 at x = ${place.text}, so ${words(names[0])} is a factor of both.`
+        : `${bases.join(' and ')} ${many(bases, 'is', 'are')} 0 at x = ${place.text}, so ${words(names[0])} is a factor of ${many(bases, 'it', 'them')}.`,
+    // The new parts get their ids now, so that the next step can point at them.
+    after = rebuild(n, build({ ...f, c, fs })),
+    steps = [step('Factor', `${says} ${changes.join(' and ')}.`, replace(E, n.id, after))],
     done = cancel(flat(after))
   if (done.gone.length)
     steps.push(
-      step('Cancel', cancels(done.names), replace(steps[0].tree, after.id, build(done.list)), {
+      step('Cancel', cancels(done), replace(steps[0].tree, after.id, build(done.list)), {
         gone: done.gone,
       }),
     )
@@ -917,7 +929,7 @@ function conjugateRule({ E, entry, place, sides }) {
   steps.push(
     step(
       'Conjugate',
-      `(a − b)(a + b) = a² − b², so ${words(T)} times ${words(conj)} is ${shown}.`,
+      `(a − b)(a + b) = a² − b², so ${held(T)}${held(conj)} is ${shown}.`,
       replace(steps[0].tree, sub1.id, build(out)),
     ),
   )
@@ -1071,6 +1083,8 @@ function useKnown(E, plans, ctx) {
     )
   const subs = plans.map((p) => ided(p.T2)),
     last = subs.reduce((all, sub1, i) => replace(all, targets[i], sub1), E1)
+  // A known limit that leaves a 0/0 behind has not got anywhere: sin(x)/(sin(x) + x) is for L'Hospital's rule.
+  if (look(last, ctx.place, ctx.sides).entries.some((e) => e.val.t === 'X')) return null
   if (
     !stays(
       ctx,
@@ -1127,14 +1141,15 @@ function degree(t) {
   const p = qOf(t.b)
   return p && !hasX(t.b) ? a.times(p) : null
 }
-// A part divided by x^d: every term of a sum on its own, and every root with its sign
-function over(t, d, way) {
+// A part divided by x^d: every term of a sum on its own, and every root with its sign. `flips` gets the
+// power k of every root of x^(2k) that is −x^k, because x is negative.
+function over(t, d, way, flips) {
   if (t.op === 'neg') {
-    const u = over(t.a, d, way)
+    const u = over(t.a, d, way, flips)
     return u && neg(u)
   }
   if (t.op === '+' || t.op === '-') {
-    const [a, b] = [over(t.a, d, way), over(t.b, d, way)]
+    const [a, b] = [over(t.a, d, way, flips), over(t.b, d, way, flips)]
     return (
       a &&
       b &&
@@ -1166,12 +1181,15 @@ function over(t, d, way) {
       const g = inner && degree(inner)
       if (!g || !'+-'.includes(inner.op)) return null
       const shift = g.times(r),
-        small = over(inner, g, way)
+        small = over(inner, g, way, flips)
       if (!small) return null
       // On the left side x is negative, and a root of x^(2k) is then −x^k.
       const even = r.bottom % 2n === 0n
       if (way < 0 && !whole(shift) && even) return null
-      if (way < 0 && even && whole(shift) && shift.top % 2n !== 0n && mq.top % 2n !== 0n) out.sgn = -out.sgn
+      if (way < 0 && even && whole(shift) && shift.top % 2n !== 0n && mq.top % 2n !== 0n) {
+        out.sgn = -out.sgn
+        flips.push(shift)
+      }
       e = e.plus(shift.times(mq))
       const root = r.is(1)
         ? small
@@ -1192,14 +1210,19 @@ function divideRule({ E, entry, place }) {
   if (!place.inf || n.op !== '/' || entry.val.form !== '∞/∞') return null
   const d = degree(n.b)
   if (!d || !sign(d) || !degree(n.a)) return null
-  const [a, b] = [over(n.a, d, place.inf), over(n.b, d, place.inf)]
+  const flips = [],
+    [a, b] = [over(n.a, d, place.inf, flips), over(n.b, d, place.inf, flips)]
   if (!a || !b) return null
   const sub1 = rebuild(n, link(build(flat(div(a, b))), n)),
-    big = words(xTo(d))
+    big = words(xTo(d)),
+    // Nobody sees a minus sign that comes from nowhere.
+    minus = flips.length
+      ? ` x is negative here, so √(${words(xTo(flips[0].times(frac(2))))}) = −${words(xTo(flips[0]))}, and a minus sign comes out of the root.`
+      : ''
   return [
     step(
       'Divide by the highest power',
-      `The highest power in the bottom is ${big}, so divide every term of the top and of the bottom by ${big}.`,
+      `The highest power in the bottom is ${big}, so divide every term of the top and of the bottom by ${big}.${minus}`,
       replace(E, n.id, sub1),
     ),
   ]
@@ -1247,9 +1270,16 @@ function growth(t, place, side) {
   if (zero && l % 2) sgn = -sgn
   // e^(c·x) is big for c > 0 far out to the right, and tiny far out to the left.
   const grows = wins === 'exp' ? rate * far > 0 : wins === 'pow' ? sign(p) * (zero ? -1 : 1) > 0 : l > 0,
+    // Only a product with ln(x) in it has to do with logarithms. Between powers, the higher one wins.
     why = {
       exp: `${z.first} beats every power of x`,
-      pow: zero ? 'x runs to 0 faster than ln(x) runs off' : 'Powers of x beat logarithms',
+      pow: l
+        ? zero
+          ? 'x runs to 0 faster than ln(x) runs off'
+          : 'Powers of x beat logarithms'
+        : zero
+          ? 'Near 0, the lower power of x wins'
+          : 'Far out, the higher power of x wins',
       log: 'ln(x) grows without end, but very slowly',
     }[wins]
   return { ...(grows ? I(sgn) : F(Z, sgn, 'known')), why }
@@ -1326,7 +1356,7 @@ function squeezeRule({ E, entry, seen, place, sides }) {
     h = ided(build(out)),
     low = look(h, place, sides).vals.every((V) => V.t === 'F' && V.s === 1),
     big = low ? h : fn('abs', h),
-    hi = M.is(1) ? big : mul(asNum(M), big),
+    hi = M.is(1) ? big : simple(mul(asNum(M), big)),
     range = { id: nid(), op: 'range', lo: neg(hi), a: n, hi },
     zero = ided({ ...Z, from: n.id }),
     after = replace(E, n.id, zero),
@@ -1419,24 +1449,25 @@ function commonRule({ E, entry, place, sides }) {
     }),
     numSum = ided(sum(top)),
     bottom = build({ sgn: 1, c: frac(lc), fs: [...lcd.values()].map(({ base, pow }) => ({ base, pow })) }),
-    all = ided(div(numSum, bottom))
-  tree =
-    n === S
-      ? replace(tree, S.id, all)
-      : replace(tree, n.id, ided(build(flat(replace(find(tree, n.id), S.id, all)))))
+    all = ided(div(numSum, bottom)),
+    // In a product, the fraction joins the other factors: (1/x − 1/(x + 1))x² is one fraction.
+    whole = n === S ? all : ided(build(flat(replace(find(tree, n.id), S.id, all))))
+  tree = replace(tree, n === S ? S.id : n.id, whole)
   steps.push({
     rule: 'Common denominator',
     says: `Give every term the same bottom, ${words(bottom)}, and put the tops together.`,
     tree,
   })
-  // Work out the top
+  // Work out the top. In a product, a 1 is not written: x + 1 − x times x² is just x².
   const done = ided(link(tidy(numSum), numSum))
   if (words(done) !== words(numSum))
     steps.push(
       step(
         'Common denominator',
         `Work out the top: ${words(numSum)} = ${words(done)}.`,
-        ided(replace(tree, numSum.id, done)),
+        n === S
+          ? ided(replace(tree, numSum.id, done))
+          : replace(tree, whole.id, ided(build(flat(replace(whole, numSum.id, done))))),
       ),
     )
   return steps
@@ -1449,7 +1480,11 @@ function oneFractionRule({ E, entry }) {
   const one = rebuild(n, build(flat(n)))
   if (key(one) === key(n)) return null
   return [
-    step('Common denominator', `Put it over one bottom: ${words(n)} = ${words(one)}.`, replace(E, n.id, one)),
+    step(
+      'Common denominator',
+      `Put it over one bottom: ${held(n.a)} · ${held(n.b)} = ${words(one)}.`,
+      replace(E, n.id, one),
+    ),
   ]
 }
 
@@ -1463,8 +1498,8 @@ function logRule({ E, entry }) {
   const sub1 = ided(fn('ln', build({ ...f, fs: sorted(f.fs) })))
   return [
     step(
-      'Known limit',
-      `A sum of logarithms is the logarithm of a product: ${words(n)} = ${words(sub1)}.`,
+      'Rewrite',
+      `A ${terms.some(({ w }) => w < 0) ? 'difference of logarithms is the logarithm of a quotient' : 'sum of logarithms is the logarithm of a product'}: ${words(n)} = ${words(sub1)}.`,
       replace(E, n.id, sub1),
     ),
   ]
@@ -1487,7 +1522,7 @@ function expRule({ E, entry, place }) {
     says = (u) =>
       `${words(u)} is the biggest in the bottom, so divide every term of the top and of the bottom by it.`,
     line = (u, a, b) => [
-      step('Divide by the highest power', says(u), replace(E, n.id, rebuild(n, div(a, b)))),
+      step('Divide by the highest power', says(u), replace(E, n.id, rebuild(n, isOne(b) ? a : div(a, b)))),
     ]
   if (!place.inf || n.op !== '/' || !['∞/∞', '0/0'].includes(entry.val.form)) return null
   const parts = [n.a, n.b].map((S) => sumTerms(S).map(({ w, t }) => expTerm(t, w))),
@@ -1516,9 +1551,10 @@ function expRule({ E, entry, place }) {
       [a, b] = [N, D].map((S) => ided(sum(S.map(part))))
     return line(pow(lead.b, lauTree(new Map([[1, lead.m]]))), a, b)
   }
-  // Other growing parts: every term over the biggest one at the bottom
+  // Other growing parts: every term over the biggest one at the bottom. A logarithm on the top is
+  // better left to L'Hospital's rule: ln(x + 1)/(x + 2) is a plain quotient, and 1/(x + 1) is what it needs.
   const found = growParts(n.b, place.inf)
-  if (!found) return null
+  if (!found || [...nodes(n.a)].some((u) => u.op === 'f' && ['ln', 'log'].includes(u.name))) return null
   const part = (S) => sum(sumTerms(S).map(({ w, t }) => [w, simple(div(t, found.lead.u))]))
   return line(found.lead.u, ...[n.a, n.b].map((S) => ided(part(S))))
 }
@@ -1543,16 +1579,26 @@ function deriveStep(E, n, top, bottom, intro, easier) {
   } catch {
     return null
   }
-  const next = simple(div(...d))
+  const raw = div(...d),
+    next = simple(raw)
   if (easier && easier(next)) return null
-  return [
-    step(
-      "L'Hospital's rule",
-      `${intro}: (${words(top)})′ = ${words(d[0])} and (${words(bottom)})′ = ${words(d[1])}.`,
-      replace(E, n.id, rebuild(n, link(next, n))),
-      { lh: true },
-    ),
-  ]
+  // The quotient of the slopes comes first. What cancels in it is a line of its own: that is often
+  // the very reason why the limit exists.
+  const after = rebuild(n, link(raw, n)),
+    done = cancel(flat(after)),
+    steps = [
+      step(
+        "L'Hospital's rule",
+        `${intro}: (${words(top)})′ = ${words(d[0])} and (${words(bottom)})′ = ${words(d[1])}.`,
+        replace(E, n.id, done.gone.length ? after : rebuild(n, link(next, n))),
+        { lh: true },
+      ),
+    ]
+  if (done.gone.length)
+    steps.push(
+      step('Cancel', cancels(done), replace(steps[0].tree, after.id, build(done.list)), { gone: done.gone }),
+    )
+  return steps
 }
 function lhRule({ E, entry, lh, place, sides }) {
   const n = entry.node,
@@ -1596,8 +1642,8 @@ function lhRule({ E, entry, lh, place, sides }) {
 const RULES = [
   cancelRule,
   powerRule,
-  factorRule,
   conjugateRule,
+  factorRule,
   logRule,
   commonRule,
   oneFractionRule,
@@ -1724,6 +1770,15 @@ const INF = { op: 'num', v: Infinity, name: '∞' },
   nothing = (l, r) =>
     `${split(l, r)}: ${[l, r].some((x) => x.phrase === 'has no values') ? 'both sides need values' : 'one number cannot be both'}, so there is no limit.`
 
+// Plugging in gives 1/0 or tan(π/2): there is no number at all.
+const noValue = (t) => {
+  try {
+    exact(t)
+  } catch (e) {
+    return e instanceof Cannot && ['zero', 'pole'].includes(e.message) && 'no value'
+  }
+}
+
 export function solve(tree, { at = '0', side = 'both', values = {}, text } = {}) {
   counter = 0
   const place = placeOf(at),
@@ -1752,9 +1807,12 @@ export function solve(tree, { at = '0', side = 'both', values = {}, text } = {})
         gone: more.gone ?? [],
       }
     if (more.join) line.join = more.join
-    // What plugging the place in gives, while that says nothing
+    // What plugging the place in gives, while that says nothing: 0/0 and the like, or no value at all
     const form =
-      line.lim && !place.inf && look(t, place, base.sides).entries.find((e) => e.val.t === 'X')?.val.form
+      line.lim &&
+      !place.inf &&
+      (look(t, place, base.sides).entries.find((e) => e.val.t === 'X')?.val.form ??
+        (!lines.length && noValue(subst(t, place))))
     if (form) line.test = { text: words(ided(subst(t, place))), form }
     lines.push(line)
     base.after = lines.length - 1
@@ -1779,8 +1837,12 @@ export function solve(tree, { at = '0', side = 'both', values = {}, text } = {})
       const V = memo.get(t.id)
       if (V?.t !== 'I' || kids(t).some((k) => memo.get(k.id)?.t === 'I')) continue
       const sign = (u, fallback) => memo.get(u.id)?.s ?? fallback
-      if (t.op === '/')
-        return `${far(s)}${words(t.b)} is ${tiny(sign(t.b, 0))}, so ${words(t)} is ${huge(V.s)}.${end(t, V)}`
+      if (t.op === '/') {
+        // The sign of the whole depends on the top as well, so it is named, unless it is 1.
+        const top = memo.get(t.a.id),
+          said = top?.t === 'F' && !isOne(t.a) ? `the top is ${hasX(t.a) ? 'near ' : ''}${words(top.v)} and ` : ''
+        return `${far(s)}${said}${words(t.b)} is ${tiny(sign(t.b, 0))}, so ${words(t)} is ${huge(V.s)}.${end(t, V)}`
+      }
       if (t.op === '^') return `${far(s)}${words(t.a)} is tiny, so ${words(t)} is ${huge(V.s)}.${end(t, V)}`
       if (t.op === 'f' && t.name === 'ln')
         return `${far(s)}${words(t.a)} is ${tiny(sign(t.a, 1))}, so its log is ${huge(V.s)}.${end(t, V)}`
@@ -1938,7 +2000,7 @@ export function solve(tree, { at = '0', side = 'both', values = {}, text } = {})
         `${words(node.a)} is ${below ? 'below' : 'above'} 0, so ${node.name === 'abs' ? `${words(node)} = ${words(by)}` : `${words(node)} is ${below ? 0 : 1}`}`,
       )
     }
-    return [t, `From the ${way(s)}, ${told.join(', and ')}.`]
+    return [t, `From the ${way(s)}, ${[...new Set(told)].join(', and ')}.`]
   }
   // Every side as a solution of its own, from the line where they part. `split` says how: the
   // sides get their own expression, or only one side is looked at because the other has no values.
@@ -1989,8 +2051,8 @@ export function solve(tree, { at = '0', side = 'both', values = {}, text } = {})
       if (gone) {
         E = emit(
           replace(E, gone.node.id, { ...Z, from: gone.node.id }),
-          'Cancel',
-          `${words(gone.node)} is 0 for every x.`,
+          'Rewrite',
+          `${words(gone.node)} is 0 for every x ${place.inf ? 'far out' : 'close to ' + place.text}.`,
           base,
         )
         continue
