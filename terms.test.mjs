@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { read, settle, compile } from './functions.mjs'
-import { terms, whole, shares, leader, race, power } from './terms.mjs'
+import { terms, whole, shares, leader, race, power, sizeOf, writeSize } from './terms.mjs'
 import { endOf, beyond, reachOf, crossingOf } from './reach.mjs'
 
 const tree = (text, values = {}) => {
@@ -61,7 +61,7 @@ test('the race has the same order as in a book', () => {
   assert.equal(order(58), 'eˣ x¹⁰ 2ˣ x² x √x ln x')
   assert.equal(order(59), 'eˣ 2ˣ x¹⁰ x² x √x ln x')
   assert.equal(order(1e4), 'eˣ 2ˣ x¹⁰ x² x √x ln x')
-  const at100 = Object.fromEntries(race(100, 3).map(({ name, digits }) => [name, power(digits)]))
+  const at100 = Object.fromEntries(race(100, Math.log10(3)).map(({ name, digits }) => [name, power(digits)]))
   assert.deepEqual(at100, {
     eˣ: '10⁴³',
     '2ˣ': '10³⁰',
@@ -74,6 +74,54 @@ test('the race has the same order as in a book', () => {
   })
   assert.equal(power(Infinity), '> 10¹⁰⁰⁰⁰⁰⁰')
   assert.equal(race(100, null).length, 7)
+  // A height below 1 has a power of ten as well, and the left end has its own names.
+  assert.equal(power(-48.4), '10⁻⁴⁹')
+  assert.equal(power(0.66), '< 10')
+  assert.deepEqual(
+    race(100, null, -1).map(({ name }) => name),
+    ['e⁻ˣ', '2⁻ˣ', 'x¹⁰', 'x²', '|x|', '√|x|', 'ln|x|'],
+  )
+  assert.equal(race(-100, null, -1)[0].digits, race(100, null)[0].digits)
+})
+test('at the left end, the terms are measured at the real x', () => {
+  const { bottom } = terms(tree('4/(1 + 3e^(−x))')),
+    [one, big] = shares(bottom, -10)
+  // 3e¹⁰ = 66,079 against 1
+  assert.ok(Math.abs(big - 66079.4 / 66080.4) < 1e-6 && one < 2e-5, `${one} ${big}`)
+  assert.equal(leader(bottom), 0)
+  assert.equal(leader(bottom, -1), 1)
+  // e^(−x) is too large for a computer at x = −1,000, but it still has its share.
+  assert.deepEqual(shares(bottom, -1000), [0, 1])
+  // The terms of √(x² + x) − x have the same sign at the left end, so they do not cancel there.
+  const roots = terms(tree('√(x² + x) − x')).top
+  assert.ok(shares(roots, -1e4).every((share) => Math.abs(share - 0.5) < 1e-3))
+  assert.ok(roots[0].f(-1e4) * roots[1].f(-1e4) > 0 && roots[0].f(1e4) * roots[1].f(1e4) < 0)
+})
+test('a size that a computer cannot hold is worked out in logarithms', () => {
+  const said = (text, x) => {
+    const size = sizeOf(tree(text), x)
+    return size && writeSize(size)
+  }
+  // Too small: a computer says 0
+  assert.equal(said('e^(−x)', 1000), '5.1·10⁻⁴³⁵')
+  assert.equal(said('x^10/2^x', 10000), '5·10⁻²⁹⁷¹')
+  assert.equal(said('2^x/3^x', 1000), '8.1·10⁻¹⁷⁷')
+  assert.equal(said('4/(1 + 3e^(−x))', -1000), '6.8·10⁻⁴³⁵')
+  assert.equal(said('e^x/x²', -1000), '5.1·10⁻⁴⁴¹')
+  // Too large: a computer says ∞, or NaN for ∞ ÷ ∞
+  assert.equal(said('3^x/2^x', 1000), '1.2·10¹⁷⁶')
+  assert.equal(said('e^(x²)', 1000), '3·10⁴³⁴²⁹⁴')
+  assert.equal(said('x^x', 1000), '10³⁰⁰⁰')
+  // A part that is far smaller than the other one does not count, and a height that fits is a number.
+  assert.equal(said('(e^x + 1)/(e^x − 1)', 1000), '1')
+  assert.equal(said('x·e^(−x)', 800), '2.9·10⁻³⁴⁵')
+  // Far out, even the digits of the logarithm are used up.
+  assert.equal(writeSize({ sign: 1, log: -1e12 }), '10⁻¹⁰⁰⁰⁰⁰⁰⁰⁰⁰⁰⁰⁰')
+  assert.equal(writeSize({ sign: -1, log: 434.5 }), '−3.2·10⁴³⁴')
+  // Where nothing can be said, nothing is: two large parts that cancel, and a pole.
+  assert.equal(said('x − ln(e^x + 1)', 1000), null)
+  assert.equal(said('1/(x − 1000)', 1000), null)
+  assert.equal(said('ln(x)', -5), null)
 })
 test('what a function does far out', () => {
   const kinds = (text, way = 1) => endOf(tree(text), way)

@@ -23,25 +23,25 @@ import {
   arrow,
   path,
   dot,
+  disc,
   text,
   tag,
+  tagWidth,
   handle,
 } from './paper.js'
 import { $, layer, formulaBox, put } from './lesson.js'
-import { heightAt } from './limits.mjs'
-import { endOf, beyond, reachOf, crossingOf } from './reach.mjs'
+import { careful, hasX, superscript } from './functions.mjs'
+import { beyond } from './reach.mjs'
 import { lies, grows, swings, tuned } from './samples.mjs'
-import { far as guesses } from './guesses.mjs'
-import { whole, shares, race, power } from './terms.mjs'
-import { place, termsOf, percent, drawTerms, drawRace } from './lanes.js'
-import { drawCurve } from './swings.js'
+import { writeSize } from './terms.mjs'
+import { place, drawTerms, drawRace } from './lanes.js'
+import { drawCurve, ribbonShare, wavesAt, swingOf } from './swings.js'
 import { program } from './farcode.js'
 import {
   known,
   now,
   settled,
   heights,
-  graph,
   drawn,
   dial,
   bindDial,
@@ -57,99 +57,30 @@ import {
   drawGuess,
   spare,
 } from './calculus.js'
-import { lim, written, brief, endless, exactly, digits, same } from './near.js'
+import { lim, written, brief, endless, same } from './near.js'
+import {
+  farOf,
+  stops,
+  round,
+  look,
+  film,
+  reading,
+  said,
+  digitsAt,
+  answerAt,
+  caption,
+  verdict,
+  asymptote,
+  slantName,
+  insight,
+  end,
+} from './farinfo.js'
+import { tasks } from './asks.js'
+
+export { farOf }
 
 const { abs, max, min, log10, sign, floor, ceil } = Math,
-  real = Number.isFinite,
-  stops = [10, 100, 1000, 10000],
-  // Every round has this many seconds: read the height, and then walk ten times farther.
-  round = 3
-
-// ── What is there to know ───────────────────────────────────────────────────
-// What f heads for at one end, and the straight line that it follows if there is no flat one
-let ends = {}
-export function farOf(s, way = s.way) {
-  const { id, own } = known(s)
-  if (ends.id !== id) ends = { id }
-  return (ends[way] ??= endOf(own, way))
-}
-// The straight line that f follows: x − 1, −2x or π/2·x + 1/2
-const slantName = ({ m, q }) => {
-  const word = (n) => (n.name && n.off === 0 ? n.name : small(n.value)),
-    top = m.value === 1 ? '' : m.value === -1 ? '−' : word(m) + (/^[−\d.]+$/.test(word(m)) ? '' : '·')
-  return `${top}x${q.value ? ` ${q.value < 0 ? '−' : '+'} ${word(q).replace('−', '')}` : ''}`
-}
-// The height at x. A computer has one for 1/0 as well, but there is none.
-const heightOf = (s, x) => {
-  if (!settled()) return now(s)(x)
-  const y = heightAt(known(s).own, x)
-  // Too small for a computer is 0, and that is no secret: x¹⁰/2ˣ at x = 10,000
-  return Number.isNaN(y) && known(s).f(x) === 0 ? 0 : y
-}
-const end = (way) => (way < 0 ? '−∞' : '∞')
-
-// ── The film ────────────────────────────────────────────────────────────────
-// The places that the film visits: x itself, and then ten times farther each time. Where the heights
-// get too large for a computer, the film ends sooner.
-function route(s) {
-  const { f } = known(s),
-    list = [s.far, ...stops.filter((x) => x > s.far * 1.001)],
-    n = list.findIndex((x) => !real(f(s.way * x)))
-  return n < 0 ? list : list.slice(0, n)
-}
-// The moment when the answer is there
-const answerAt = (n) => round * (n - 1) + 1.7
-// Where is x at this moment? `x` has three digits for people to read, and `exact` moves smoothly. The
-// answer is there once x is 1,000, or when the film has shown it.
-function look(s) {
-  const list = route(s),
-    n = list.length,
-    end = round * n
-  if (!s.t) return { list, x: s.far, exact: s.far, sure: farOf(s).kind === 'none' || s.far >= 1000, end }
-  let walk = log10(list[0])
-  list
-    .slice(1)
-    .forEach((x, i) => (walk += (log10(x) - log10(list[i])) * ease(s.t, round * i + 1.4, round * i + 2.8)))
-  const exact = 10 ** walk
-  return { list, x: +exact.toPrecision(3), exact, sure: s.t >= answerAt(n), end }
-}
-const film = (s) => ({ name: 'To infinity', end: farOf(s).kind === 'none' ? 0 : look(s).end })
-
-// ── Words ───────────────────────────────────────────────────────────────────
-const asymptote = ({ kind, value, name }) => `y = ${exactly({ kind, value, name })}`
-// What the curve does at the end that people look at
-function verdict(s) {
-  const found = farOf(s),
-    { kind, slant } = found
-  if (kind === 'number') return `The curve lies down on ${asymptote(found)}, its asymptote`
-  if (slant) return `No flat line, but the curve follows y = ${slantName(slant)}`
-  return {
-    up: 'The heights grow without end. No number is the limit',
-    down: 'The heights fall without end. No number is the limit',
-    wiggles: 'The heights never settle, so there is no limit',
-    none: found.torn ? 'f has heights on pieces only: no limit' : 'f has no heights on this side',
-    unsure: 'These heights settle too slowly to say where they go',
-  }[kind]
-}
-function caption(s) {
-  const { t } = s,
-    { list, x, sure } = look(s),
-    n = list.length,
-    i = floor(t / round),
-    phase = t - round * i,
-    box = {
-      number: 'However far x goes, the box gets flatter',
-      up: 'However far x goes, the box has no top',
-      down: 'However far x goes, the box has no bottom',
-      wiggles: 'However far x goes, the box stays as high',
-      unsure: 'The box changes, but very slowly',
-    }[farOf(s).kind]
-  if (sure) return verdict(s)
-  if (i < n - 1 && phase >= 1.4 && phase < 2.8) return i ? box : 'Ten times farther'
-  // From 2.8 on, x is at the next place. After the last reading, the box says it.
-  const here = min(n - 1, i + (phase >= 2.8))
-  return here && here === n - 1 && t - round * here > 1 ? box : `Read the height at x = ${place(s.way * x)}`
-}
+  real = Number.isFinite
 
 // ── The panel ───────────────────────────────────────────────────────────────
 // An example starts at x = 10 again, and brings its end with it.
@@ -172,7 +103,7 @@ export function openFar(s) {
         layer('race', 'Race', purple, s.lane === 'race'),
       tip: '',
       picture:
-        'The graph of f with labeled x- and y-axes. A point on the curve walks ten times farther each time, and a box beyond it holds all the heights that the curve still has.',
+        'The graph of f with labeled x- and y-axes. A point on the curve walks ten times farther each time, and a box beyond it holds all the heights that the curve still has. When the box is too flat to see, a lens shows it larger.',
       insight: insight(),
     }),
     panel: () => `<div id="numbers"></div>
@@ -217,10 +148,30 @@ function bind(s) {
   // An arrow key moves x by a tenth of its power of ten: 1 between 10 and 100, 10 between 100 and 1000.
   grips = handle('Place x', marks[1], move, () => 10 ** (floor(log10(s.far)) - 1))
 }
-// The gap is how far a height is from the limit, with three digits however small it is.
-const gap = (n) => (n === 0 ? '0' : small(+n.toPrecision(3), n < 1e-4 ? 4 : max(0, ceil(-log10(n)) + 2), 0))
-// How many times higher than the row above
-const times = (list, i) => (list[i] / list[i - 1] > 0 ? list[i] / list[i - 1] : NaN)
+// The gap is how far a height is from the limit, with three digits however small it is. Where the gap
+// is lost in the rounding of a computer, only a power of ten says how small it is.
+const gap = (n) =>
+  n === 0 ? '0' : small(+n.toPrecision(n >= 1000 ? 7 : 3), n < 1e-6 ? 4 : max(0, ceil(-log10(n)) + 2), 0)
+function gapOf(s, x, goal, { y, size, rough }) {
+  if (size) return !goal || size.log > 0 ? writeSize({ sign: size.sign && 1, log: size.log }) : gap(abs(goal))
+  if (!real(y)) return '—'
+  const { own } = known(s),
+    off = rough ? rough * abs(y) : careful(own)(x, Number.isInteger(x * 64) ? 0 : 2.3e-16 * abs(x))[1],
+    far = abs(y - goal)
+  if (!real(off)) return '—'
+  return far > 10 * off || !hasX(own) ? gap(far) : `&lt; 10${superscript(ceil(log10(10 * off)))}`
+}
+// How many times higher than the row above, as a number or a power of ten
+function times(above, row) {
+  const [a, b] = [above, row].map(({ y, size }) =>
+    size ? size : real(y) && y ? { sign: sign(y), log: log10(abs(y)) } : null,
+  )
+  if (!a || !b || a.sign * b.sign < 0) return ''
+  const by = b.log - a.log
+  return abs(by) < 7 ? small(+(10 ** by).toPrecision(3)) : writeSize({ sign: 1, log: by })
+}
+// A cell of the table: a number, the digits that are right in bold
+const cellOf = ({ y, size }, goal) => (size ? `<i>${writeSize(size)}</i>` : settling(y, goal))
 function update(s) {
   const { x, sure } = look(s),
     found = farOf(s),
@@ -237,7 +188,7 @@ function update(s) {
             : 'does not exist',
     // The third column comes with the answer: how close, or how fast it grows. Waves have none.
     third = !sure ? '' : kind === 'number' ? 'Gap' : endless[kind] ? 'Growth' : '',
-    heightsAt = stops.map((size) => heightOf(s, way * size))
+    seen = stops.map((size) => reading(s, way * size))
   put(
     '#numbers',
     formulaBox(`${lim(end(way))} f(x) <em style="color:${words[0]}">${answer}</em>`, 11 + answer.length),
@@ -253,7 +204,7 @@ function update(s) {
     height.innerHTML = !there
       ? ''
       : size
-        ? settling(heightsAt[i], kind === 'number' ? value : NaN)
+        ? cellOf(seen[i], kind === 'number' ? value : NaN)
         : `<b>${brief(found)}</b>`
     more.innerHTML =
       !there || !third
@@ -263,9 +214,9 @@ function update(s) {
             ? '<i>0</i>'
             : ''
           : kind === 'number'
-            ? `<i>${gap(abs(heightsAt[i] - value))}</i>`
-            : i && real(times(heightsAt, i))
-              ? `<i>× ${small(+times(heightsAt, i).toPrecision(3))}</i>`
+            ? `<i>${gapOf(s, way * size, value, seen[i])}</i>`
+            : i && times(seen[i - 1], seen[i])
+              ? `<i>× ${times(seen[i - 1], seen[i])}</i>`
               : ''
   })
   document
@@ -278,18 +229,17 @@ function update(s) {
   for (const name of ['terms', 'race']) $('#' + name).checked = s.lane === name
   // On a phone, the paper gets higher when there is something to show below the graph.
   $('#content .drawing').classList.toggle('deep', !!s.lane)
-  const h = heightOf(s, way * x),
-    at = place(way * x)
+  const here = reading(s, way * x),
+    at = place(way * x),
+    first = here.size
+      ? `f(${at}) ≈ ${writeSize(here.size)}`
+      : real(here.y)
+        ? `f(${at}) ${equals([here.y])} ${small(here.y)}`
+        : here.lost
+          ? `A computer cannot work out f(${at})`
+          : `f(${at}) has no value`
   return {
-    state: s.t
-      ? caption(s)
-      : sure
-        ? verdict(s)
-        : real(h)
-          ? `f(${at}) = ${small(h)}. But what happens beyond it?`
-          : abs(h) === Infinity
-            ? `f(${at}) is too large for a computer. But what happens beyond it?`
-            : `f(${at}) has no value. But what happens beyond it?`,
+    state: s.t ? caption(s) : sure ? verdict(s) : `${first}. But what happens beyond it?`,
     warn: sure && kind !== 'number',
     tip: 'Drag the point, or type x',
     code: farCode(s),
@@ -302,7 +252,7 @@ const across = (way, x) => (way > 0 ? [-0.2 * x, 1.22 * x] : [-1.22 * x, 0.2 * x
 // In y, the paper never comes closer. It holds the heights that the earlier places showed as well, so a
 // curve that settles lies flat on its line, and one that grows stays on the paper.
 let hulls = {}
-function sheetY(s, x) {
+function sheetY(s, x, box) {
   const f = now(s),
     { kind, value } = farOf(s),
     keep = settled(),
@@ -330,41 +280,64 @@ function sheetY(s, x) {
   for (const goal of [kind === 'number' && value, other.kind === 'number' && other.value])
     if (goal !== false && near(goal)) [low, high] = [min(low, goal), max(high, goal)]
   const air = (high - low) * 0.14,
-    // In the film, the slip of paper at the top needs room.
-    room = (66 / max(1, H - margins.top - margins.bottom - 66)) * (high - low + 2 * air) * ease(s.t, 0, 0.6)
-  return [low - air, high + air + room]
+    total = high - low + 2 * air,
+    paper = H - margins.top - margins.bottom,
+    // Under a lane, the paper is too low for a lens.
+    roomy = paper > 260,
+    // The lens comes in when the box is flatter than 10 pixels, and it is there at 4 pixels. A box that is
+    // only as high as the rounding of a computer needs none.
+    lens =
+      roomy && box && real(box[1] - box[0]) && box[1] - box[0] > 1e-12 * (1 + max(abs(box[0]), abs(box[1])))
+        ? 1 - ease(((box[1] - box[0]) / total) * paper, 4, 10)
+        : 0,
+    // In the film, the slip of paper at the top needs room, and the lens of a box that gets flat.
+    film = ease(s.t, 0, 0.6),
+    reserve = slipRoom * film + lensRoom() * max(lens, roomy && kind === 'number' && s.beyond ? film : 0)
+  return [[low - air, high + air + (reserve / max(1, paper - reserve)) * total], lens]
 }
+// The room that the slip of paper at the top and the lens need
+const slipRoom = 66,
+  lensRoom = () => (narrow() ? 96 : 112)
 export function drawFar(s) {
   const { top, bottom } = margins,
-    split = top + (H - top - bottom) * (narrow() ? 0.5 : 0.4),
+    // The race has eight rows, and they need more room than the terms.
+    split = top + (H - top - bottom) * (narrow() ? 0.5 : s.lane === 'race' ? 0.33 : 0.38),
     st = look(s)
   // The lower half comes first, so that the view of the upper one is the one that the hands use.
   if (s.lane)
-    lane('below', split + 22, bottom, () =>
-      s.lane === 'terms' ? drawTerms(s, st) : drawRace(s, st, heightOf(s, s.way * st.exact)),
+    lane('below', split + 12, bottom, () =>
+      s.lane === 'terms' ? drawTerms(s, st) : drawRace(s, st, digitsAt(s, s.way * st.exact)),
     )
-  lane('far', top, s.lane ? H - split + 16 : bottom, () => drawMain(s, st))
+  lane('far', top, s.lane ? H - split + 12 : bottom, () => drawMain(s, st))
 }
 function drawMain(s, st) {
   const f = now(s),
     found = farOf(s),
-    { kind, value } = found,
+    { kind } = found,
     { exact, sure } = st,
     way = s.way,
     there = drawn(),
-    here = way * exact
-  sheet(across(way, exact), sheetY(s, exact), { names: ['x', 'y'], film: s.t > 0 })
+    here = way * exact,
+    // Before the answer, the box knows only the heights that it has seen, and not what they head for.
+    box = s.beyond && kind !== 'none' ? beyond(f, exact, way, sure ? found : null) : null,
+    [yRange, lens] = sheetY(s, exact, box)
+  sheet(across(way, exact), yRange, { names: ['x', 'y'], film: s.t > 0, big: true })
   // The slip of paper at the top needs its place.
   if (s.t) cover(W / 2, margins.top + 30, W / 2, 26)
   const px = view.sx(here),
     ground = clamp(margins.top + 8, view.sy(0), H - margins.bottom - 4),
-    height = f(here),
-    py = clamp(margins.top + (s.t ? 58 : -6), view.sy(height), H - margins.bottom + 6),
+    // A height that a computer cannot hold is far above or below the paper, but it is a height.
+    size = settled() && !real(f(here)) ? reading(s, here).size : null,
+    height = size ? size.sign * 1e300 : f(here),
+    high = margins.top + (s.t ? 58 : -6),
+    low = H - margins.bottom + 6,
+    py = clamp(high, view.sy(height), low),
     out = real(height) ? sign(view.sy(height) - py) : 0,
     // The paper ends here, in the direction that x walks.
-    edge = way > 0 ? W : 0
-  const range = there && s.beyond && kind !== 'none' && beyond(f, exact, way, found)
-  if (range) drawBox(range, px, way)
+    edge = way > 0 ? W : 0,
+    waves = wavesAt(f, settled() ? `${known(s).id}|${way}` : '', exact, (x) => across(way, x)),
+    share = ribbonShare(waves)
+  if (there && box) drawBox(box, px, way, sure)
   if (there && real(height)) {
     line([px, ground], [px, py], marks[1], 1.6, { dash: [3, 6] })
     const tip = edge - way * 20
@@ -379,19 +352,38 @@ function drawMain(s, st) {
       4,
     )
   }
-  drawCurve(f, there)
+  const wave = drawCurve(f, there, share, waves)
   // In the film, the line starts to draw itself a little before the answer is there.
-  if (there && (sure || (s.t && s.t > answerAt(st.list.length) - 0.9))) drawGoals(s, found, st)
-  const free = there && (!s.t || s.t === st.end)
-  grips(free && real(height) ? [px, py] : null)
+  const goals =
+    there && (sure || (s.t && s.t > answerAt(st.list.length) - 0.9)) ? drawGoals(s, found, st) : null
+  // With a ribbon, the point is a bar from the lowest to the highest height of the waves. A ribbon that
+  // is thinner than a few pixels is no bar: the point is a point, and it has its height.
+  const [lowest, highest] = wave ? swingOf(f, here, (1.42 * exact) / waves) : [],
+    swing =
+      wave && real(lowest) ? { values: [highest, lowest], ends: [view.sy(highest), view.sy(lowest)] } : null,
+    bars = swing ? share * ease(swing.ends[1] - swing.ends[0], 6, 16) : 0,
+    bar = swing ? swing.ends.map((y) => clamp(high, py + (y - py) * bars, low)) : [py, py],
+    anchor = [px, (bar[0] + bar[1]) / 2],
+    free = there && (!s.t || s.t === st.end)
+  grips(free && real(height) ? anchor : null)
   if (!there) return
-  if (!free && real(height)) dot([px, py], marks[1])
-  if (real(height)) walkerLabels(s, st, px, py, out, ground)
+  if (real(height)) {
+    if (bars > 0.02) line([px, bar[0]], [px, bar[1]], marks[1], 6)
+    if (!free) dot(anchor, marks[1])
+    if (out) arrow([px, py - 24 * out], [px, py], marks[1], 2.6)
+  }
+  const spot = real(height)
+    ? walkerLabels(s, st, anchor, py, ground, bars, swing && { ...swing, bar }, lens)
+    : anchor
+  // The labels of the lines come after the labels of the point, so that they make room.
+  goals?.()
+  if (box && lens > 0.01) drawLens(s, st, box, [px, py], lens, waves)
   drawGuess(s, spare(view.sx(here)))
-  if (s.t) drawSlip(s, st, px, py)
+  if (s.t) drawSlip(s, st, spot)
 }
-// The teal box: all heights beyond x. Where it goes on without end, it fades out.
-function drawBox([low, high], px, way) {
+// The teal box: all heights beyond x. Where it goes on without end, it fades out. Its arrows are there
+// when the answer is.
+function drawBox([low, high], px, way, sure) {
   const [top, bottom] = [margins.top, H - margins.bottom],
     [yh, yl] = [high, low].map((y) => clamp(-1e4, view.sy(y), 1e4)),
     [up, down] = [yh < top, yl > bottom],
@@ -423,24 +415,114 @@ function drawBox([low, high], px, way) {
   )
   // The arrow is at the far end of the box, away from the labels.
   const sideways = way > 0 ? W - 26 : 26
-  if (up) arrow([sideways, top + 70], [sideways, top + 40], marks[1], 2.6)
-  if (down) arrow([sideways, bottom - 70], [sideways, bottom - 40], marks[1], 2.6)
+  if (sure && up) arrow([sideways, top + 70], [sideways, top + 40], marks[1], 2.6)
+  if (sure && down) arrow([sideways, bottom - 70], [sideways, bottom - 40], marks[1], 2.6)
 }
-// Labels stay inside the paper, because a place at its edge would be cut off.
-const inside = (places) => {
-  const fits = places.filter(([, y]) => y > margins.top + 16 && y < H - margins.bottom - 14)
-  return fits.length ? fits : places
-}
-// A label that has to be there, or one that is left out where there is no room
-const mark = (string, color, places, alpha = 1, spare = false) => {
+// A magnifier for the box, when it has become too flat to see: the same heights, many times higher. The
+// box is always about as high here, so what changes is how strong the magnifier has to be: ten times
+// flatter needs ten times more. The numbers stand still while x walks.
+function drawLens(s, st, [low, high], [px, py], alpha, waves) {
+  const way = s.way,
+    f = now(s),
+    found = farOf(s),
+    phone = narrow(),
+    [wide, tall] = phone ? [206, 84] : [216, 94],
+    left = way > 0 ? W - 10 - wide : 10,
+    top = margins.top + slipRoom * ease(s.t, 0, 0.6) + 6,
+    [x0, x1, y0, y1] = [left + 12, left + wide - 12, top + 31, top + tall - 10],
+    pad = (high - low) * 0.35,
+    // How many pixels one unit of height has here, and what it is on the paper
+    scale = (y1 - y0) / (high - low + 2 * pad),
+    toY = (v) => y1 - (v - (low - pad)) * scale,
+    here = way * st.exact,
+    edge = way > 0 ? view.ix(W) : view.ix(0),
+    toX = (x) => x0 + ((x - here) / (edge - here)) * (x1 - x0),
+    magnify = scale / view.scale[1],
+    // The numbers wait until x has come to rest, and the lens is as see-through as the box is high.
+    nearest = stops.reduce((best, stop) => min(best, abs(log10(st.exact / stop))), 1),
+    still = s.t ? 1 - ease(nearest, 0.02, 0.12) : 1,
+    sure = st.sure
   ctx.save()
-  ctx.globalAlpha *= alpha
-  if (spare) inside(places).some(([x, y, align]) => tag(string, x, y, color, align, true))
-  else label(string, color, inside(places))
+  ctx.globalAlpha *= ease(alpha, 0.15, 0.7)
+  // The two lines from the lens down to the box say which one it magnifies.
+  const down = [view.sx(here), py]
+  for (const [corner, end] of [
+    [left, down],
+    [left + wide, [way > 0 ? W : 0, py]],
+  ])
+    line([corner, top + tall], end, marks[1] + '70', 1.2, { dash: [3, 4] })
+  ctx.beginPath()
+  ctx.roundRect(left, top, wide, tall, 10)
+  ctx.fillStyle = '#fffffff5'
+  ctx.fill()
+  ctx.strokeStyle = tints[2].slice(0, 7)
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+  cover(left + wide / 2, top + tall / 2, wide / 2 + 6, tall / 2 + 6)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x0, y0 - 3, x1 - x0, y1 - y0 + 6)
+  ctx.clip()
+  const [a, b] = [toX(here), toX(edge)].sort((m, n) => m - n)
+  path(
+    [
+      [a, toY(high)],
+      [b, toY(high)],
+      [b, toY(low)],
+      [a, toY(low)],
+    ],
+    marks[1],
+    1.6,
+    { fill: tints[1] + 'b0' },
+  )
+  if (sure && found.kind === 'number')
+    line([a, toY(found.value)], [b, toY(found.value)], marks[0], 2, { dash: [6, 5] })
+  // The curve inside the box, unless it swings too fast to follow
+  if (waves < 12) {
+    const points = Array.from({ length: 60 }, (_, i) => here + ((edge - here) * i) / 59)
+      .map((x) => [toX(x), toY(f(x))])
+      .filter(([, y]) => real(y))
+    if (points.length > 1) path(points, purple, 2.6)
+  }
+  ctx.restore()
+  ctx.save()
+  ctx.globalAlpha *= still
+  text('× ' + place(+magnify.toPrecision(2)), left + 14, top + 16, {
+    size: 16,
+    weight: 800,
+    color: purple,
+    align: 'left',
+  })
+  text(`box ${small(+(high - low).toPrecision(3), 6, 0)} high`, left + wide - 12, top + 16, {
+    size: 13,
+    weight: 640,
+    color: words[1],
+    align: 'right',
+  })
+  ctx.restore()
   ctx.restore()
 }
+
+// A label with a place of its own, a little see-through if need be. It never looks for a free place, so
+// it never jumps from one to another.
+function note(string, x, y, color, align = 'center', alpha = 1) {
+  if (alpha <= 0.01) return
+  ctx.save()
+  ctx.globalAlpha *= alpha
+  tag(string, x, y, color, align)
+  ctx.restore()
+}
+// Where the middle of a label is, after the paper has pushed it back inside
+const middle = (string, x, y, align) => {
+  const wide = tagWidth(string),
+    left = clamp(8, x - wide * { left: 0, center: 0.5, right: 1 }[align], W - wide - 8)
+  return [left + wide / 2, y]
+}
+// 3 and −1,000 and 0.0005 for the ends of a ribbon
+const plainly = (y) => (y && abs(y) < 1e-3 ? small(+y.toPrecision(2), 4, 0) : place(+y.toPrecision(2)))
 // The line that the heights head for, drawn from the y-axis out to where x is walking. If the other end
-// has another flat line, it is there in pale gray, on the other side of the y-axis.
+// has another flat line, it is there in pale gray, on the other side of the y-axis. The result writes
+// the labels of the lines, because they have to find room next to everything else.
 function drawGoals(s, found, st) {
   const { kind, value, slant } = found,
     way = s.way,
@@ -451,14 +533,26 @@ function drawGoals(s, found, st) {
     axis = view.sx(0),
     [edge, back] = way > 0 ? [W, 0] : [0, W],
     out = (to) => [axis, axis + (to - axis) * grow],
-    y = slant ? (x) => slant.m.value * x + slant.q.value : () => value
+    y = slant ? (x) => slant.m.value * x + slant.q.value : () => value,
+    other = farOf(s, -way),
+    pale = kind !== 'none' && other.kind === 'number' && !(kind === 'number' && same(other.value, value))
   if (kind === 'number' || slant) {
     const [from, to] = out(edge)
     line([from, view.sy(y(view.ix(from)))], [to, view.sy(y(view.ix(to)))], marks[0], 2, { dash: [7, 6] })
+    // While the line draws itself, its tip is a small orange dot, like a pen.
+    if (s.t && grow > 0 && grow < 1) disc([to, view.sy(y(view.ix(to)))], 5, marks[0], '#fff', 2)
+  }
+  if (pale) {
+    const level = view.sy(other.value),
+      [from, to] = out(back)
+    line([from, level], [to, level], gray + '66', 1.6, { dash: [4, 6] })
+  }
+  return () => {
+    if (!fade) return
     // The label sits where the curve is not: on the side where x started
-    if (fade)
+    if (kind === 'number' || slant)
       mark(
-        slant ? `y = ${slantName(slant)}` : asymptote(found),
+        slant ? slantName(slant) : asymptote(found),
         words[0],
         [0.28, 0.5, 0.2].flatMap((share) => {
           const px = axis + share * (edge - axis)
@@ -466,60 +560,87 @@ function drawGoals(s, found, st) {
         }),
         fade,
       )
-  }
-  const other = farOf(s, -way)
-  if (kind !== 'none' && other.kind === 'number' && !(kind === 'number' && same(other.value, value))) {
-    const level = view.sy(other.value),
-      [from, to] = out(back)
-    line([from, level], [to, level], gray + '66', 1.6, { dash: [4, 6] })
-    if (fade)
+    if (pale)
       mark(
         `${asymptote(other)} at the other end`,
         gray,
         [0.5, 0.3].flatMap((share) =>
-          [-26, 26].map((dy) => [axis + share * (back - axis), level + dy, 'center']),
+          [-26, 26].map((dy) => [axis + share * (back - axis), view.sy(other.value) + dy, 'center']),
         ),
         fade,
       )
   }
 }
-// The values at the point: its x on the axis, and its height
-function walkerLabels(s, st, px, py, out, ground) {
+// Labels stay inside the paper, because a place at its edge would be cut off.
+const inside = (places) => {
+  const fits = places.filter(([, y]) => y > margins.top + 16 && y < H - margins.bottom - 14)
+  return fits.length ? fits : places
+}
+// A label that has to be there, or one that is left out where there is no room
+const mark = (string, color, places, alpha = 1) => {
+  ctx.save()
+  ctx.globalAlpha *= alpha
+  label(string, color, inside(places))
+  ctx.restore()
+}
+// The values at the point: its x next to the axis, and its height next to the point, or the lowest and the
+// highest height next to a ribbon. Every one has its place for the whole film. Only where the place
+// would cover the slip at the top or the bottom of the paper, it slides to the other side, in a smooth way.
+// The result is the middle of the label of the height, where its number starts to fly.
+function walkerLabels(s, st, [px, ay], py, ground, share, ribbon, lens) {
   const way = s.way,
     { kind, value } = farOf(s),
     shown = way * st.x,
-    low = ground > H - margins.bottom - 40 ? -1 : 1
-  if (out) arrow([px, py - 24 * out], [px, py], marks[1], 2.6)
-  // The place of x is below the axis, or above it. The height stands beside the point, first on the
-  // side of the box, and then on the other side.
-  mark(
-    `x = ${place(shown)}`,
-    words[1],
-    [0, 70, 140].flatMap((aside) =>
-      [40, 66, 92].flatMap((dy) =>
-        [dy * low, -dy * low].map((down) => [px - way * aside, ground + down, 'center']),
-      ),
-    ),
-    1,
-    // In a film, the caption says where x is, so a crowded picture can do without.
-    s.t > 0,
-  )
-  mark(
-    digits(heightOf(s, shown), kind === 'number' ? value : NaN),
-    words[1],
-    [1, -1].flatMap((side) =>
-      [-30, 30, 0, -58, 58, -86, 86].map((dy) => [
-        px + side * way * 16,
-        py + dy,
-        side * way > 0 ? 'left' : 'right',
-      ]),
-    ),
-    1,
-    true,
-  )
+    bottom = H - margins.bottom,
+    below = margins.top + (s.t ? 58 : -6),
+    // A lens at the top is as good as the slip: the labels stay below it.
+    top =
+      below +
+      max(0, margins.top + slipRoom * ease(s.t, 0, 0.6) + (narrow() ? 70 : 80) - below) *
+        ease(lens, 0.15, 0.7),
+    // The labels with heights stand on the side of the point where x walks, as long as there is room for
+    // them. On a phone there is none, and they stand on the other side.
+    toward = (way > 0 ? W - px : px) >= 96 ? way : -way,
+    side = toward > 0 ? 'left' : 'right',
+    where = spots({ py, ground, top, bottom, lane: !!s.lane, narrow: narrow() }),
+    text = said(s, shown, kind === 'number' ? value : NaN),
+    name = `x = ${place(shown)}`
+  // Next to the dashed line, when x is above the axis and the point is below it. In a film, the caption
+  // says where x is, so a phone can do without.
+  if (!(narrow() && s.t))
+    note(name, px - way * (tagWidth(name) / 2 + 14) * where.other, where.under, words[1])
+  // The height of the point is there until the ribbon has half come in, and then the two ends take over.
+  note(text, px + toward * 12, where.above, words[1], side, 1 - ease(share, 0.1, 0.5))
+  if (ribbon) {
+    const { values, bar } = ribbon,
+      late = ease(share, 0.5, 0.9)
+    note(plainly(values[0]), px + toward * 12, max(bar[0] - 22, top + 12), words[1], side, late)
+    note(plainly(values[1]), px + toward * 12, min(bar[1] + 22, bottom - 4), words[1], side, late)
+  }
+  return share > 0.3 ? [px, ay] : middle(text, px + toward * 12, where.above, side)
+}
+// Where the labels of the point stand: `under` is the middle of the label with x, `other` how far it has
+// moved next to the dashed line, and `above` is the middle of the label with the height. They depend on
+// the place of the point in a smooth way, so that no label jumps from one place to another. A point below
+// the axis has x on the other side, and so has an axis with no room below it. The height is above the
+// point, but below it where the point is at the top of the paper or below the axis.
+export function spots({ py, ground, top, bottom, lane, narrow }) {
+  // The lowest place for the middle of a label: the paper fades out under the captions, and a lane ends.
+  const limit = bottom + (lane ? 2 : narrow ? 0 : 12),
+    other = max(ease(py - ground, 8, 34), 1 - ease(limit - (ground + 26), 0, 14)),
+    low = min(ground + 40, limit),
+    // The point is at the top of the paper, or it is below the axis: its height goes below it.
+    below = max(ease(py - ground, 8, 34), 1 - ease(py, top + 60, top + 90)),
+    // Where x stands above the axis, the height stays above that.
+    over = py - 30 + (min(py - 30, ground - 64) - (py - 30)) * other
+  return {
+    other,
+    under: low - (low - (ground - 22)) * other,
+    above: over + (py + 30 - over) * below,
+  }
 }
 // The heights that were read, round after round, on their way to the limit in the middle
-function drawSlip(s, st, px, py) {
+function drawSlip(s, st, spot) {
   const { t } = s,
     { list } = st,
     { kind, value, name } = farOf(s),
@@ -533,7 +654,7 @@ function drawSlip(s, st, px, py) {
     done = t >= answerAt(list.length),
     numbers = list.slice(from).map((x, k) => ({
       i: k + from,
-      text: digits(heightOf(s, way * x), kind === 'number' ? value : NaN),
+      text: said(s, way * x, kind === 'number' ? value : NaN),
       color: words[1],
       on: +(t >= round * (k + from) + 0.95),
     })),
@@ -547,186 +668,11 @@ function drawSlip(s, st, px, py) {
     const [x, y] = spots[k]
     if (part.middle) {
       if (!done) text('?', x, y + 1, { color: words[0] })
-      const start = kind === 'number' ? at(way * list.at(-1), value) : [px, py]
+      const start = kind === 'number' ? at(way * list.at(-1), value) : spot
       fly(result, start, [x, y], (t - answerAt(list.length) + 0.6) / 0.6, words[0])
-    } else if (part.i !== undefined)
-      fly(part.text, [px, py], [x, y], (t - round * part.i - 0.35) / 0.6, words[1])
+    } else if (part.i !== undefined) fly(part.text, spot, [x, y], (t - round * part.i - 0.35) / 0.6, words[1])
   })
 }
 
-// ── Questions ───────────────────────────────────────────────────────────────
-// Is this the same function as the text of an example?
-const reads = (s, example) => s.text.replace(/\s|·/g, '') === example.replace(/\s|·/g, '')
-// The answers to choose from: those of an example, or some for a function that somebody has typed
-function answers(s) {
-  const example = [...lies, ...grows, ...swings, ...tuned].find(
-    ({ text, way = 1, a = s.a, b = s.b, k = s.k }) =>
-      reads(s, text) && way === s.way && a === s.a && b === s.b && k === s.k,
-  )
-  return (example && guesses[example.text + (s.way < 0 ? ' −∞' : '')]) || plain(s)
-}
-function plain(s) {
-  const found = farOf(s),
-    { kind, value, name } = found,
-    spot = s.way * 1000,
-    look = `At x = ${place(spot)} the height is ${digits(heightOf(s, spot), kind === 'number' ? value : NaN)}.`
-  if (kind === 'number') {
-    // A question needs an answer that people can find.
-    if (!name && equals([value]) === '≈') return null
-    const other = abs(value) < 1e-9 ? 1 : 0
-    return [
-      [exactly(found), `${look} The heights stay close to that.`, true],
-      [String(other), `${look} That is not close to ${other}.`],
-    ]
-      .sort(([a], [b]) => (a === String(other) ? other : value) - (b === String(other) ? other : value))
-      .concat([
-        ['∞', `${look} The heights do not grow without end.`],
-        ['no limit', `${look} The heights settle, so there is a limit.`],
-      ])
-  }
-  if (kind === 'up' || kind === 'down')
-    return [
-      ['0', `${look} That is far from 0.`],
-      ['∞', look + (kind === 'up' ? ' It goes on like that.' : ' It is going down.'), kind === 'up'],
-      ['−∞', look + (kind === 'down' ? ' It goes on like that.' : ' It is going up.'), kind === 'down'],
-    ]
-  return kind === 'wiggles'
-    ? [
-        ['0', 'The heights may come past 0, but they never stay there.'],
-        ['no limit', 'However far x goes, the heights go up and down.', true],
-      ]
-    : null
-}
-// How far out x must be, and where the curve crosses its flat line: both depend only on the function.
-let reaches = {}
-const reached = (s) => {
-  const key = [known(s).id, s.way].join('|')
-  if (!(key in reaches)) {
-    if (Object.keys(reaches).length > 40) reaches = {}
-    reaches[key] = reachOf(known(s).f, s.way, farOf(s))
-  }
-  return reaches[key]
-}
-// Up to three digits, but never less than the number itself
-const upTo = (n) => {
-  const q = 10 ** (floor(log10(n)) - 2)
-  return +(ceil(n / q - 1e-6) * q).toPrecision(3)
-}
-// Where f crosses its own flat line, if that happens once and people can reach the place
-let crossings = {}
-function crossing(s) {
-  const { id } = known(s)
-  if (crossings.id !== id) crossings = { id, hit: crossingOf(known(s).f, (way) => farOf(s, way)) }
-  return crossings.hit
-}
-// The top and the bottom, as far as they have more than one term
-const splits = (s) => {
-  const { top, bottom } = termsOf(s)
-  return (
-    bottom
-      ? [
-          ['the top', top],
-          ['the bottom', bottom],
-        ]
-      : [['f(x)', top]]
-  ).filter(([, list]) => list.length > 1)
-}
-// Where the visitor was when somebody asked about the other end
-let first = {}
-const tasks = [
-  {
-    first: true,
-    when: (s) => !!answers(s),
-    says: (s) => `As x → ${end(s.way)}, what does f(x) head for?`,
-    chips: answers,
-  },
-  {
-    when: (s) => reached(s) > 20 && reached(s) <= 1e5,
-    says: () => 'How far out must x be, so that the curve stays within 0.01 of its limit from there on?',
-    done: (s) =>
-      look(s).x >= reached(s) * (1 - 1e-6) &&
-      `From x = ${place(upTo(reached(s)))} on, every height is within 0.01 of ${small(farOf(s).value)}. A smaller gap needs a larger x, but there always is one.`,
-    solve: (s) => ({ far: upTo(reached(s)) }),
-  },
-  {
-    when: (s) => [1, -1].some((way) => farOf(s, way).kind === 'number'),
-    says: (s) => `Switch to x → ${end(-s.way)}. Does the curve lie down on the same line?`,
-    start: (s) => (first = { id: known(s).id, way: s.way }),
-    done: (s) => {
-      if (first.id !== known(s).id || s.way === first.way) return false
-      const [a, b] = [1, -1].map((way) => farOf(s, way))
-      return a.kind === 'number' && b.kind === 'number'
-        ? abs(a.value - b.value) < 1e-9 * (1 + abs(a.value))
-          ? `Yes: ${asymptote(a)} at both ends.`
-          : `No: ${asymptote(a)} on the right, but ${asymptote(b)} on the left. Two asymptotes.`
-        : `No. ${a.kind === 'number' ? `On the right it lies down on ${asymptote(a)}` : `On the left it lies down on ${asymptote(b)}`}, but the other end has no flat line.`
-    },
-    solve: (s) => ({ way: -s.way }),
-  },
-  {
-    when: (s) => {
-      const t = termsOf(s)
-      return !whole(t) && [t.top, t.bottom].every((list) => !list || max(...shares(list, 1000)) > 0.9)
-    },
-    says: (s) =>
-      `Turn on Terms and go to x = ${place(s.way * 1000)}. Which term is almost all of ${splits(s)[0][0]}?`,
-    done: (s) =>
-      s.lane === 'terms' &&
-      look(s).x >= 1000 &&
-      splits(s)
-        .map(([name, list]) => {
-          const p = shares(list, 1000)
-          return `${list[p.indexOf(max(...p))].label} makes up ${percent(max(...p))} of ${name}`
-        })
-        .join(', and ') + '. The other terms turn to dust, so only the leading terms count.',
-    solve: () => ({ lane: 'terms', far: 1000 }),
-  },
-  {
-    says: (s) => `Turn on Race and go to x = ${place(s.way * 100)}. Who is in front?`,
-    done: (s) => {
-      if (s.lane !== 'race' || look(s).x < 100) return false
-      const list = race(look(s).x, heightOf(s, s.way * look(s).x)).toSorted((a, b) => b.digits - a.digits),
-        [one, two, three] = list.map(
-          ({ name, digits }) => `${name === 'f' ? 'Your f' : name} has ${power(digits)}`,
-        )
-      return `${one}, then ${two}, and ${three}. At x = 10, x¹⁰ was in front. A power of x never keeps up with eˣ.`
-    },
-    solve: () => ({ lane: 'race', far: 100 }),
-  },
-  {
-    when: (s) => crossing(s) !== null,
-    says: (s) => {
-      const way = sign(crossing(s)),
-        { value } = farOf(s, way)
-      return `This curve crosses its own line y = ${small(value)} once. At which x?`
-    },
-    done: (s) => {
-      const x = crossing(s)
-      return (
-        s.way === sign(x) &&
-        abs(look(s).x - abs(x)) <= max(0.3, 0.03 * abs(x)) &&
-        `At x = ${small(x)} the curve crosses its asymptote. That is fine: only the far end counts.`
-      )
-    },
-    solve: (s) => ({ way: sign(crossing(s)), far: +abs(crossing(s)).toPrecision(3) }),
-  },
-  {
-    says: () => 'Type a function whose curve lies down on y = 5.',
-    done: (s) => {
-      const { kind, value } = farOf(s)
-      return (
-        kind === 'number' &&
-        abs(value - 5) < 1e-9 &&
-        `Yes: its heights come as close to 5 as you like, so y = 5 is its asymptote.`
-      )
-    },
-    solve: () => ({ text: '5x/(x + 1)', own: true }),
-  },
-]
-
 // ── Python ──────────────────────────────────────────────────────────────────
 export const farCode = (s) => program(s, farOf(s))
-
-// ── The text below the lesson ───────────────────────────────────────────────
-const insight = () =>
-  `<h2>Where is the curve heading when x gets huge?</h2><p>Nobody arrives at infinity. <strong>∞</strong> is no place on the number line, it is a direction: farther and farther. So <span class="math">x → ∞</span> asks what the curve does <em>beyond</em> x, however far x is. Take x = 10, then 100, then 1,000, and read the height each time. The teal box holds all the heights that the curve still has beyond x. In the first picture it is 0.38 high at x = 10, and only 0.002 high at x = 1,000. It gets flatter and flatter, and the curve lies down on the line y = 3. That line is a <strong>horizontal asymptote</strong>, and 3 is the limit.</p><p>Three things can happen beyond x. The box gets flatter and flatter: the heights settle, and there is a limit. Or the box stays as high, like for <span class="math">sin(x)</span>: the heights never settle, and there is no limit. Or the box has no top, like for <span class="math">x²</span> and even <span class="math">ln(x)</span>. People write <span class="math">lim f(x) = ∞</span>, but ∞ is not a number. It only says how the limit fails. A curve may cross its asymptote, even again and again. The first example does it once, at x = −8. Only the far end counts.</p><p>Why do only the leading terms count? In <span class="math">(3x² + 2x + 1)/(x² − 5)</span>, the term 3x² is 93.5 % of the top at x = 10, and 99.9 % at x = 1,000. The rest turns to dust, so f behaves like 3x²/x² = 3. That is the rule "divide by the highest power", and a fraction of polynomials has three cases: a higher power on the bottom gives 0, the same power gives the ratio of the leading numbers, and a higher power on the top gives ∞. With exactly one more power, the curve follows a slanted line. The rule fails when the big terms cancel: <span class="math">√(x² + x) − x</span> has two terms of 50 % each, and its limit 1/2 hides in their small difference.</p><p>Some functions win the race. Every power of x beats ln(x), and eˣ beats every power. At x = 10, x¹⁰ is in front. At x = 35.8, eˣ passes it for good. That is why <span class="math">x²/eˣ → 0</span>. In the AP course (Topic 1.15), limits at infinity describe end behavior, and limits compare how fast functions grow.</p><p>A computer keeps about 16 digits and cannot write numbers above 10³⁰⁸. So eˣ is out of numbers at x = 710. At x = 10¹⁶ it even says that √(x² + x) − x is 2, although the limit is 1/2. This page checks how many digits are still good, and it says so when it cannot tell.</p>`

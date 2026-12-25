@@ -152,7 +152,7 @@ Before the page shows a solution, it compares it with the numbers from the first
 
 ### Far away
 
-In **Infinity and beyond**, x walks away: 10, 100, 1,000, 10,000. [`reach.mjs`](../reach.mjs) finds the lowest and the highest height that the curve still has beyond x. The film draws them as a box. When the box gets flatter and flatter, the curve has a limit.
+In **To Infinity and Beyond**, x walks away: 10, 100, 1,000, 10,000. [`reach.mjs`](../reach.mjs) finds the lowest and the highest height that the curve still has beyond x. The film draws them as a box. When the box gets flatter and flatter, the curve has a limit.
 
 [`terms.mjs`](../terms.mjs) splits a function into its terms and works out how much each of them counts at x. It works with logarithms, so it can also compare numbers with thousands of digits.
 

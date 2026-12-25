@@ -192,7 +192,7 @@ const modules = {
       { id: 'rules', name: 'Rules', icon: 'laws', open: openLaws, draw: drawLaws, code: lawsCode },
       {
         id: 'infinity',
-        name: 'Infinity and beyond',
+        name: 'To Infinity and Beyond',
         icon: 'far',
         open: openFar,
         draw: drawFar,
