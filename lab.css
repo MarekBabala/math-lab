@@ -2369,6 +2369,23 @@ dialog h3 {
     padding-inline: 14px;
   }
 }
+/* In "Infinity and beyond", two ends and three layers do not fit beside the round buttons. The layers
+   follow the ends in one row, and what does not fit goes to the second row with the round buttons. */
+@media (min-width: 761px) and (max-width: 1120px) {
+  .draw-tools:has([data-way]) {
+    flex-wrap: wrap;
+  }
+  .draw-tools:has([data-way]) .tools {
+    display: contents;
+  }
+  .draw-tools:has([data-way]) .layer {
+    order: 1;
+  }
+  .draw-tools:has([data-way]) .sq {
+    order: 2;
+    align-self: center;
+  }
+}
 /* The menu slides in from the side. */
 @media (max-width: 1120px) {
   .app {

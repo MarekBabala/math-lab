@@ -150,7 +150,7 @@ export function lane(name, top, bottom, draw) {
 export function sheet(
   [x0, x1],
   [y0, y1],
-  { equal = false, axes = true, names, cell, room = margins, film = false, end = W } = {},
+  { equal = false, axes = true, names, cell, room = margins, film = false, end = W, big = false } = {},
 ) {
   const { side, top, bottom } = room
   const wide = end - 2 * side,
@@ -173,12 +173,17 @@ export function sheet(
     y = equal ? x : gap(sy)
   dots(x, y)
   if (!axes) return
-  const across = (room) => ticks(spread(x, sx, room), view.ix(0), view.ix(end)),
+  const across = (room) => ticks(spread(x, sx, room), view.ix(0), view.ix(end), big),
     list = across()
   // Long numbers such as −0.001 need more room beside each other.
   ctx.font = small
   const long = Math.max(0, ...list.map(([, label]) => ctx.measureText(label).width))
-  drawAxes(long > 33 ? across(long + 12) : list, ticks(spread(y, sy), view.iy(H), view.iy(0)), names, end)
+  drawAxes(
+    long > 33 ? across(long + 12) : list,
+    ticks(spread(y, sy), view.iy(H), view.iy(0), big),
+    names,
+    end,
+  )
 }
 // Glide to a new scale instead of jumping. Hold still while a handle is held.
 function glide(goal) {
@@ -219,12 +224,30 @@ const first = (low, step) => {
   const i = Math.ceil(low / step)
   return Number.isSafeInteger(i) ? i : Infinity
 }
-export function ticks(step, low, high) {
+// `big` is for axes that go very far out: 1,000 with a comma, and a power of ten from a million on.
+export function ticks(step, low, high, big = false) {
   const list = [],
     digits = Math.max(4, Math.ceil(-Math.log10(step)))
-  for (let i = first(low, step); i * step <= high; i++)
-    list.push([i * step, tidy(+(i * step).toFixed(digits))])
+  for (let i = first(low, step); i * step <= high; i++) {
+    // Far out, the product of a whole number and a step has noise in its last digits.
+    const n = Math.abs(i * step) < 1e15 ? +(i * step).toFixed(digits) : +(i * step).toPrecision(12)
+    list.push([i * step, big && Math.abs(n) >= 1e3 ? grouped(n) : tidy(n)])
+  }
   return list
+}
+// 10,000 and 2,500 for numbers below a million, and 10⁶ or 2.5·10⁹ above. The sign is a real minus.
+export function grouped(n) {
+  if (Math.abs(n) < 1e6)
+    return String(n)
+      .replace(/^-?\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, ','))
+      .replace('-', '−')
+  const [head, power] = (+n.toPrecision(6)).toExponential().split('e')
+  return (
+    (n < 0 ? '−' : '') +
+    (Math.abs(+head) === 1 ? '' : head.replace('-', '') + '·') +
+    '10' +
+    superscript(+power)
+  )
 }
 // Numbers of an axis: −3 with a real minus sign, and 2·10³¹ for what JavaScript writes as 2e+31
 const tidy = (n) =>

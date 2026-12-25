@@ -19,8 +19,10 @@ export function endOf(own, way) {
 }
 
 // Everything beyond x: the lowest and the highest height, searched out to 10⁸ times x. Waves need
-// many places close to x, and a computer has no end, so the largest number is the end.
-export function beyond(f, x, way, { kind, value }) {
+// many places close to x, and a computer has no end, so the largest number is the end. Without `found`,
+// only the heights that were seen count, so the box does not know what the curve heads for.
+export function beyond(f, x, way, found) {
+  const { kind, value } = found ?? {}
   let [low, high] = [Infinity, -Infinity]
   const see = (r) => {
     const y = f(way * r)
@@ -53,30 +55,36 @@ export function reachOf(f, way, found, eps = 0.01) {
   return 10 ** b
 }
 
-// Where f crosses its own flat line, between 3 and 1000 away from 0. `foundAt(way)` says what f heads
-// for at each end. Only one crossing counts, because then there is one place to look for.
+// Where f crosses a flat line of its own, if it does so once on the whole line, and between 3 and 1000
+// away from 0 on the side of that line. `foundAt(way)` says what f heads for at each end. A pole is no
+// crossing: there the curve is far away from the line, and only a root has the line's height.
 export function crossingOf(f, foundAt) {
-  const hits = []
+  const places = [
+    ...Array.from({ length: 601 }, (_, i) => -3 + i / 100),
+    ...[1, -1].flatMap((way) => Array.from({ length: 1801 }, (_, i) => way * 10 ** (-3 + (9 * i) / 1800))),
+  ].sort((a, b) => a - b)
   for (const way of [1, -1]) {
     const { kind, value } = foundAt(way)
     if (kind !== 'number') continue
-    const g = (x) => f(way * x) - value,
-      at = (i) => 3 * (1000 / 3) ** (i / 300)
-    let before = g(3)
-    for (let i = 1; i <= 300; i++) {
-      const y = g(at(i))
-      // A pole between two places is not a crossing.
-      if (real(before) && real(y) && before * y < 0 && max(abs(before), abs(y)) < 100 * (1 + abs(value))) {
-        let [a, b] = [at(i - 1), at(i)]
-        for (let k = 0; k < 60; k++) {
+    const g = (x) => f(x) - value,
+      roots = []
+    let before = g(places[0])
+    places.forEach((x, i) => {
+      const y = g(x)
+      if (i && real(before) && real(y) && before * y < 0) {
+        let [a, b] = [places[i - 1], x]
+        for (let k = 0; k < 80; k++) {
           const m = (a + b) / 2
           if (g(m) * before < 0) b = m
           else a = m
         }
-        hits.push((way * (a + b)) / 2)
+        const root = (a + b) / 2
+        if (abs(g(root)) <= 1e-6 * (1 + abs(value))) roots.push(root)
       }
       before = y
-    }
+    })
+    if (roots.length === 1 && abs(roots[0]) >= 3 && abs(roots[0]) <= 1000 && roots[0] * way > 0)
+      return roots[0]
   }
-  return hits.length === 1 ? hits[0] : null
+  return null
 }

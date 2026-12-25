@@ -106,8 +106,9 @@ export function ways() {
   return ends
 }
 export const $ = (what) => elements.get(what) ?? elements.set(what, new Element(what.slice(1))).get(what)
-// What the pen has written, and every strange number that it got
-export const written = []
+// What the pen has written, where and in which font (text, x, y, font), and every strange number that it got
+export const written = [],
+  placed = []
 const wrong = [],
   pen = new Proxy(
     {
@@ -121,7 +122,10 @@ const wrong = [],
         name in kept
           ? kept[name]
           : (...list) => {
-              if (name === 'fillText') written.push(list[0])
+              if (name === 'fillText') {
+                written.push(list[0])
+                placed.push([...list, kept.font])
+              }
               if (
                 list.some((n) =>
                   typeof n === 'number' ? !Number.isFinite(n) : /NaN|undef|Infin|\de[-−+]\d/.test(n),
