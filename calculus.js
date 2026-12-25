@@ -335,6 +335,7 @@ export function begin(s, part) {
   $('#rewind').onclick = () => rest(s, 0)
   $('#progress').oninput = (e) => rest(s, (e.target.value / 1000) * tab.film(s).end)
   $('#another').onclick = () => {
+    Object.assign(s, tab.fresh)
     ahead(() => another(s))
     // The end of a film can answer a question before anybody has read it.
     if (s.t && ahead(() => asked.done(s))) rest(s, 0)

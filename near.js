@@ -175,7 +175,9 @@ function caption(s) {
 }
 
 // ── The panel ───────────────────────────────────────────────────────────────
-const rows = [1, ...stops]
+const rows = [1, ...stops],
+  // Every example and every question starts far away again.
+  fresh = { h: 1, point: false }
 export function openNear(s) {
   begin(s, {
     example: { text: '(x² − 1)/(x − 1)', x0: 1 },
@@ -200,7 +202,8 @@ export function openNear(s) {
     film,
     update,
     adopt: (s) => ({ h: max(1e-3, +look(s).h.toPrecision(2)) }),
-    pick: () => ({ point: false }),
+    pick: () => fresh,
+    fresh,
     tasks,
   })
 }
