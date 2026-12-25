@@ -430,3 +430,9 @@ export const steps = {
     ['Known limit', 'Powers beat logarithms: ln(x)/x heads for 0 far out.', true],
   ],
 }
+
+// Answers to choose from for the lesson Sphere, a bank for each tab, so that two people can add to them at
+// the same time. A question looks its answers up by its own name. An answer is [label, what to say about
+// it, true if it is right], as above.
+export const volume = {}
+export const skin = {}

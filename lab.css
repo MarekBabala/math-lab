@@ -747,6 +747,53 @@ h1 {
 .grip:focus-visible:after {
   outline: 3px solid var(--accent-light);
 }
+/* Sphere: a round handle in the corner turns the picture for everybody who cannot drag it. */
+.turn {
+  position: absolute;
+  right: 19px;
+  bottom: 62px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: #ffffffeb;
+  box-shadow: 0 2px 4px #211c5238;
+  color: var(--strong);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: scale 0.16s;
+}
+.turn svg {
+  width: 23px;
+  height: 23px;
+}
+.turn:hover {
+  border-color: var(--tint-edge);
+  background: var(--wash);
+  color: var(--accent);
+  scale: 1.08;
+}
+.turn:active {
+  scale: 0.96;
+}
+.turn:focus-visible {
+  outline: 3px solid var(--accent-light);
+  outline-offset: 2px;
+}
+/* Sphere: a panel with a box, two numbers, two facts and two dials needs a little less air in a low window. */
+@media (max-height: 820px) and (min-width: 761px) {
+  .inspector:has(> #numbers.stack) {
+    gap: 8px;
+  }
+  .inspector #numbers.stack {
+    gap: 8px;
+  }
+}
+/* Sphere, Volume: the styles of the first tab go below this line, and nowhere else. */
+
 /* The canvas draws the piece and its focus ring. */
 .piece {
   position: absolute;
@@ -2601,3 +2648,5 @@ dialog h3 {
     appearance: auto;
   }
 }
+
+/* Sphere, Skin: the styles of the second tab go below this line, and nowhere else. */

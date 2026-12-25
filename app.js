@@ -15,7 +15,10 @@ import { openSlope, drawSlope, slopeCode } from './slope.js'
 import { openSums, drawSums, sumsCode } from './sums.js'
 import { openSoFar, drawSoFar, soFarCode } from './sofar.js'
 import { openCalculator, drawCalculator, calculatorCode } from './calculator.js'
-import { loadPainter } from './kernel.js'
+import { start as stageStart, use as usePainter } from './stage.js'
+import { start as volumeStart, openVolume, drawVolume, volumeCode } from './volume.js'
+import { start as skinStart, openSkin, drawSkin, skinCode } from './skin.js'
+import { loadPainter, loadSolids } from './kernel.js'
 import {
   ink,
   purple,
@@ -226,6 +229,15 @@ const modules = {
       },
     ],
   },
+  sphere: {
+    heading: 'The sphere, inside and out',
+    description: 'Slice a ball into coins to find its volume. Peel off its skin to find its area.',
+    start: { ...stageStart, ...volumeStart, ...skinStart },
+    parts: [
+      { id: '', name: 'Volume', icon: 'coins', open: openVolume, draw: drawVolume, code: volumeCode },
+      { id: 'skin', name: 'Skin', icon: 'peel', open: openSkin, draw: drawSkin, code: skinCode },
+    ],
+  },
   spatial: {
     heading: 'Monge’s theorem in 3D',
     description:
@@ -244,6 +256,7 @@ const modules = {
     open: python,
   },
 }
+usePainter(loadSolids)
 const begin = (id) => structuredClone(modules[id].start)
 let state = Object.fromEntries(Object.keys(modules).map((id) => [id, begin(id)])),
   active = 'algebra',
