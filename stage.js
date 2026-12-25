@@ -24,6 +24,7 @@ import {
   handle,
   holding,
   gridShown,
+  fade,
   repaint,
   sharpen,
   setView,
@@ -33,6 +34,7 @@ import {
 import { $, icon } from './lesson.js'
 import { dial, bindDial, playing, touch, small, equals } from './calculus.js'
 import { balls, written } from './ball.mjs'
+import { superscript } from './functions.mjs'
 import * as S from './solids.mjs'
 
 const { abs, min, max, hypot, sin, cos, tanh, log2, log10, floor, exp, PI } = Math
@@ -225,16 +227,20 @@ function square({ r, ball }) {
         .reduce((a, b) => (a[0] * ex + a[1] * ez > b[0] * ex + b[1] * ez ? a : b))
         .flatMap((c, k) => (k ? [-r, c] : [c])),
     )
-  const unit = balls[ball]?.unit
-  text(
-    `1 square = ${small(gridStep(r))}${unit ? ' ' + unit : ''}`,
-    clamp(60, px, W - 60),
-    min(py + 15, H - margins.bottom + 6),
-    {
-      size: 12.5,
-      weight: 600,
-      color: gray,
-    },
+  const unit = balls[ball]?.unit,
+    // A table that has left the paper at the bottom takes its words with it.
+    low = H - margins.bottom + 6
+  fade(1 - clamp(0, (py + 15 - low) / 30, 1), () =>
+    text(
+      `1 square = ${small(gridStep(r))}${unit ? ' ' + unit : ''}`,
+      clamp(60, px, W - 60),
+      min(py + 15, low),
+      {
+        size: 12.5,
+        weight: 600,
+        color: gray,
+      },
+    ),
   )
 }
 
@@ -426,8 +432,8 @@ let grips = []
 // world, with numbers along it. `set` gets the number that the hand is at, `step` is for the arrow keys: the
 // arrows to the right and up make the number larger, Shift makes four times as much. Call the result
 // with the number at which the handle stands, and with the place where the numbers start, if that is not the
-// middle of the world. When the view looks along the axis, less than 20 px per unit, the handle hides, and
-// what is typed in the panel still works.
+// middle of the world. When the view looks along the axis, so that a unit of it is less than a quarter as long as
+// a unit of the picture, the handle hides, and what is typed in the panel still works.
 export function slide(label, color, { axis, set, step }) {
   const along = () => {
       const [a, b] = [grip.origin, grip.origin.map((c, k) => c + axis[k])].map(spot)
@@ -448,7 +454,8 @@ export function slide(label, color, { axis, set, step }) {
     if (value === null) return grip(null)
     Object.assign(grip, { value, origin })
     const [a, d] = along()
-    grip(hypot(...d) < 20 ? null : [a[0] + d[0] * value, a[1] + d[1] * value])
+    // A big ball has small units: what counts is how short the axis is next to the picture, not in pixels.
+    grip(hypot(...d) < 0.25 * camera.scale ? null : [a[0] + d[0] * value, a[1] + d[1] * value])
   }
   grips.push(show)
   return show
@@ -494,14 +501,26 @@ export function behind(point, center, radius) {
 }
 
 // ── Numbers for people ──────────────────────────────────────────────────────
-// Two decimals, such as 33.51, and two digits for a number below 1, such as 0.26 and 0.0041
-const decimals = (n) => (n && abs(n) < 1 ? 1 - floor(log10(abs(n))) : 2)
-export const tidy = (n) => small(n, decimals(n))
+// Two decimals, such as 33.51, and two digits for a number below 1, such as 0.26 and 0.0041. From 100,000 on, a
+// power of ten with two digits, such as 2.2·10⁶: more digits would only be noise.
+const decimals = (n) => (n && abs(n) < 1 ? 1 - floor(log10(abs(n))) : 2),
+  far = (n) => abs(n) >= 1e5 && Number.isFinite(n)
+export function tidy(n) {
+  if (!far(n)) return small(n, decimals(n))
+  const [head, power] = n.toExponential(1).split('e')
+  return (
+    (abs(+head) === 1 ? (n < 0 ? '−' : '') : String(+head).replace('-', '−') + '·') +
+    '10' +
+    superscript(+power)
+  )
+}
 // The sign in front of it: = if nothing was rounded
-export const same = (n) => equals([n, decimals(n)])
+export const same = (n) => (!far(n) ? equals([n, decimals(n)]) : +n.toExponential(1) === n ? '=' : '≈')
 // A number with π in it, as people write it: 32π/3 ≈ 33.51, or ≈ 100.06 where no short exact one exists.
 // A real ball has a unit.
 export function pi(q, unit) {
+  // Nothing is 0, and not 0π = 0.
+  if (!q.value) return '0' + (unit ? ' ' + unit : '')
   const { text, exact, rounded } = written(q, tidy),
     sign = same(q.value)
   return (

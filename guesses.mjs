@@ -434,5 +434,26 @@ export const steps = {
 // Answers to choose from for the lesson Sphere, a bank for each tab, so that two people can add to them at
 // the same time. A question looks its answers up by its own name. An answer is [label, what to say about
 // it, true if it is right], as above.
-export const volume = {}
+export const volume = {
+  first: [
+    ['πr³', 'That is a can as wide as the ball, but only half as high. The ball holds more than that.'],
+    ['4πr²', 'That is the skin of the ball. A volume needs r three times.'],
+    [
+      '4/3 πr³',
+      'Yes. The coins add up to π ∫ (r² − x²) dx, and the 1/3 comes from the integral of x².',
+      true,
+    ],
+    ['4πr³', 'Almost. The factor is 4/3, not 4: the 3 comes from the integral of x². The film shows it.'],
+  ],
+  liters: [
+    ['0.56 L', 'That is 560 cm³, a ball with a radius of about 5 cm. A soccer ball has a radius of 11 cm.'],
+    [
+      '5.6 L',
+      'Yes. 4/3 π · 11³ is about 5,575 cm³, and a liter is 1,000 cm³. A real ball has a wall, so it holds a bit less.',
+      true,
+    ],
+    ['56 L', 'That is a ball almost 50 cm wide, like a big beach ball. A soccer ball is 22 cm wide.'],
+    ['560 L', 'That is a ball 1 meter wide, as tall as a small child. A soccer ball is 22 cm wide.'],
+  ],
+}
 export const skin = {}

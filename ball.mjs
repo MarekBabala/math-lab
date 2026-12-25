@@ -115,8 +115,8 @@ export function coins(r, n, rule = 'mid') {
     list = Array.from({ length: total }, (_, k) => {
       const a = -R + k * thick,
         x = -R + (k + where) * thick,
-        radius = sqrt(max(0, R * R - x * x))
-      return { a, b: a + thick, x, radius, of: radius * radius * thick, exact: exact && coin(k) }
+        reach = max(0, R * R - x * x)
+      return { a, b: a + thick, x, radius: sqrt(reach), of: reach * thick, exact: exact && coin(k) }
     }),
     sum = pi(
       list.reduce((all, { of }) => all + of, 0),
@@ -227,10 +227,15 @@ export const balls = {
     name: 'Earth',
     r: 6371.0,
     unit: 'km',
-    source: 'NASA gives 6,371.0 km for the mean radius.',
+    source: 'NASA gives 6,371.0 km for the mean radius of the Earth.',
     tilt: 23.44,
   },
-  moon: { name: 'Moon', r: 1737.4, unit: 'km', source: 'NASA gives 1,737.4 km for the mean radius.' },
+  moon: {
+    name: 'Moon',
+    r: 1737.4,
+    unit: 'km',
+    source: 'NASA gives 1,737.4 km for the mean radius of the Moon.',
+  },
 }
 // The units of a ball with a length: cm, cm² and cm³ for a marble, km, km² and km³ for the Earth. A ball
 // that is only a radius has none.

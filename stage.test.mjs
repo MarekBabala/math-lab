@@ -384,6 +384,16 @@ test('a handle hides where the view looks along its axis, and the typed number s
   paper.repaint()
   assert.equal(button.hidden, false)
 })
+test('a handle of a big ball is there as well: units are small, but the picture is the same size', async () => {
+  for (const r of [0.5, 2, 11, 1737.4, 6371, 7000]) {
+    await show({ r, pitch: 16 })
+    const button = handles.find((b) => b['aria-label'] === 'Radius r')
+    assert.equal(button.hidden, false, `r = ${r}`)
+    s.pitch = 90
+    paper.repaint()
+    assert.equal(button.hidden, true, `r = ${r} from above`)
+  }
+})
 test('r by typing: from 0.5 to 7,000, and a friendly word for the rest', async () => {
   await show({ r: 2 })
   for (const [text, r] of [
@@ -419,6 +429,19 @@ test('numbers as the panels write them', () => {
   assert.equal(stage.pi({ of: 32 / 3, exact: null, value: (32 / 3) * PI }), '≈ 33.51')
   assert.equal(stage.same(2), '=')
   assert.equal(stage.same(33.5103), '≈')
+  // From 100,000 on, two digits and a power of ten, never cents: the cents of a million are only noise.
+  assert.equal(stage.tidy(99999.5), '99999.5')
+  assert.equal(stage.tidy(2681625.44), '2.7·10⁶')
+  assert.equal(stage.tidy(-2196787.56), '−2.2·10⁶')
+  assert.equal(stage.tidy(1e5), '10⁵')
+  assert.equal(stage.tidy(3063367), '3.1·10⁶')
+  assert.equal(stage.tidy(1.08e12), '1.1·10¹²')
+  assert.equal(stage.same(1e6), '=')
+  assert.equal(stage.same(2681625.44), '≈')
+  assert.equal(stage.tidy(Infinity), '—')
+  // Nothing is 0, and not 0π = 0
+  assert.equal(stage.pi({ of: 0, exact: null, value: 0 }), '0')
+  assert.equal(stage.pi({ of: 0, exact: null, value: 0 }, 'cm²'), '0 cm²')
 })
 
 test('lines in the world hide where a solid is in front of them and come back', async () => {

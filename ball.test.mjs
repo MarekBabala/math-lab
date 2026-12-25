@@ -141,6 +141,17 @@ test('the eight coins of the film: 15/32, 39/32, 55/32, 63/32 and back', () => {
   assert.equal(left[0], 0)
   assert.deepEqual(left.toReversed(), right)
 })
+test('the volume of a coin is (r² − x²) · thickness, without the noise of a square root that is squared again', () => {
+  // r = 1 with 4 coins on the left: 3/4 · 1/2 = 3/8 exactly, and so is every coin that is a dyadic fraction.
+  assert.deepEqual(
+    B.coins(1, 4, 'left').list.map(({ of }) => of),
+    [0, 0.375, 0.5, 0.375],
+  )
+  assert.deepEqual(
+    B.coins(2, 8, 'mid').list.map(({ of }) => of * 32),
+    [15, 39, 55, 63, 63, 55, 39, 15],
+  )
+})
 test('twice as many coins: the error is four times smaller, for every rule', () => {
   for (const rule of B.RULES)
     for (const n of [1, 2, 3, 8, 20, 50, 100]) {

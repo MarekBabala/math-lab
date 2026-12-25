@@ -793,6 +793,49 @@ h1 {
   }
 }
 /* Sphere, Volume: the styles of the first tab go below this line, and nowhere else. */
+/* The answer to the question about the can has a web address, which must not make the page wider on a phone. */
+body:has(#knife) #ask {
+  overflow-wrap: anywhere;
+}
+/* Volume has six tools and three square ones in one row, so the tools sit a little closer. */
+.tools:has(#knife) {
+  gap: 5px;
+}
+.tools:has(#knife) .tool {
+  padding-inline: 8px;
+}
+/* On a phone the round buttons share the first row with the rules, and the layers have the second. */
+@media (max-width: 760px) {
+  .draw-tools:has(#knife) {
+    flex-wrap: wrap;
+  }
+  .draw-tools:has(#knife) .tools {
+    display: contents;
+  }
+  .draw-tools:has(#knife) .layer {
+    order: 2;
+  }
+  .draw-tools:has(#knife) .sq {
+    order: 1;
+    align-self: center;
+  }
+}
+/* The second fact is a field when the knife is on. Its row keeps its height either way. */
+.facts .aside {
+  min-height: 40px;
+  padding-block: 7px;
+}
+.facts .aside .field {
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 560;
+}
+.facts .aside .field input {
+  width: 64px;
+  height: 26px;
+  padding: 0 8px;
+  text-align: right;
+}
 
 /* The canvas draws the piece and its focus ring. */
 .piece {
