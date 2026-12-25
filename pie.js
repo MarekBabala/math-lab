@@ -62,7 +62,8 @@ export function bindCount(
       touch(s, { [id]: n, own: true })
     },
     {
-      most,
+      // The sentence above says what is possible.
+      most: Infinity,
       // A number above 2⁵³ is exact only as a BigInt.
       text: text ?? ((n) => (n < 2 ** 53 ? n : BigInt(n)).toLocaleString('en-US')),
       scale: (n) =>

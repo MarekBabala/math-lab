@@ -233,7 +233,7 @@ test('the picture grows on the paper: the paper zooms out first, and then keeps 
   const [z0, z1] = A.when.zoom,
     [g0, g1] = A.when.grow
   // The width of the wheel as a share of the width of the paper: what a pupil sees growing
-  const share = (L) => A.picture(L, L.scale).wheel[1] / (A.frame(L.cam, L.turns).x.reduce((a, b) => b - a))
+  const share = (L) => A.picture(L, L.scale).wheel[1] / A.frame(L.cam, L.turns).x.reduce((a, b) => b - a)
   for (const aim of [1.5, 2, 3, 4]) {
     const look = (t) => A.look({ ...at(t), aim })
     // The sum is written before the paper moves, and the picture does not change while the paper zooms out.
@@ -269,8 +269,14 @@ test('the picture grows on the paper: the paper zooms out first, and then keeps 
       const L = A.look({ ...at(t), aim }),
         { x, y } = A.frame(L.cam, L.turns),
         { wheel, bars, c } = A.picture(L, L.scale)
-      assert.ok(wheel[0] + L.scale <= x[1] + 1e-9 && wheel[0] - L.scale >= x[0] - 1e-9, `${aim} at ${t}: the wheel`)
-      assert.ok(wheel[1] + L.scale <= y[1] + 1e-9 && c <= x[1] && bars.every(({ b }) => b[0] <= x[1]), `${aim}: ${t}`)
+      assert.ok(
+        wheel[0] + L.scale <= x[1] + 1e-9 && wheel[0] - L.scale >= x[0] - 1e-9,
+        `${aim} at ${t}: the wheel`,
+      )
+      assert.ok(
+        wheel[1] + L.scale <= y[1] + 1e-9 && c <= x[1] && bars.every(({ b }) => b[0] <= x[1]),
+        `${aim}: ${t}`,
+      )
     }
 })
 
@@ -324,7 +330,10 @@ test('the count has a stop of its own, and the sum says why it is 2π', () => {
   assert.equal(A.stops.length, 5)
   const [turn, count, sum] = A.stops
   assert.ok(turn < A.when.fall[0] && A.when.roll[1] < turn)
-  assert.ok(count > A.when.slide(7)[1] && count < A.when.said[0], 'the stop is after the count and before the sum')
+  assert.ok(
+    count > A.when.slide(7)[1] && count < A.when.said[0],
+    'the stop is after the count and before the sum',
+  )
   assert.ok(sum > A.when.said[1] && sum < A.when.zoom[0])
   calm.matches = true
   show()
@@ -485,7 +494,10 @@ test('the guess has one right answer, and a real reason for every other one', ()
   // "Twice as large" can mean twice the area, so the question says what is doubled
   assert.equal(words('#ask'), 'How much farther does a wheel twice as wide roll in one turn?')
   assert.ok(!/twice as large/.test(list.flat().join(' ')))
-  assert.equal(list[0][1], 'A wheel twice as wide has a rim twice as long. The small one rolls only half as far.')
+  assert.equal(
+    list[0][1],
+    'A wheel twice as wide has a rim twice as long. The small one rolls only half as far.',
+  )
   assert.deepEqual(
     chips(),
     list.map(([label]) => label),
@@ -693,6 +705,28 @@ test('the film plays by itself, and a hand can stop it', () => {
   calm.matches = true
 })
 
+test('Next in the middle of the film goes on: the film ends, and the next question can be answered', () => {
+  // The questions for the hand need the numbers that the film is about to show.
+  for (const [example, i] of [
+    ['plain 0', 1],
+    ['plain 1', 0],
+    ['rope 0', 1],
+    ['rope 1', 3],
+  ])
+    for (const part of [0.05, 0.3]) {
+      show()
+      choose(example)
+      const before = words('#ask')
+      pick(i)
+      film(part)
+      assert.notEqual(words('#ask'), before)
+      $('#show-me').onclick()
+      check(`${example}, Next at ${part}`)
+      assert.equal(words('#ask-label'), 'Try it yourself', example)
+      assert.match(words('#ask'), example.startsWith('rope') ? /^Set More rope/ : /^Make a wheel/)
+      assert.doesNotMatch(words('#numbers'), /\?/)
+    }
+})
 test('with less movement, One step goes from rest to rest, and everything is there at once', () => {
   calm.matches = true
   for (const [name, stops, end] of [
@@ -801,7 +835,10 @@ test('the rope film does not jump, and the height comes last', () => {
 })
 
 test('the height of the rope is written only when the ring is closed, and not across the rope', () => {
-  for (const [round, r] of [['earth', 6378.137], ['quarter', 1.213]]) {
+  for (const [round, r] of [
+    ['earth', 6378.137],
+    ['quarter', 1.213],
+  ]) {
     show({ rope: true, r, round })
     let seen = 0
     for (let i = 0; i <= 400; i++) {
