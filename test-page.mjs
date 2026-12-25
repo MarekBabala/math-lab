@@ -188,6 +188,8 @@ export function open(name, changes = {}) {
   s = { ...structuredClone(start), ...changes }
   layOut()
 }
+// The paper gets another size, such as a phone.
+export const size = (width, height) => resize([{ contentRect: { width, height } }])
 // Another part with the same numbers
 export function goTo(name) {
   part = name

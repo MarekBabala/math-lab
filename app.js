@@ -8,6 +8,7 @@ import { openLines, drawLines } from './lines.js'
 import { openPlanes, drawPlanes } from './planes.js'
 import { start as limitsStart, openNear, drawNear, nearCode } from './near.js'
 import { openLaws, drawLaws, lawsCode } from './laws.js'
+import { openBoard, drawBoard, boardCode } from './board.js'
 import { start as calculusStart } from './calculus.js'
 import { openSlope, drawSlope, slopeCode } from './slope.js'
 import { openSums, drawSums, sumsCode } from './sums.js'
@@ -187,6 +188,7 @@ const modules = {
     parts: [
       { id: '', name: 'Close in', icon: 'near', open: openNear, draw: drawNear, code: nearCode },
       { id: 'rules', name: 'Rules', icon: 'laws', open: openLaws, draw: drawLaws, code: lawsCode },
+      { id: 'steps', name: 'Step by step', icon: 'steps', open: openBoard, draw: drawBoard, code: boardCode },
     ],
   },
   calculus: {

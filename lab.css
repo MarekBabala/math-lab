@@ -1527,6 +1527,22 @@ h1 {
 .goal b {
   color: #bd4b06;
 }
+/* Step by step: the place, and the side that x comes from */
+.where {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.sides {
+  display: flex;
+  gap: 6px;
+}
+.sides .tool {
+  min-width: 38px;
+  padding: 0;
+}
+
 /* Rules: f, g and what the rule makes of them */
 .function + .function {
   margin-top: -5px;
@@ -1871,6 +1887,7 @@ h1 {
 /* Answers to choose from */
 .chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .challenge-actions .chips .tool {

@@ -118,3 +118,34 @@ export const laws = [
     { name: 'Jump: |x|/x + x', rule: 'sum', text: '|x|/x', g: 'x', x0: 0 },
     { name: 'Without limits: 1/x + (−1/x)', rule: 'sum', text: '1/x', g: '−1/x', x0: 0 },
   ]
+
+// Step by step: every one of them is solved on the board. The places are as people type them, and an
+// example with a place far out has ∞ or −∞.
+export const simpler = [
+    { name: '(x² − 1)/(x − 1)', text: '(x² − 1)/(x − 1)', x0: 1, place: '1' },
+    { name: '(x² + 1)/(x + 3)', text: '(x² + 1)/(x + 3)', x0: 2, place: '2' },
+    { name: '(x³ − 8)/(x − 2)', text: '(x³ − 8)/(x − 2)', x0: 2, place: '2' },
+    { name: '(x² − 5x + 6)/(x² − 4)', text: '(x² − 5x + 6)/(x² − 4)', x0: 2, place: '2' },
+    { name: '(√(x + 4) − 2)/x', text: '(√(x + 4) − 2)/x', x0: 0, place: '0' },
+    { name: '1/(x − 1) − 2/(x² − 1)', text: '1/(x − 1) − 2/(x² − 1)', x0: 1, place: '1' },
+  ],
+  familiar = [
+    { name: 'sin(3x)/x', text: 'sin(3x)/x', x0: 0, place: '0' },
+    { name: 'sin(5x)/sin(3x)', text: 'sin(5x)/sin(3x)', x0: 0, place: '0' },
+    { name: '(1 − cos(x))/x', text: '(1 − cos(x))/x', x0: 0, place: '0' },
+    { name: 'x·sin(1/x)', text: 'x·sin(1/x)', x0: 0, place: '0' },
+    { name: '(1 + 2x)^(1/x)', text: '(1 + 2x)^(1/x)', x0: 0, place: '0' },
+    { name: '(sin(x) − x)/x³', text: '(sin(x) − x)/x³', x0: 0, place: '0' },
+  ],
+  eachSide = [
+    { name: '1/x', text: '1/x', x0: 0, place: '0' },
+    { name: '|x|/x', text: '|x|/x', x0: 0, place: '0' },
+    { name: '1/(x − 2)²', text: '1/(x − 2)²', x0: 2, place: '2' },
+    { name: 'x + 2step(x − 1)', text: 'x + 2step(x − 1)', x0: 1, place: '1' },
+  ],
+  farOut = [
+    { name: '(3x² + 2x)/(5x² − 1)', text: '(3x² + 2x)/(5x² − 1)', place: '∞' },
+    { name: '√(x² + x) − x', text: '√(x² + x) − x', place: '∞' },
+    { name: '√(x² + 1)/x', text: '√(x² + 1)/x', place: '−∞' },
+    { name: 'ln(x)/x', text: 'ln(x)/x', place: '∞' },
+  ]
