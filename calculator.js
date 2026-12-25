@@ -624,7 +624,7 @@ function drawZero(s) {
     for (const x of [a, b])
       line([view.sx(x), margins.top], [view.sx(x), H - margins.bottom], marks[0], 1.8, { dash: [5, 6] })
     graph(f)
-    if (late <= 0 && t > 0.4) {
+    if (late <= 0 && t > 0.4 && real(step.y)) {
       const [px, py] = at(step.m, step.y),
         drop = ease(t, 0.4 + i * 1.1, 0.4 + i * 1.1 + 0.35)
       line([px, y], mix([px, y], [px, py], drop), marks[1], 2.4)

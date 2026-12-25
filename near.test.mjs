@@ -124,7 +124,9 @@ test('the table fills up on the way to the limit', () => {
   ])
   type('#h-text', '0.001')
   assert.deepEqual(cells()[3], ['1.999', '2.001'])
-  // Its buttons set the distance.
+  // Its buttons set the distance. The name of the last one begins with what it shows.
+  assert.equal(table().at(-1).button.textContent, '→ 0')
+  assert.equal(table().at(-1).button['aria-label'], '→ 0, show the limit')
   table()[1].button.onclick()
   assert.equal(s.h, 0.1)
   assert.equal(cells().filter(([left]) => left).length, 2)
@@ -169,6 +171,7 @@ test('every question can be solved, and none is solved before', () => {
       heard.add(question)
       $('#show-me').onclick()
       assert.ok(solved(), `${example}: "${question}" cannot be solved`)
+      assert.ok(!$('#ask').textContent.includes('!'), `${example}: "${question}"`)
       check(example + ', ' + question)
       $('#another').onclick()
       assert.ok(!solved(), `${example}: after "${question}", "${$('#ask').textContent}" is solved before`)
@@ -202,7 +205,7 @@ test('people can guess first, and every answer says why', () => {
       choose(example)
       pick(i)
       const why = $('#ask').textContent
-      assert.ok(why.length < 112, `${example}, ${label}: ${why.length} letters`)
+      assert.ok(why.length < 112 && !why.includes('!'), `${example}, ${label}: ${why}`)
       // The film has shown why, and the paper has the guess.
       assert.equal(s.t, 12)
       check(`${example}, guess ${label}`)
@@ -276,6 +279,105 @@ test('people can guess first, and every answer says why', () => {
   type('#fx', 'x³')
   for (let i = 0; i < 6; i++) $('#another').onclick()
   assert.equal(s.text, 'x³')
+})
+test('a typed function stays until somebody chooses an example', () => {
+  // Every question is solved on the way, and Another question is pressed as well.
+  const go = () => {
+    $('#show-me').onclick()
+    if (!$('#chips').hidden) $('#show-me').onclick()
+    else $('#another').onclick()
+  }
+  // One function is an example of its own (after the field has made x^2 into x²), and one is not.
+  for (const [text, place] of [
+    ['(x^3 − 27)/(x − 3)', '3'],
+    ['x^2', '3'],
+    ['sin(x)/x', '2'],
+  ]) {
+    open('near')
+    type('#fx', text)
+    $('#fx').onblur()
+    type('#x0-text', place)
+    const mine = s.text
+    for (let i = 0; i < 30; i++) {
+      go()
+      assert.equal(s.text, mine, `${text}: ${i + 1} questions later, f is ${s.text}`)
+    }
+    // An example is something else: the questions lead on from there.
+    choose('tame 0')
+    for (let i = 0; i < 30 && s.text === 'x²'; i++) go()
+    assert.equal(s.text, 'x·sin(1/x)', text)
+  }
+})
+test('a typed function is asked the guess first and then about continuity', () => {
+  for (const [text, place] of [
+    ['(x^3 − 27)/(x − 3)', '3'],
+    ['x² − 4', '2'],
+  ]) {
+    open('near')
+    type('#fx', text)
+    // The field writes x³ for x^3 when somebody leaves it.
+    $('#fx').blur()
+    type('#x0-text', place)
+    assert.match($('#ask').textContent, /^As x → \d, what does f\(x\) head for\?$/)
+    $('#show-me').onclick()
+    $('#show-me').onclick()
+    assert.equal($('#ask').textContent, `Is f continuous at ${place}?`, text)
+  }
+})
+test('the four answers about a long place still fit next to each other', () => {
+  for (const [place, name] of [
+    ['1.5707963', 'x₀'],
+    ['0.0000001', 'x₀'],
+    ['2', '2'],
+  ]) {
+    open('near')
+    type('#fx', 'x²')
+    type('#x0-text', place)
+    for (let i = 0; i < 9 && !$('#ask').textContent.startsWith('Is f continuous'); i++)
+      $('#another').onclick()
+    assert.deepEqual(
+      [...$('#chips').innerHTML.matchAll(/data-i="\d">(.*?)</g)].map(([, label]) => label),
+      ['Yes', `No: f(${name}) has no value`, 'No: there is no limit', `No: f(${name}) is not the limit`],
+    )
+  }
+})
+test('the film says nothing false where the numbers do not tell, and no heights are said at once', () => {
+  for (const [text, place] of [
+    ['1/x^2 - (1/x)^2', '0'],
+    ['sin(e^(1/x))', '0'],
+    ['1/(x - 2)^2 - (1/(x - 2))^2', '2'],
+  ]) {
+    open('near')
+    type('#fx', text)
+    type('#x0-text', place)
+    assert.equal(limitOf(s).kind, 'unsure', text)
+    for (let i = 1; i <= 48; i++) {
+      film(i / 48)
+      const said = words('#state')
+      if (s.t < 10.3) assert.match(said, /^Two points come closer to x = [\d.]+\. Watch their heights$/, text)
+      else assert.equal(said, 'The numbers do not tell where these heights are heading', text)
+    }
+    // The slip of paper at the top does not say "no limit" either.
+    placed.length = 0
+    film(1)
+    assert.ok(
+      !placed.some(({ text }) => text === 'no limit') && placed.some(({ text }) => text === '?'),
+      text,
+    )
+  }
+  // Next to a place outside the domain, f has no heights. Nobody has to make h small to learn that.
+  for (const [text, place] of [
+    ['sqrt(x)', '-1'],
+    ['ln(x)', '-2'],
+  ]) {
+    open('near')
+    type('#fx', text)
+    type('#x0-text', place)
+    assert.equal(words('#state'), `f has no heights next to x = ${place.replace('-', '−')}`, text)
+    assert.match(words('#numbers'), /does not exist$/, text)
+    assert.equal($('#play').disabled, true, text)
+    check(text)
+  }
 })
 test('people can say if f is continuous, and every answer tells which part fails', () => {
   const none = 'No: f(1) has no value',
@@ -500,6 +602,25 @@ test('the place has a label, and numbers and labels do not lie on each other', (
           `${example} at ${t}: the number ${number.text} lies on ${other.text}`,
         )
       }
+    }
+  }
+})
+test('on a phone, the label of h does not lie on the letter x', () => {
+  const box = ({ text, x, y, align = 'left', font }) => {
+    const w = text.length * 0.56 * parseFloat(/(\d+(\.\d+)?)px/.exec(font)[1]),
+      left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2
+    return [left, left + w, y - 7, y + 7]
+  }
+  for (const example of ['tame 0', 'holes 0', 'glued 1']) {
+    open('near')
+    size(339, 440)
+    choose(example)
+    placed.length = 0
+    film(0)
+    const [a, b, c, d] = box(placed.find(({ text }) => text.startsWith('h = ')))
+    for (const letter of placed.filter(({ text, font }) => text === 'x' && font.startsWith('800 20px'))) {
+      const [e, f, g, h] = box(letter)
+      assert.ok(b < e || f < a || d < g || h < c, `${example}: the label of h lies on the letter x`)
     }
   }
 })

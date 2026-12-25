@@ -1,6 +1,7 @@
 // The examples of the Calculus lesson: functions with an interval and a point that show something,
 // and two tables. The numbers in the tables are made up for this lesson. At the end, functions for
 // the Limits lesson, with a place where something happens.
+import { balls } from './ball.mjs'
 const { PI } = Math
 
 export const smooth = [
@@ -175,3 +176,12 @@ export const simpler = [
     { name: '√(x² + 1)/x', text: '√(x² + 1)/x', place: '−∞' },
     { name: 'ln(x)/x', text: 'ln(x)/x', place: '∞' },
   ]
+
+// The lesson Sphere. A ball is a radius, and a real ball has a unit as well. `ball` names the real one (its
+// sources are in ball.mjs), and is empty for a plain radius.
+export const spheres = [{ name: 'Radius 2', r: 2, ball: '' }],
+  realBalls = Object.entries(balls).map(([ball, { name, r }]) => ({
+    name: `${name} · ${r.toLocaleString('en-US')} ${balls[ball].unit}`,
+    r,
+    ball,
+  }))

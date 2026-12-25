@@ -8,6 +8,12 @@ publish = false
 [lib]
 crate-type = ["cdylib"]
 
+# The file is 9 % smaller with link-time optimization and optimization level 2 than with level 3, and no slower.
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 2
+
 [dependencies]
 wasm-bindgen = "=0.2.130"
 

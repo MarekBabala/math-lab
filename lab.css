@@ -747,6 +747,100 @@ h1 {
 .grip:focus-visible:after {
   outline: 3px solid var(--accent-light);
 }
+/* Sphere: a round handle in the corner turns the picture for everybody who cannot drag it. */
+.turn {
+  position: absolute;
+  right: 19px;
+  bottom: 62px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: #ffffffeb;
+  box-shadow: 0 2px 4px #211c5238;
+  color: var(--strong);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: scale 0.16s;
+}
+.turn svg {
+  width: 23px;
+  height: 23px;
+}
+.turn:hover {
+  border-color: var(--tint-edge);
+  background: var(--wash);
+  color: var(--accent);
+  scale: 1.08;
+}
+.turn:active {
+  scale: 0.96;
+}
+.turn:focus-visible {
+  outline: 3px solid var(--accent-light);
+  outline-offset: 2px;
+}
+/* Sphere: a panel with a box, two numbers, two facts and two dials needs a little less air in a low window. */
+@media (max-height: 820px) and (min-width: 761px) {
+  .inspector:has(> #numbers.stack) {
+    gap: 8px;
+  }
+  .inspector #numbers.stack {
+    gap: 8px;
+  }
+}
+/* Sphere: a caption with a Greek letter has a taller line than one without. The picture must not move by a pixel when the words change. */
+.stage:has(#numbers.stack) .draw-bottom .kind {
+  min-height: 31px;
+}
+/* Sphere, Volume: the styles of the first tab go below this line, and nowhere else. */
+/* The answer to the question about the can has a web address, which must not make the page wider on a phone. */
+body:has(#knife) #ask {
+  overflow-wrap: anywhere;
+}
+/* Volume has six tools and three square ones in one row, so the tools sit a little closer. */
+.tools:has(#knife) {
+  gap: 5px;
+}
+.tools:has(#knife) .tool {
+  padding-inline: 8px;
+}
+/* On a phone the round buttons share the first row with the rules, and the layers have the second. */
+@media (max-width: 760px) {
+  .draw-tools:has(#knife) {
+    flex-wrap: wrap;
+  }
+  .draw-tools:has(#knife) .tools {
+    display: contents;
+  }
+  .draw-tools:has(#knife) .layer {
+    order: 2;
+  }
+  .draw-tools:has(#knife) .sq {
+    order: 1;
+    align-self: center;
+  }
+}
+/* The second fact is a field when the knife is on. Its row keeps its height either way. */
+.facts .aside {
+  min-height: 40px;
+  padding-block: 7px;
+}
+.facts .aside .field {
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 560;
+}
+.facts .aside .field input {
+  width: 64px;
+  height: 26px;
+  padding: 0 8px;
+  text-align: right;
+}
+
 /* The canvas draws the piece and its focus ring. */
 .piece {
   position: absolute;
@@ -1498,6 +1592,10 @@ h1 {
 }
 .inspector:has(.film) {
   justify-content: space-between;
+}
+/* In Limits, the note about a mistake may lie on a field. People can still use it. */
+.inspector:has(.limits) .oops {
+  pointer-events: none;
 }
 .limits,
 .data {
@@ -2337,13 +2435,30 @@ dialog h3 {
     padding-block: 8px;
   }
 }
-/* The whole menu has to fit into the smallest laptop windows. */
-@media (max-height: 760px) and (min-width: 1121px) {
+/* The whole menu fits into every laptop window that is at least 720px high: its rows and gaps grow with the
+   window until they have their full size. `--more` is how much higher than that the window is. */
+@media (min-width: 1121px) {
+  .sidebar {
+    --more: calc(100vh - 720px);
+  }
+  .brand {
+    padding-bottom: clamp(26px, 26px + var(--more) * 0.048, 38px);
+  }
   nav {
-    gap: 2px;
+    gap: clamp(1px, 1px + var(--more) * 0.012, 4px);
   }
   .nav-button {
-    padding-block: 7px;
+    padding-block: clamp(6px, 6px + var(--more) * 0.024, 12px);
+  }
+  .separated {
+    margin-top: clamp(16px, 16px + var(--more) * 0.032, 24px);
+    padding-top: clamp(16px, 16px + var(--more) * 0.032, 24px);
+  }
+}
+/* The letters are larger on a wide screen, so the rows start to grow a little later. */
+@media (min-width: 1550px) {
+  .sidebar {
+    --more: calc(100vh - 756px);
   }
 }
 /* Small laptops: the heading, the tabs and the strip give some height to the drawing. */
@@ -2456,6 +2571,14 @@ dialog h3 {
   .draw-bottom {
     padding-inline: 14px;
   }
+}
+/* In "To Infinity and Beyond", a formula in a caption stays in one piece, also on a phone. */
+.whole {
+  white-space: nowrap;
+}
+/* The note about a wrong x lies on the film's slider and its button, and a click goes through it. */
+#panel:has(#far-text) .oops {
+  pointer-events: none;
 }
 /* In "To Infinity and Beyond", two ends and three layers do not fit beside the round buttons. The layers
    follow the ends in one row, and what does not fit goes to the second row with the round buttons. */
@@ -2713,3 +2836,5 @@ dialog h3 {
     appearance: auto;
   }
 }
+
+/* Sphere, Skin: the styles of the second tab go below this line, and nowhere else. */

@@ -1,5 +1,8 @@
 /**
  * Paints the 3D view and keeps its memory from one frame to the next.
+ *
+ * A call never stops the painter, whatever it is given: a list that is too short or has numbers left over,
+ * numbers that are not numbers, a picture of no pixels. A picture that cannot be made stays plain paper.
  */
 export class Painter {
     __destroy_into_raw() {
@@ -51,6 +54,73 @@ export class Painter {
             throw e;
         }
         const ret = wasm.painter_draw(this.__wbg_ptr, val5, val6, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        return ret >>> 0;
+    }
+    /**
+     * Like `draw_solids`, but every pixel holds which face is in front instead
+     * of a color: (part number + 1) * 256 + face. The tests use it.
+     * @param {number} width
+     * @param {number} height
+     * @param {Float64Array | number[]} camera
+     * @param {Float64Array | number[]} parts
+     * @param {Float64Array | number[]} profiles
+     * @returns {number}
+     */
+    draw_solid_faces(width, height, camera, parts, profiles) {
+        const val4 = +width;
+        const val5 = +height;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArrayF64ToWasm0(camera, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(parts, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(profiles, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.painter_draw_solid_faces(this.__wbg_ptr, val4, val5, ptr0, len0, ptr1, len1, ptr2, len2);
+        return ret >>> 0;
+    }
+    /**
+     * Paint a picture of solids that turn around an axis, and return the address
+     * of its first pixel. The numbers are described at the top of `solids.rs`
+     * and of `solids.mjs`, which makes them.
+     *
+     * * `camera`: yaw and pitch in radians, pixels per unit, the point in the
+     *   middle of the picture (x, y, z), and screen pixels per CSS pixel.
+     * * `parts`: 32 numbers for each part: the kind, the axis, the place of the axis
+     *   line, the color and alpha, and then what the kind needs.
+     * * `profiles`: 4 numbers for each corner of the profile of a skin.
+     * @param {number} width
+     * @param {number} height
+     * @param {Float64Array | number[]} camera
+     * @param {Float64Array | number[]} parts
+     * @param {Float64Array | number[]} profiles
+     * @returns {number}
+     */
+    draw_solids(width, height, camera, parts, profiles) {
+        const val4 = +width;
+        const val5 = +height;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArrayF64ToWasm0(camera, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(parts, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(profiles, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.painter_draw_solids(this.__wbg_ptr, val4, val5, ptr0, len0, ptr1, len1, ptr2, len2);
         return ret >>> 0;
     }
     constructor() {

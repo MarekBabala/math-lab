@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs'
 import { initSync, Painter } from './crates/geom-kernel/pkg/geom_kernel.js'
 import { fingerprint } from './crates/geom-kernel/fingerprint.mjs'
 
+import { lists, camera as solidsCamera, slices, ball, table, VIOLET } from './solids.mjs'
+
 const pkg = (name) => readFileSync(new URL('./crates/geom-kernel/pkg/' + name, import.meta.url))
 const { memory } = initSync({ module: pkg('geom_kernel_bg.wasm') })
 const [width, height, scale] = [700, 500, 26]
@@ -51,4 +53,60 @@ test('the tangent plane lies over every part of the largest ball', () => {
       checked++
     }
   assert.ok(checked > 9000)
+})
+
+// A browser without vector instructions gets a second file made from the same Rust code.
+test('kernel.js asks for vector instructions with a module that this computer accepts', () => {
+  const source = readFileSync(new URL('./kernel.js', import.meta.url), 'utf8')
+  const bytes = source
+    .match(/new Uint8Array\(\s*\[([\d,\s]+)\]\s*\)/)[1]
+    .split(',')
+    .filter((n) => n.trim())
+    .map(Number)
+  assert.equal(WebAssembly.validate(new Uint8Array(bytes)), true)
+  // It holds a vector instruction (the prefix 0xfd), and the other file is the one that is named without it.
+  assert.ok(bytes.includes(253))
+  assert.match(source, /'_plain'/)
+})
+test('the plain file is a valid module without vector instructions that paints what the other paints', async () => {
+  const plain = pkg('geom_kernel_plain_bg.wasm')
+  assert.ok(WebAssembly.validate(plain))
+  // The list of features that a file was built with says it: simd128 for one and not for the other.
+  assert.ok(pkg('geom_kernel_bg.wasm').includes('simd128'))
+  assert.ok(!plain.includes('simd128'))
+  // The same JavaScript starts both, in two copies of it so that each has its own memory.
+  const other = await import('./crates/geom-kernel/pkg/geom_kernel.js?plain')
+  const second = other.initSync({ module: plain })
+  const painters = [
+    [new Painter(), memory],
+    [new other.Painter(), second.memory],
+  ]
+  const R = 2
+  const scene = [
+    table({ y: -R }),
+    slices((x) => Math.sqrt(Math.max(0, R * R - x * x)), -R, R, 16, { keep: [1, 6.2], smooth: 0.5 }),
+    ball({ radius: R }),
+  ]
+  const { camera, parts, profiles } = lists(
+    scene,
+    solidsCamera({ yaw: 31, pitch: 22, scale: 50, width: 300, height: 200 }),
+  )
+  const [a, b] = painters.map(([painter, memory]) => {
+    const start = painter.draw_solids(300, 200, camera, parts, profiles)
+    return new Uint8Array(memory.buffer, start, 300 * 200 * 4).slice()
+  })
+  assert.deepEqual(a, b)
+  // The painter of 3D mathematics too.
+  const [c, d] = painters.map(([painter, memory]) => {
+    const start = painter.draw(
+      width,
+      height,
+      [Math.PI / 6, 1.2, scale, 0, 0, 1],
+      [-8, 8, -8, 8, 1],
+      circles,
+      radius,
+    )
+    return new Uint8Array(memory.buffer, start, width * height * 4).slice()
+  })
+  assert.deepEqual(c, d)
 })

@@ -155,7 +155,7 @@ export const tasks = [
         ),
         [one, two, three] = list.map(
           ({ name, digits }, i) =>
-            `${name === 'f' ? 'Your f' : name} ${i ? '' : 'is '}about ${power(digits)}`,
+            `${name === 'f' ? (i ? 'your f' : 'Your f') : name} ${i ? '' : 'is '}about ${power(digits)}`,
         ),
         first = race(10, null, s.way)[0].name
       return `${one}, then ${two}, and ${three}. At x = ${place(s.way * 10)}, x¹⁰ was in front. A power of x never keeps up with ${first}.`

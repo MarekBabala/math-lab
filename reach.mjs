@@ -19,17 +19,20 @@ export function endOf(own, way) {
 }
 
 // Everything beyond x: the lowest and the highest height, searched out to 10⁸ times x. Waves need
-// many places close to x, and a computer has no end, so the largest number is the end. Without `found`,
-// only the heights that were seen count, so the box does not know what the curve heads for.
-export function beyond(f, x, way, found) {
+// many places close to x, where they are highest, and a computer has no end, so the largest number is
+// the end. Without `found`, only the heights that were seen count, so the box does not know what the
+// curve heads for. `keep(place, y)` says whether a height can be trusted: far out, the rounding of a
+// computer can be larger than the box itself.
+export function beyond(f, x, way, found, keep = () => true) {
   const { kind, value } = found ?? {}
   let [low, high] = [Infinity, -Infinity]
+  // A height that is inside the box already costs nothing, so the test is only made for the others.
   const see = (r) => {
     const y = f(way * r)
-    if (y === y) [low, high] = [min(low, y), max(high, y)]
+    if (y === y && (y < low || y > high) && keep(way * r, y)) [low, high] = [min(low, y), max(high, y)]
   }
   see(x)
-  for (let i = 1; i <= 1500; i++) see(x * (1 + 9 * ((i * 0.6180339887) % 1)))
+  for (let i = 1; i <= 1500; i++) see(x * (1 + 9 * ((i * 0.6180339887) % 1) ** 3))
   for (let i = 0; i <= 1000; i++) see(x * 10 ** (1 + (7 * i) / 1000))
   if (kind === 'number') [low, high] = [min(low, value), max(high, value)]
   if (kind === 'up') high = Infinity

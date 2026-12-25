@@ -335,6 +335,7 @@ export function begin(s, part) {
   asked = null
   trail = -1
   before = ''
+  made = false
   heard.clear()
   later = clearTimeout(later)
   quiet = clearTimeout(quiet)
@@ -415,7 +416,9 @@ let asked,
   picked = {},
   // The example that the questions are about, and its functions when somebody last asked
   trail = -1,
-  before = ''
+  before = '',
+  // A function that somebody has typed belongs to no example, not even if an example looks the same.
+  made = false
 const fits =
   (s) =>
   ({ when }) =>
@@ -459,6 +462,7 @@ function nextExample(s) {
 // Which example are the questions about? A function that answers a question still belongs to the
 // example of that question.
 function follow(s) {
+  if (made) return (trail = -1)
   const now = parts.map((key) => s[key]).join('|'),
     open = listed().findIndex((example) => parts.every((key) => !(key in example) || example[key] === s[key]))
   if (open >= 0 || (now !== before && !(asked && solved(s, asked)))) trail = open
@@ -468,6 +472,10 @@ function follow(s) {
 // Some questions have a few answers to choose from. Every one of them knows what to say about it.
 const about = (s) => [s.text, s.g, asked.says(s), ...(asked.chips(s) ?? []).map(([label]) => label)].join('|')
 const chosen = (s) => (asked?.chips && picked.about === about(s) ? asked.chips(s)[picked.i] : null)
+// Has somebody chosen an answer, and is there a question with answers that still waits for one? With these two, a
+// panel can keep back what would give the answer away.
+export const guessed = (s) => !!ahead(() => chosen(s)),
+  guessing = (s) => !!ahead(() => question(s)).chips && !guessed(s)
 function pick(s, i) {
   const first = !ahead(() => chosen(s))
   picked = { about: ahead(() => about(s)), i }
@@ -566,7 +574,12 @@ function bindFunction(s) {
         return update(s)
       }
       if (input.value === s[key]) update(s)
-      else replace(s, { [key]: input.value, own: true, table: '' })
+      else {
+        made = true
+        replace(s, { [key]: input.value, own: true, table: '' })
+        // The question that stands is about the new function now.
+        asked?.start?.(s)
+      }
     }
     input.onblur = () => {
       if (!faults[id]) s[key] = tidy(s[key])
@@ -591,6 +604,7 @@ const texts = () => [['fx', 'text'], ...(tab.pair ? [['gx', 'g']] : [])],
   }
 // Another example is a good moment for another question.
 function choose(s, { name, ...values }) {
+  made = false
   s.table = ''
   const before = asked,
     done = ahead(() => solved(s, before))
@@ -631,7 +645,7 @@ function replace(s, change) {
   const before = curves(s),
     shown = before.map((_, i) => now(s, i))
   halt()
-  adopt(s)
+  adopt(s, change)
   Object.assign(s, change)
   grown = 1
   changes++
@@ -656,8 +670,8 @@ export function touch(s, change) {
   Object.assign(s, change)
   update(s)
 }
-function adopt(s) {
-  if (s.t) Object.assign(s, tab.adopt?.(s))
+function adopt(s, change) {
+  if (s.t) Object.assign(s, tab.adopt?.(s, change))
   goal = null
   s.t = 0
 }
@@ -840,8 +854,10 @@ export function update(s) {
     if (input.show || id === 'fx' || id === 'gx') input.setAttribute('aria-invalid', !!faults[id])
   })
   // Nobody wants to be corrected in the middle of a word. Only another key starts the time again.
-  const [id, fault] = Object.entries(faults)[0] ?? []
-  if (!fault) {
+  const found = Object.entries(faults),
+    [id, fault] = found.find(([id]) => active === $('#' + id)) ?? found[0] ?? []
+  // A note lies over the field below its own. It goes away while somebody types there.
+  if (!fault || texts().some(([other]) => other !== id && active === $('#' + other))) {
     later = clearTimeout(later)
     complain('')
   } else later ??= setTimeout(() => complain(fault, id), active === $('#' + id) ? 700 : 0)
@@ -1055,35 +1071,75 @@ export function closer(deep, below = 0, at) {
   text(times, x, y + 1, { size: 22, weight: 800, align: 'left' })
 }
 // A calculation on a slip of paper at the top. Every part is a text with a color, and `on`
-// tells how much of it is there. The result has the middle of every part, so that numbers can
-// fly to it. It is below the letter of the y-axis.
-export function slip(parts) {
+// tells how much of it is there. A part with `grow` (0 to 1) takes only that share of its room, so a
+// calculation can get longer without a jump. The result has the middle of every part, so that numbers can
+// fly to it. It is below the letter of the y-axis. A part can have small `up` and `down` numbers beside it,
+// such as the ends of an integral, and `ends` tells how much of them is there. With `wrap`, a calculation that
+// would have to shrink below 14 pixels on a phone breaks into two rows instead, after one of its plus signs.
+export function slip(parts, { wrap = false } = {}) {
   const fits = (size) => {
     ctx.font = `720 ${size}px DM, Greek, sans-serif`
-    return parts.map(({ text }) => ctx.measureText(text).width)
+    return parts.map(({ text, up = '', down = '', grow = 1 }) => {
+      const wide = ctx.measureText(text).width * clamp(0, grow, 1)
+      if (!up && !down) return wide
+      ctx.font = `720 ${size * 0.72}px DM, Greek, sans-serif`
+      const side = max(ctx.measureText(up).width, ctx.measureText(down).width) + 3
+      ctx.font = `720 ${size}px DM, Greek, sans-serif`
+      return wide + side
+    })
   }
-  const y = margins.top + (narrow() ? 34 : 20)
+  const y = margins.top + (narrow() ? 34 : 20),
+    sum = (list, i = 0, j = list.length) => list.slice(i, j).reduce((a, b) => a + b, 0)
   let size = 17,
     wide = fits(size),
-    all = wide.reduce((a, b) => a + b, 0)
+    all = sum(wide),
+    // Where the second row starts, if there is one
+    cut = parts.length
   if (all > W - 60) {
     size = max(9, (size * (W - 60)) / all)
+    if (wrap && size < 14) {
+      // The row ends with the plus sign that comes closest to the middle.
+      let half = 0
+      parts.forEach(({ text }, i) => {
+        if (text.trim() === '+' && abs(sum(wide, 0, i + 1) - all / 2) < abs(half - all / 2))
+          [cut, half] = [i + 1, sum(wide, 0, i + 1)]
+      })
+      size = min(17, (17 * (W - 60)) / max(sum(wide, 0, cut), sum(wide, cut)))
+    }
     wide = fits(size)
-    all = wide.reduce((a, b) => a + b, 0)
+    all = sum(wide)
   }
-  let x = W / 2 - all / 2
-  paper(x, y, all)
+  const rows = [
+      [0, cut],
+      [cut, parts.length],
+    ].filter(([from, to]) => to > from),
+    widest = max(...rows.map(([from, to]) => sum(wide, from, to))),
+    high = 36 + 26 * (rows.length - 1)
+  paper(W / 2 - widest / 2, y + (high - 36) / 2, widest, high)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  return parts.map(({ text, color = ink, on = 1 }, i) => {
-    ctx.save()
-    ctx.globalAlpha *= clamp(0, on, 1)
-    ctx.fillStyle = color
-    ctx.fillText(text, x, y + 1)
-    ctx.restore()
-    x += wide[i]
-    return [x - wide[i] / 2, y]
+  const spots = []
+  rows.forEach(([from, to], row) => {
+    let x = W / 2 - sum(wide, from, to) / 2
+    parts.slice(from, to).forEach(({ text, color = ink, on = 1, up, down, ends = 1 }, i) => {
+      ctx.save()
+      ctx.globalAlpha *= clamp(0, on, 1)
+      ctx.font = `720 ${size}px DM, Greek, sans-serif`
+      ctx.fillStyle = color
+      ctx.fillText(text, x, y + 26 * row + 1)
+      if (up || down) {
+        const near = x + ctx.measureText(text).width + 1
+        ctx.font = `720 ${size * 0.72}px DM, Greek, sans-serif`
+        ctx.globalAlpha *= clamp(0, ends, 1)
+        ctx.fillText(up ?? '', near, y + 26 * row - size * 0.42)
+        ctx.fillText(down ?? '', near, y + 26 * row + size * 0.5)
+      }
+      ctx.restore()
+      x += wide[from + i]
+      spots[from + i] = [x - wide[from + i] / 2, y + 26 * row]
+    })
   })
+  return spots
 }
 // A label that has to be there. It takes the first of these places that is still free.
 export function label(string, color, places) {

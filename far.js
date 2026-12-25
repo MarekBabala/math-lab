@@ -27,6 +27,7 @@ import {
   text,
   tag,
   tagWidth,
+  free,
   handle,
 } from './paper.js'
 import { $, layer, formulaBox, put } from './lesson.js'
@@ -50,7 +51,6 @@ import {
   touch,
   small,
   settling,
-  equals,
   slip,
   fly,
   label,
@@ -66,6 +66,9 @@ import {
   film,
   reading,
   said,
+  atX,
+  tie,
+  commas,
   digitsAt,
   answerAt,
   caption,
@@ -180,7 +183,7 @@ function update(s) {
     answer = !sure
       ? '= ?'
       : kind === 'number'
-        ? written(found)
+        ? commas(written(found))
         : endless[kind]
           ? '= ' + endless[kind]
           : kind === 'unsure'
@@ -204,8 +207,8 @@ function update(s) {
     height.innerHTML = !there
       ? ''
       : size
-        ? cellOf(seen[i], kind === 'number' ? value : NaN)
-        : `<b>${brief(found)}</b>`
+        ? commas(cellOf(seen[i], kind === 'number' ? value : NaN))
+        : `<b>${commas(brief(found))}</b>`
     more.innerHTML =
       !there || !third
         ? ''
@@ -214,9 +217,9 @@ function update(s) {
             ? '<i>0</i>'
             : ''
           : kind === 'number'
-            ? `<i>${gapOf(s, way * size, value, seen[i])}</i>`
+            ? `<i>${commas(gapOf(s, way * size, value, seen[i]))}</i>`
             : i && times(seen[i - 1], seen[i])
-              ? `<i>× ${times(seen[i - 1], seen[i])}</i>`
+              ? `<i>× ${commas(times(seen[i - 1], seen[i]))}</i>`
               : ''
   })
   document
@@ -229,17 +232,8 @@ function update(s) {
   for (const name of ['terms', 'race']) $('#' + name).checked = s.lane === name
   // On a phone, the paper gets higher when there is something to show below the graph.
   $('#content .drawing').classList.toggle('deep', !!s.lane)
-  const here = reading(s, way * x),
-    at = place(way * x),
-    first = here.size
-      ? `f(${at}) ≈ ${writeSize(here.size)}`
-      : real(here.y)
-        ? `f(${at}) ${equals([here.y])} ${small(here.y)}`
-        : here.lost
-          ? `A computer cannot work out f(${at})`
-          : `f(${at}) has no value`
   return {
-    state: s.t ? caption(s) : sure ? verdict(s) : `${first}. But what happens beyond it?`,
+    state: tie(s.t ? caption(s) : sure ? verdict(s) : `${atX(s, way * x)}. But what happens beyond it?`),
     warn: sure && kind !== 'number',
     tip: 'Drag the point, or type x',
     code: farCode(s),
@@ -310,6 +304,13 @@ export function drawFar(s) {
     )
   lane('far', top, s.lane ? H - split + 12 : bottom, () => drawMain(s, st))
 }
+// Far out, a computer can be off by more than the box is high: (1 + 1/x)ˣ is rounded by 10⁻⁴ at x = 10¹². A
+// height that is nearer to the limit than ten times its own rounding says nothing, and it is left out.
+function trusted(s, { kind, value }) {
+  if (kind !== 'number' || !settled()) return undefined
+  const off = careful(known(s).own)
+  return (place, y) => abs(y - value) >= 10 * off(place, 0)[1]
+}
 function drawMain(s, st) {
   const f = now(s),
     found = farOf(s),
@@ -319,9 +320,9 @@ function drawMain(s, st) {
     there = drawn(),
     here = way * exact,
     // Before the answer, the box knows only the heights that it has seen, and not what they head for.
-    box = s.beyond && kind !== 'none' ? beyond(f, exact, way, sure ? found : null) : null,
+    box = s.beyond && kind !== 'none' ? beyond(f, exact, way, sure ? found : null, trusted(s, found)) : null,
     [yRange, lens] = sheetY(s, exact, box)
-  sheet(across(way, exact), yRange, { names: ['x', 'y'], film: s.t > 0, big: true })
+  sheet(across(way, exact), yRange, { names: ['x', 'y'], film: s.t > 0, big: true, edges: true })
   // The slip of paper at the top needs its place.
   if (s.t) cover(W / 2, margins.top + 30, W / 2, 26)
   const px = view.sx(here),
@@ -375,9 +376,9 @@ function drawMain(s, st) {
   const spot = real(height)
     ? walkerLabels(s, st, anchor, py, ground, bars, swing && { ...swing, bar }, lens)
     : anchor
-  // The labels of the lines come after the labels of the point, so that they make room.
-  goals?.()
+  // The labels of the lines come after the labels of the point and after the lens, so that they make room.
   if (box && lens > 0.01) drawLens(s, st, box, [px, py], lens, waves)
+  goals?.()
   drawGuess(s, spare(view.sx(here)))
   if (s.t) drawSlip(s, st, spot)
 }
@@ -493,12 +494,18 @@ function drawLens(s, st, [low, high], [px, py], alpha, waves) {
     color: purple,
     align: 'left',
   })
-  text(`box ${small(+(high - low).toPrecision(3), 6, 0)} high`, left + wide - 12, top + 16, {
-    size: 13,
-    weight: 640,
-    color: words[1],
-    align: 'right',
-  })
+  // Two digits at least, so 0.0000018 is 1.8·10⁻⁶ and not "0.000002".
+  text(
+    `box ${small(+(high - low).toPrecision(3), high - low < 1e-5 ? 4 : 6, 0)} high`,
+    left + wide - 12,
+    top + 16,
+    {
+      size: 13,
+      weight: 640,
+      color: words[1],
+      align: 'right',
+    },
+  )
   ctx.restore()
   ctx.restore()
 }
@@ -547,6 +554,12 @@ function drawGoals(s, found, st) {
       [from, to] = out(back)
     line([from, level], [to, level], gray + '66', 1.6, { dash: [4, 6] })
   }
+  // The places for the label of a line: 26 pixels above or below it, and if they are taken, 56.
+  const around = (spots, level) =>
+    [
+      [-26, 26],
+      [-56, 56],
+    ].flatMap((dys) => spots.flatMap(([x, align = 'center']) => dys.map((dy) => [x, level(x) + dy, align])))
   return () => {
     if (!fade) return
     // The label sits where the curve is not: on the side where x started
@@ -554,18 +567,24 @@ function drawGoals(s, found, st) {
       mark(
         slant ? slantName(slant) : asymptote(found),
         words[0],
-        [0.28, 0.5, 0.2].flatMap((share) => {
-          const px = axis + share * (edge - axis)
-          return [-26, 26].map((dy) => [px, view.sy(y(view.ix(px))) + dy, 'center'])
-        }),
+        around(
+          [0.28, 0.5, 0.2].map((share) => [axis + share * (edge - axis)]),
+          (x) => view.sy(y(view.ix(x))),
+        ),
         fade,
       )
+    // Where its line runs along the axis, the letter x is in the way of the first places. Then the label
+    // stands higher, or it ends before the letter.
     if (pale)
       mark(
         `${asymptote(other)} at the other end`,
         gray,
-        [0.5, 0.3].flatMap((share) =>
-          [-26, 26].map((dy) => [axis + share * (back - axis), view.sy(other.value) + dy, 'center']),
+        around(
+          [
+            ...[0.5, 0.3].map((share) => [axis + share * (back - axis)]),
+            [way > 0 ? 8 : W - 44, way > 0 ? 'left' : 'right'],
+          ],
+          () => view.sy(other.value),
         ),
         fade,
       )
@@ -576,11 +595,14 @@ const inside = (places) => {
   const fits = places.filter(([, y]) => y > margins.top + 16 && y < H - margins.bottom - 14)
   return fits.length ? fits : places
 }
-// A label that has to be there, or one that is left out where there is no room
+// A label that has to be there. It takes a place that is clear of the other labels by their margin, and
+// only where there is none, one that is as clear as `label` finds.
 const mark = (string, color, places, alpha = 1) => {
+  const fits = inside(places),
+    clear = fits.filter(([x, y, align]) => free(...middle(string, x, y, align), tagWidth(string) / 2, 14))
   ctx.save()
   ctx.globalAlpha *= alpha
-  label(string, color, inside(places))
+  label(string, color, clear.length ? clear : fits)
   ctx.restore()
 }
 // The values at the point: its x next to the axis, and its height next to the point, or the lowest and the
@@ -602,7 +624,7 @@ function walkerLabels(s, st, [px, ay], py, ground, share, ribbon, lens) {
     // them. On a phone there is none, and they stand on the other side.
     toward = (way > 0 ? W - px : px) >= 96 ? way : -way,
     side = toward > 0 ? 'left' : 'right',
-    where = spots({ py, ground, top, bottom, lane: !!s.lane, narrow: narrow() }),
+    where = spots({ py, ground, top, bottom, apart: toward === way }),
     text = said(s, shown, kind === 'number' ? value : NaN),
     name = `x = ${place(shown)}`
   // Next to the dashed line, when x is above the axis and the point is below it. In a film, the caption
@@ -623,20 +645,35 @@ function walkerLabels(s, st, [px, ay], py, ground, share, ribbon, lens) {
 // moved next to the dashed line, and `above` is the middle of the label with the height. They depend on
 // the place of the point in a smooth way, so that no label jumps from one place to another. A point below
 // the axis has x on the other side, and so has an axis with no room below it. The height is above the
-// point, but below it where the point is at the top of the paper or below the axis.
-export function spots({ py, ground, top, bottom, lane, narrow }) {
-  // The lowest place for the middle of a label: the paper fades out under the captions, and a lane ends.
-  const limit = bottom + (lane ? 2 : narrow ? 0 : 12),
-    other = max(ease(py - ground, 8, 34), 1 - ease(limit - (ground + 26), 0, 14)),
+// point, but below it where the point is at the top of the paper or below the axis, as long as there is
+// room under it. A label is never lower than 2 pixels under the paper: the paper is cut 16 pixels under,
+// and a label is 28 high.
+export function spots({ py, ground, top, bottom, apart = false }) {
+  const limit = bottom + 2,
+    down = ease(py - ground, 8, 34),
+    // A label needs 30 pixels under the point, or 30 above it, and the paper has its ends. Where there is no
+    // room under the point, the height stays above it, unless the top of the paper is in the way, too.
+    roomUnder = ease(limit - py, 21, 31),
+    roomOver = ease(py - top - 44, -22, -10),
+    crowded = 1 - ease(limit - (ground + 26), 0, 14),
+    // The point is at the top of the paper, and so the height goes below it: x makes room, too.
+    high = 1 - ease(py, top + 60, top + 90),
+    up = max(down, crowded),
+    other = max(up, high * ease(py - ground, -52, -20)),
     low = min(ground + 40, limit),
-    // The point is at the top of the paper, or it is below the axis: its height goes below it.
-    below = max(ease(py - ground, 8, 34), 1 - ease(py, top + 60, top + 90)),
-    // Where x stands above the axis, the height stays above that.
-    over = py - 30 + (min(py - 30, ground - 64) - (py - 30)) * other
+    // Above the axis, x stays above a curve that runs along the axis, and not on it, as far as the top
+    // of the paper allows.
+    lift = (ground - py + 9) * ease(ground - py, -2, 6) * (1 - ease(ground - py, 40, 64)),
+    over = min(ground - 22, max(top + 14, ground - 22 - lift)),
+    // Where x is above the axis, the height stays above that, unless the point is far below the axis, or
+    // the two labels stand on two sides of the point (`apart`).
+    lifted = py - 30 + (min(py - 30, over - 42) - (py - 30)) * crowded * (1 - down) * (1 - apart),
+    // Far below the axis, the height is above the point again: there is nothing to keep clear of.
+    below = max(down * (1 - ease(py - ground, 70, 110)), high) * (1 - (1 - roomUnder) * roomOver)
   return {
     other,
-    under: low - (low - (ground - 22)) * other,
-    above: over + (py + 30 - over) * below,
+    under: low + (over - low) * up,
+    above: lifted + (min(py + 30, limit) - lifted) * below,
   }
 }
 // The heights that were read, round after round, on their way to the limit in the middle

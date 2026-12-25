@@ -9,12 +9,15 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
 | Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
 | Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
+| Functions | JavaScript, drawn on a canvas | [`move.js`](../move.js), [`movecode.js`](../movecode.js), [`functions.mjs`](../functions.mjs) |
 | Limits | JavaScript, drawn on a canvas | [`near.js`](../near.js), [`laws.js`](../laws.js), [`far.js`](../far.js), [`farinfo.js`](../farinfo.js), [`asks.js`](../asks.js), [`farcode.js`](../farcode.js), [`lanes.js`](../lanes.js), [`swings.js`](../swings.js), [`board.js`](../board.js), [`formula.js`](../formula.js), [`limits.mjs`](../limits.mjs), [`terms.mjs`](../terms.mjs), [`reach.mjs`](../reach.mjs), [`steps.mjs`](../steps.mjs), [`exact.mjs`](../exact.mjs), [`guesses.mjs`](../guesses.mjs) |
 | Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
+| Sphere | **Rust** paints the solids. JavaScript draws the labels, lines and handles on top | [`stage.js`](../stage.js), [`volume.js`](../volume.js), [`slicing.js`](../slicing.js), [`skin.js`](../skin.js), [`peel.js`](../peel.js), [`flat.js`](../flat.js), [`ball.mjs`](../ball.mjs), [`solids.mjs`](../solids.mjs) |
 | 3D mathematics | **Rust**, drawn on a canvas | [`crates/geom-kernel`](../crates/geom-kernel), [`kernel.js`](../kernel.js), `drawSpatial` in [`app.js`](../app.js) |
+| The painter for solids that turn around an axis: slices, rings, a ball, a sheet | **Rust**, drawn on a canvas | [`solids.rs`](../crates/geom-kernel/src/solids.rs), [`solids.mjs`](../solids.mjs), [`kernel.js`](../kernel.js), [the description](solids.md) |
 | Python workspace and proofs | Python, through [Pyodide](https://pyodide.org) | [`python-worker.js`](../python-worker.js), [`triangles.py`](../triangles.py) |
 | Layout and style | Astro and CSS | [`Workshop.astro`](../Workshop.astro), [`lab.css`](../lab.css) |
 
@@ -78,7 +81,7 @@ Planes cut through each other, so none of them is completely in front. `planes.j
 
 ## Any function you like
 
-In **Limits** and **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
+In **Functions**, **Limits** and **Calculus**, visitors type a function, and the whole lesson follows it. [`functions.mjs`](../functions.mjs) reads the text sign by sign and builds a tree out of it. For 2x + 1, that is a sum of a product and a number. The text never runs as code, so nothing that people type can break the page. If something is missing, one short sentence says what.
 
 One tree is enough for everything else:
 
@@ -102,6 +105,16 @@ A new function does not just appear, either. For 0.6 seconds, the page mixes the
 The paper moves along as well. From one picture to the next, it always zooms by the same factor. So the way from x² to e^(8x), which is a billion times higher, takes no longer than any other.
 
 A table of measurements has no function between its points. [`table.js`](../table.js) adds up its strips, each with its own width, and never says that a sum is too low or too high, because nobody knows.
+
+### Move a graph
+
+In **Functions**, the new graph is g(x) = a · f(b(x − c)) + d. [`move.js`](../move.js) never moves a picture. It moves points: (p, f(p)) lands on (p ÷ b + c, a · f(p) + d). The film changes one number after the other, first b and c, which belong to x, then a and d, which belong to y.
+
+The two orange points turn this around. When a hand drops one of them, the page works out which numbers bring it there. The first point finds c and d, the second one b and a.
+
+`moved` in [`functions.mjs`](../functions.mjs) writes b(x − c) into the tree of f wherever there is an x. That gives the formula of g, which **Open g in Calculus** hands over to the next lesson.
+
+The dotted curve of the game is drawn by a counter instead of real chance. So everybody gets new curves, and the tests can play the same game again.
 
 ### Add an example or a question
 
@@ -130,7 +143,7 @@ All these methods can be wrong. A corner has no slope, but `nDeriv` finds one, a
 
 ### With numbers only
 
-[`limits.mjs`](../limits.mjs) knows no rules. It asks a function for its heights, like a calculator:
+[`limits.mjs`](../limits.mjs) knows no rules. It asks a function for its heights, like a calculator, and looks into the function only for what heights cannot show (below):
 
 1. Look at the heights next to the place through a small window. Then take a window that is four times closer, and again, until the 16 digits of the computer are used up.
 2. Write down the lowest and the highest height of every window. That makes two rows of numbers.
@@ -140,7 +153,17 @@ Far out, the same steps work with windows that are four times farther away each 
 
 Rounding is the hard part. For a computer, 1 − cos(x) is 0 as soon as x is tiny. So the page keeps track of how far off a height can be, and it stops looking before the rounding takes over. Other heights change so slowly that no row of numbers can tell where they end up. Then the page says that it does not know.
 
-As a test, we gave it 196 functions that it had never seen, close to two places and far out on both sides. We compared the answers with SymPy and with numbers of more than 60 digits. None of the 1,176 answers was wrong, and 22 times it said that it does not know.
+Two more things can hide from the windows.
+
+**Poles between the samples.** x · tan(1/x) has poles as close to 0 as you like, and the samples step over every one of them. So the page also looks into the function. Where the bottom of a fraction, the cosine in a tangent or the sine in a cosecant changes its sign between two neighbours, it is 0 in between. The page finds that place and looks at the two numbers of the computer on both sides of it. If the heights there are far above everything else in the window, that is a pole, unless the top is 0 there as well. Poles in all of the windows closest to the place mean that the heights do not head for a number.
+
+**Numbers that no computer can hold.** x¹⁰⁰/2ˣ climbs to 10¹⁷² and then falls, but a computer has no number for 2ˣ from x = 1,024 on. [`terms.mjs`](../terms.mjs) knows how large such a height is, because it works with logarithms. Where the height itself fits, the page takes it from there, and the windows go on. Where it does not, only the end counts: the biggest heights fall below 10⁻³⁰⁰ and keep falling, which is 0, or even the smallest ones climb above 10³⁰⁰ and keep climbing. If that does not tell, the page says that it does not know, unless the heights had settled on a number before.
+
+A number that holds out to x = 10³⁰ is looked at once more at 10¹⁰⁰, 10²⁰⁰ and 10³⁰⁰, because x/10³⁰⁰ + 1 is 1 for a computer until then.
+
+Some functions turn only beyond everything that a computer can hold. x^0.01/ln(x)¹⁰ falls for a very long time and climbs only after x = e¹⁰⁰⁰, which is about 10⁴³⁴. The numbers cannot tell, and the page is wrong there: it says 0.
+
+As a test, we gave it 158 functions that it had never seen, close to the places where each of them is interesting and far out on both sides. We compared the 330 answers with SymPy and with numbers of 120 digits, and checked by hand where both fail, as they do for poles. None of the answers was wrong, and once it said that it does not know. An earlier list of 609 functions had shown the poles and the large numbers: 36 of its 1,318 answers were wrong, and after the repairs one is (x^0.01/ln(x)¹⁰).
 
 ### Line by line
 
@@ -152,7 +175,7 @@ Before the page shows a solution, it compares it with the numbers from the first
 
 ### Far away
 
-In **To Infinity and Beyond**, x walks away: 10, 100, 1,000, 10,000. [`reach.mjs`](../reach.mjs) finds the lowest and the highest height that the curve still has beyond x. The film draws them as a box. When the box gets flatter and flatter, the curve has a limit. Soon the box is thinner than a line on the screen, so a lens shows the same piece of the paper many times larger.
+In **To Infinity and Beyond**, x walks away: 10, 100, 1,000, 10,000. [`reach.mjs`](../reach.mjs) finds the lowest and the highest height that the curve still has beyond x. The film draws them as a box. When the box gets flatter and flatter, the curve has a limit. Soon the box is thinner than a line on the screen, so a lens shows the same piece of the paper many times larger. Very far out, the rounding of the computer is larger than the box. Such heights do not count, and where none is left, there is no lens.
 
 [`terms.mjs`](../terms.mjs) splits a function into its terms and works out how much each of them counts at x. It works with logarithms, so it can also compare numbers with thousands of digits, and write down heights that are too small or too large for a computer, such as 5 · 10⁻⁴³⁵.
 
@@ -170,7 +193,7 @@ Astro packs the layout, styles, fonts and JavaScript into a single file, `index.
 
 Two larger pieces stay outside and load only when someone needs them:
 
-- **Rust** loads when a visitor opens **3D mathematics**. The file is 45 KB.
+- **Rust** loads when a visitor opens a lesson that needs it, such as **Sphere** or **3D mathematics**. The file is 157 KB. A few older browsers get a slower one of 168 KB that does the same.
 - **Python** loads when a visitor presses **Run Python** for the first time.
 
 ## Add a lesson
@@ -184,9 +207,9 @@ A new lesson gets the look, the full screen button, the challenge strip and the 
    - One returns the Python program with the numbers of the current drawing.
 3. Add an entry to `modules` at the top of [`app.js`](../app.js): the title, a sentence about the lesson, the start values and the three functions as `open`, `draw` and `code`.
 
-For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Pythagorean theorem**, **Limits** and **Calculus** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
+For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Pythagorean theorem**, **Limits**, **Calculus** and **Sphere** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
 
-## Rust in the 3D lesson
+## Rust in the 3D lessons
 
 ### See it running
 
@@ -225,7 +248,7 @@ The JavaScript picture stays. That happens in a browser that is too old or block
 You need Rust only for this. Everyone else uses the compiled files in `crates/geom-kernel/pkg`, which are part of the repository.
 
 1. Install Rust with [rustup](https://rustup.rs). It also needs a C compiler, such as `build-essential` on Ubuntu or the Xcode command line tools on a Mac. On Windows, rustup offers to install one.
-2. Edit [`crates/geom-kernel/src/scene.rs`](../crates/geom-kernel/src/scene.rs).
+2. Edit [`crates/geom-kernel/src/scene.rs`](../crates/geom-kernel/src/scene.rs) or [`crates/geom-kernel/src/solids.rs`](../crates/geom-kernel/src/solids.rs) and the files in its folder.
 3. Run these commands in the project folder:
 
 ```sh
@@ -237,10 +260,39 @@ npm test
 
 The first build downloads the exact compiler named in `rust-toolchain.toml` and takes a minute or two. `npm test` tells you if you forgot to rebuild the Rust code or the page.
 
+## Solids in Rust
+
+The same engine room paints slices, rings, a ball, a tube, a rolled-out sheet, glass panes and a table with a shadow. [`solids.mjs`](../solids.mjs) describes them as plain data, `Painter.draw_solids` paints them, and [the description of solids](solids.md) has every number and rule. The lesson **Sphere** uses it through [`stage.js`](../stage.js), which also puts the labels, lines and handles in their places in 3D. This is what happens for one picture:
+
+1. JavaScript turns the parts and the camera into three flat lists of numbers.
+2. Rust sorts the parts along their axis. A line of sight meets slices in that order, so it takes the nearest one first and looks at a pixel only until something covers it.
+3. For each pixel it calculates exactly where the line of sight meets a cylinder, a cone, a sphere, a disc, a plane or the bent sheet. Nothing is made of triangles, so circles stay round at every size, and the light changes smoothly.
+4. A pixel that lies next to another surface gets eight more lines of sight. That is what takes the steps out of the edges.
+5. Glass and the table get a depth and an alpha at every pixel. All layers are put over the paper from far to near, pixel by pixel, so a pane that cuts through a ball is right everywhere. The shadow is a small picture in the coordinates of the table, blurred and looked up at each pixel.
+
+Parts of a stack, an exact ray caster and the formulas of the solids check each other in `solids.test.mjs` and `npm run test:rust`.
+
+### How fast solids are
+
+These are times for one picture of the scenes in the films, in milliseconds. Each is the fastest of 25 pictures (12 at 2560 × 1440) painted by the compiled file in Chromium 159, in the best of several runs. The computer was shared and busy, and slower than the one behind the times in [Why Rust helps here](#why-rust-helps-here): in the same minutes, the painter of 3D mathematics needed 9.3 ms for 1513 × 860 pixels, where that table says 4.0 ms. So the number in brackets is the time divided by 2.3, an estimate for a computer like that one. Node 26 takes about 15 % longer than Chromium.
+
+| Scene | 1 million pixels | 1.5 million pixels | 2560 × 1440 |
+| :--- | ---: | ---: | ---: |
+| 8 strips under the curve, glass ball, table | 10.1 (4.3) | 14.2 (6.1) | 36.9 (15.9) |
+| 8 coins with a quarter missing | 18.9 (8.1) | 25.6 (11.0) | 63.5 (27.3) |
+| 32 coins | 27.6 (11.9) | 36.6 (15.7) | 82.6 (35.5) |
+| 64 coins | 38.3 (16.5) | 49.8 (21.4) | 109.5 (47.1) |
+| 8 rings sliding onto the glass tube | 28.4 (12.2) | 39.0 (16.8) | 100.4 (43.2) |
+| 24 thin rings | 33.3 (14.3) | 43.4 (18.7) | 99.3 (42.7) |
+| The sheet, rolled up, 60 % and flat | 13.2, 22.3, 14.3 (5.7, 9.6, 6.2) | 18.0, 30.8, 19.5 (7.7, 13.2, 8.4) | 45.6, 81.8, 49.3 (19.6, 35.2, 21.2) |
+| The tube seen from its end | 26.4 (11.4) | 32.1 (13.8) | 63.2 (27.2) |
+
+The goals were 8 ms at 1 million pixels, 14 ms at 1.5 million and 120 ms at 2560 × 1440. At rest, every scene stays below 120 ms at 2560 × 1440 in Chromium, even on this slow computer. While a view moves, the plain scenes are fast enough: strips, 8 coins (just over the goal), and the sheet. Scenes with many coins or rings are not. Of the 40 ms for 64 coins, about 11 ms go to finding the faces, 17 ms to colors and smooth edges, 8 ms to the table and its shadow, and 3 ms to the glass ball. Every pixel next to another face takes eight more lines of sight, and 64 coins have up to 87,000 such pixels, against 18,000 for 8 coins. When such a scene moves, paint fewer pixels, as the 3D lesson does.
+
 ## What the tests check
 
 | Command | What it checks |
 | :--- | :--- |
-| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. For 300 functions, the page finds the same limits as SymPy with numbers only, from the left and from the right, and it solves 595 limits line by line with the right answer. In 227 films of the Calculus lesson and in every film of the Limits lesson, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
-| `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. |
+| `npm test` | Angles, areas and medians of 2,000 random triangles. The first hundred digits of √2, π and ⅓. In 7,500 equations, 1,000 systems and 500 pairs of curves, no step changes an answer. For 600 pairs of curves, a second method finds the same crossings. In 540 films, every number reaches its box. Equations with x² and x³ have as many answers as their curves have crossings. The slope formulas of 2,900 random functions and the area formulas of 1,700 fit their curves. For 300 functions, the page finds the same limits as SymPy with numbers only, from the left and from the right, and it solves 595 limits line by line with the right answer. In 227 films of the Calculus lesson and in every film of the Functions, Limits and Sphere lessons, the pen never gets a wrong number, every calculation on the screen is right, and each question can be solved. The numbers of slices, rings and sheets fit their formulas, and the compiled Rust paints the same faces as an exact ray caster in 50 random scenes. The five pieces of the puzzle fill the big square without a gap or an overlap, for 307 triangles. The compiled Rust matches its source and paints in the colors of the other lessons. The page is up to date, and every lesson is in the menu and has an icon and a Python example. |
+| `npm run test:rust` | Both planes touch every ball exactly once and never cut into one, the closer ball hides the other, and strange numbers never stop the painter. For solids: the four-pixel kernels give the hits of a plain one-pixel version, circles are round at every size, flat strips show from both sides, slices that touch leave no gap, glass tints and a solid wins over glass that lies on it, the table has grid lines on whole numbers and a shadow, a sheet is stable while it unrolls, a fading solid fades its shadow, a huge list is quick, and NaN, infinity, 1e300, zero radius and thickness, reversed ranges and exact quarter turns never stop the painter. |
 | `npm run test:python` | The formulas in the `.py` files give the right answers. |

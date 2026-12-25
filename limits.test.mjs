@@ -24,6 +24,9 @@ function check(found, wanted, words) {
 
 // SymPy found all of these limits. Two of them were wrong and are corrected here: 2^(1/x), and the
 // fraction with e^(1/x). A line has the function, the place, and the limit, or both one-sided ones.
+// Poles can lie between the samples, as close to 0 as you like: x·tan(1/x) has no limit, but x·sin(1/x)/sin(1/x),
+// which is 0 at the same places, has one. x^(1/x²) is not defined to the left of 0, where a computer only
+// thinks so, because every number of it is whole.
 const places = `
 sin(x)/x | 0 | 1
 (x^2-1)/(x-1) | 1 | 2
@@ -224,6 +227,14 @@ acos(x)/sqrt(1-x) | 1 | sqrt(2) | none
 1/(x-1/256) | 0 | -256
 1/(x-1/8)+1/(x+1/2) | 0 | -6
 x+1/(1000·x-1) | 0 | -1
+x·tan(1/x) | 0 | wiggles
+x/sin(1/x) | 0 | wiggles
+x^2/sin(1/x) | 0 | wiggles
+x^2·tan(1/x) | 0 | wiggles
+x^3·tan(1/x^2) | 0 | wiggles
+x·sin(1/x)/sin(1/x) | 0 | 0
+(1-cos(x))^x | 0 | 1
+x^(1/x^2) | 0 | none | 0
 `
 test('SymPy finds the same limits', () => {
   for (const [text, place, left, right = left] of lines(places)) {
@@ -233,7 +244,8 @@ test('SymPy finds the same limits', () => {
   }
 })
 
-// Far out: the function, and where it goes for x → −∞ and x → ∞
+// Far out: the function, and where it goes for x → −∞ and x → ∞. Heights can be too large for a computer
+// on the way, as 2ˣ is from x = 1,024, while the height x^100/2^x is only 10⁻¹⁴ at x = 1,100.
 const far = `
 1/x | 0 | 0
 5+1/x | 5 | 5
@@ -340,6 +352,24 @@ x·(1+sin(x)) | wiggles | wiggles
 x^2·sin(x)^2 | wiggles | wiggles
 x-ln(e^x+1) | down | 0
 x^x | none | up
+x^100/2^x | up | 0
+x^50/2^x | up | 0
+x^100·e^(-x) | up | 0
+x^2·e^(-x/1000) | up | 0
+e^x/x^1000 | 0 | up
+(x/10^6)^x | none | up
+x^1000 | up | up
+(x+1)^300/e^x | up | 0
+(x^100+2^x)/2^x | up | 1
+4^x/(2^x)^2-1 | 0 | 0
+e^(x+10)/e^x | e^10 | e^10
+x^2-sqrt(x^4+x) | 0 | 0
+x·sin(1/x)+1/ln(x) | none | 1
+4/(1+3·e^(-5·x)) | 0 | 4
+tan(x)^2 | wiggles | wiggles
+exp(tan(x)) | wiggles | wiggles
+1/cos(x)^2 | wiggles | wiggles
+tan(x)/x | wiggles | wiggles
 `
 test('SymPy finds the same limits far out', () => {
   for (const [text, left, right] of lines(far)) {
@@ -359,6 +389,10 @@ test('what numbers cannot tell is not guessed', () => {
     ['abs(cos(x))^(-1)', ['unsure', 'wiggles']],
     // Nothing is divided by 0 here, but a computer thinks so.
     ['(2/e)/(x-x)+x', ['unsure', 'none']],
+    // It climbs until x = e^10000 before it falls. And x/10³⁰⁰ + 1 is 1 for a computer until x = 10³⁰⁰.
+    ['ln(x)^100/x^0.01', ['unsure'], 0],
+    ['ln(x)/x^(10^(-3))', ['unsure', 'number'], 0],
+    ['x/10^300+1', ['unsure']],
   ]) {
     const found = farOut(tree(text), 1)
     assert.ok(kinds.includes(found.kind), `${text}: ${found.kind}`)
@@ -375,6 +409,9 @@ test('waves tell how low and how high they go', () => {
   assert.deepEqual([b.low, b.high], [0, Infinity])
   assert.deepEqual([c.low, c.high], [-Infinity, Infinity])
   assert.deepEqual([d.low, d.high], [-Infinity, Infinity])
+  // Poles only up: the waves touch 0 and run away above.
+  const e = farOut(tree('tan(x)^2'), 1)
+  assert.ok(e.low >= 0 && e.low < 1e-6 && e.high === Infinity)
 })
 
 test('both sides together', () => {
@@ -415,6 +452,18 @@ test('both sides together', () => {
   ]) {
     const found = limitAt(tree(text), place)
     assert.deepEqual([found.kind, found.limit, found.value], [kind, limit, height], text)
+  }
+  // Very close to a pole, a curve is steep, but it is still where it is.
+  for (const [text, place] of [
+    ['tan(x)', 1.5707963],
+    ['1/x', 1e-7],
+    ['ln(x)', 1e-7],
+    ['1/(x − 1)', 0.9999999],
+    ['|x|^(1/50)', 0],
+  ]) {
+    const { kind, limit, value } = limitAt(tree(text), place)
+    assert.equal(kind, 'smooth', text)
+    assert.ok(Math.abs(limit - value) <= 1e-12 * Math.abs(value), text)
   }
   // At the end of a curve, x comes from one side only.
   assert.equal(limitAt(tree('√(x)'), 0).way, 1)
@@ -481,6 +530,11 @@ test('the page knows how far off a computer is', () => {
   // Where a function has no value, there is nothing to be wrong about. ∞ − ∞ is something else.
   assert.deepEqual(careful(tree('√(x)'))(-1, 0), [NaN, NaN])
   assert.equal(careful(tree('e^(1/x) − e^(2/x)'))(1e-5, 0)[1], Infinity)
+  // What comes out of a number that is too large is no better: e^x is ∞ from x = 710 on.
+  assert.equal(careful(tree('e^(−x)·sin(e^x)'))(1000, 0)[1], Infinity)
+  assert.equal(careful(tree('4/(1 + 3e^(−5x))'))(-1000, 0)[1], Infinity)
+  // And (−2)^v with a huge v only looks like a function, since every number of a computer is whole there.
+  assert.ok(Number.isNaN(careful(tree('x^(1/x²)'))(-1e-9, 0)[0]))
 })
 
 test('the heights inside a window', () => {

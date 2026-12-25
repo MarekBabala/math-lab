@@ -111,6 +111,7 @@ export const $ = (what) => elements.get(what) ?? elements.set(what, new Element(
 export const written = [],
   placed = []
 const wrong = [],
+  alphas = [],
   pen = new Proxy(
     {
       globalAlpha: 1,
@@ -123,9 +124,19 @@ const wrong = [],
         name in kept
           ? kept[name]
           : (...list) => {
+              // `save` and `restore` keep how see-through the pen is, so that a test can tell what is visible.
+              if (name === 'save') alphas.push(kept.globalAlpha)
+              if (name === 'restore') kept.globalAlpha = alphas.pop() ?? 1
               if (name === 'fillText') {
                 written.push(list[0])
-                placed.push({ text: list[0], x: list[1], y: list[2], font: kept.font, align: kept.textAlign })
+                placed.push({
+                  text: list[0],
+                  x: list[1],
+                  y: list[2],
+                  font: kept.font,
+                  align: kept.textAlign,
+                  alpha: kept.globalAlpha,
+                })
               }
               if (
                 list.some((n) =>

@@ -9,12 +9,17 @@ const { abs, round } = Math,
       : nice(p).includes('π')
         ? pythonPlace(p)
         : pythonFloat(p)
+// A number of a dial: thirds and sixths are exact, because 0.333333333333 is not 1/3
+const dial = (n) =>
+  abs(n * 6 - round(n * 6)) < 1e-9 && abs(n * 2 - round(n * 2)) > 1e-9
+    ? `sp.Rational(${round(n * 6)}, 6)`
+    : pythonPlace(n)
 // `list` are the points of f, `A` is the one of the first handle, `smooth` tells if f has a slope there,
 // and `ends` are the two ends of an area, if there is one.
 export function program(s, { numbers, list, A, smooth, ends }) {
   if (!A) return `${pythonStart(s)}\n\nprint("f has no heights, so there is nothing to move.")`
   return `${pythonStart(s)}
-a, b, c, d = sp.sympify([${numbers.map(pythonPlace).join(', ')}])   # the four dials
+a, b, c, d = sp.sympify([${numbers.map(dial).join(', ')}])   # the four dials
 g = a * f.subs(x, b * (x - c)) + d   # g(x) = a·f(b(x − c)) + d
 print("g(x) =", sp.expand(g))
 
@@ -37,7 +42,7 @@ ${
 # Areas are multiplied by a / |b|.
 area = sp.N(sp.Integral(f, (x, ${ends.map(exact).join(', ')})))
 ends = sorted([${ends.map((p) => exact(p) + ' / b + c').join(', ')}])
-print("area of f:", area, "  area of g above y = d:", sp.N(sp.Integral(g - d, (x, *ends))), "  a / |b| · area:", a / abs(b) * area)`
+print("area of f:", area, "  signed area between g and y = d:", sp.N(sp.Integral(g - d, (x, *ends))), "  a / |b| · area:", a / abs(b) * area)`
     : ''
 }`
 }

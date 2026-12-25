@@ -223,9 +223,11 @@ export function area(f, from, to) {
 }
 
 // ── Slopes ──────────────────────────────────────────────────────────────────
-// With a small step to one side, or to both sides like a calculator
-export const oneSide = (f, x, h) => (f(x + h) - f(x)) / h
-export const bothSides = (f, x, h) => (f(x + h) - f(x - h)) / (2 * h)
+// With a small step to one side, or to both sides like a calculator. Where ln(x) or 1/x has no height, a computer
+// says ∞. That gives no slope.
+const over = (rise, run) => (real(rise) ? rise / run : NaN)
+export const oneSide = (f, x, h) => over(f(x + h) - f(x), h)
+export const bothSides = (f, x, h) => over(f(x + h) - f(x - h), 2 * h)
 // The slope at x. Without one, `kind` tells why: a corner, a jump, too steep, no value there, or
 // a value on one side only, at the end of the curve.
 export function slopeAt(f, x) {

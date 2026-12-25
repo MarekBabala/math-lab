@@ -9,12 +9,14 @@ Move a drawing, watch what changes and what stays the same, and find out why. Ev
 | [Point](https://marekbabala.github.io/math-lab/#point) | Put a dot on ½, ⅓, √2 or π, then go ten times closer, again and again, up to a hundred times. Or [hit the point exactly](https://marekbabala.github.io/math-lab/#point/exact) with a ruler, a compass or a wheel. |
 | [Equations](https://marekbabala.github.io/math-lab/#equations) | Drag lines and curves or type your own equations, then watch the numbers fly until x is alone. There are tabs for one variable (with x² and x³), for [two](https://marekbabala.github.io/math-lab/#equations/two) (lines, parabolas, circles and other curves) and for [three](https://marekbabala.github.io/math-lab/#equations/three), where every equation is a plane in 3D. |
 | [Algebra](https://marekbabala.github.io/math-lab/#algebra) | Change a parabola and watch its roots and its vertex. |
+| [Functions](https://marekbabala.github.io/math-lab/#functions) | Type any function, then move its graph, stretch it and flip it, with your hands or with four numbers. Guess first where it will stand, and see why f(x − 3) moves to the right. |
 | [Geometry](https://marekbabala.github.io/math-lab/#monge) | Move three circles of different sizes. The outer tangents of each pair meet in a point, and the three points lie on one line. |
 | [Triangles](https://marekbabala.github.io/math-lab/#triangles) | Draw any triangle and explore its angles, its area and its balance point. |
 | [Pythagorean theorem](https://marekbabala.github.io/math-lab/#pythagoras) | Rearrange four triangles, or [solve a puzzle](https://marekbabala.github.io/math-lab/#pythagoras/puzzle): five pieces of the two small squares fill the big one. |
 | [Trigonometry](https://marekbabala.github.io/math-lab/#trig) | Turn a point around a circle and watch it draw a wave. |
 | [Limits](https://marekbabala.github.io/math-lab/#limits) | Guess which height a curve is heading for, then watch two points come closer and closer to find out. [See why the rules work](https://marekbabala.github.io/math-lab/#limits/rules) with bars and areas, go [to infinity and beyond](https://marekbabala.github.io/math-lab/#limits/infinity), or type any limit and see it [solved step by step](https://marekbabala.github.io/math-lab/#limits/steps). |
 | [Calculus](https://marekbabala.github.io/math-lab/#calculus) | Type any function and see its slope appear as two points of the curve come together. [Add up its area](https://marekbabala.github.io/math-lab/#calculus/sums) with strips, from rectangles to the parabolas of Simpson, or use a table of measurements. Watch how [the area becomes a function](https://marekbabala.github.io/math-lab/#calculus/area), and [look inside a calculator](https://marekbabala.github.io/math-lab/#calculus/calculator). |
+| [Sphere](https://marekbabala.github.io/math-lab/#sphere) | Cut a ball into coins and add them up to find its volume. Then [peel off its skin](https://marekbabala.github.io/math-lab/#sphere/skin) and see why it covers exactly four flat discs. Turn everything in 3D, and try a tennis ball, the Moon or the Earth. |
 | [3D mathematics](https://marekbabala.github.io/math-lab/#spatial) | Look at three balls between two planes from every side, and see why the Geometry lesson is true. |
 | [Python workspace](https://marekbabala.github.io/math-lab/#python) | Try examples with SymPy, NumPy and Matplotlib, or write your own. |
 
@@ -62,14 +64,19 @@ The first command installs the exact packages in the lockfile. The second starts
 | `curves.js`, `lines.js`, `crossings.js`, `planes.js` | The graphs of the Equations lesson: one variable, two lines, two curves, three planes |
 | `functions.mjs` | Read functions of x that people type, and find their slope and their area as formulas |
 | `numeric.mjs` | Slopes, areas and zeros with numbers only, and the places where a curve breaks |
-| `samples.mjs`, `guesses.mjs` | The examples of Limits and Calculus, and the answers to choose from |
-| `limits.mjs` | Find out what a function is heading for, with numbers only |
+| `samples.mjs`, `guesses.mjs` | The examples of Limits and Calculus, and the answers to choose from in every lesson |
+| `move.js`, `movecode.js` | The Functions lesson: move and stretch a graph, and its Python program |
+| `limits.mjs` | Find out what a function is heading for, with numbers and a look at the bottoms of its fractions |
 | `near.js`, `laws.js` | The first two tabs of Limits: close to a place, and the rules for two functions |
 | `far.js`, `farinfo.js`, `asks.js`, `farcode.js`, `lanes.js`, `swings.js`, `reach.mjs`, `terms.mjs` | The third tab of Limits: x walks off to infinity, what the page says about it, its questions, its Python program, and the terms and the race below the graph |
 | `board.js`, `formula.js` | The fourth tab of Limits: a solution on the board, set like a printed book |
 | `steps.mjs`, `exact.mjs` | Solve a limit line by line, with fractions, roots, π and e that are never rounded |
-| `calculus.js` | What the tabs of Limits and Calculus share: the field for the function, the film, the questions, and the pens for curves and areas |
+| `calculus.js` | What Functions, Limits and Calculus share: the field for the function, the film, the questions, and the pens for curves and areas |
 | `slope.js`, `sums.js`, `table.js`, `sofar.js`, `calculator.js` | The tabs of Calculus: the slope, the strips, the table of measurements, the area so far, and the calculator |
+| `volume.js`, `slicing.js` | The first tab of Sphere: a ball made of coins, and its film |
+| `skin.js`, `peel.js`, `flat.js` | The second tab of Sphere: the skin of a ball, its film, and the four flat discs at the end |
+| `ball.mjs` | Volumes and areas of balls with exact fractions of π, and the sizes of real balls |
+| `stage.js` | The glass table that both tabs of Sphere stand on: the view, the handles and the labels in 3D |
 | `puzzle.js`, `pieces.mjs` | The puzzle about the Pythagorean theorem, and the shapes of its five pieces |
 | `lesson.js` | The parts that lessons are built from: sliders, steps of a proof, facts and the challenge |
 | `paper.js` | The paper under the drawings: dots, axes, pens, labels, handles and pieces to move |
@@ -80,7 +87,9 @@ The first command installs the exact packages in the lockfile. The second starts
 | `triangles.py` | Editable SymPy example used by the workshop |
 | `triangle-python.js` | Transfer the current drawing to Python |
 | `crates/geom-kernel/src/scene.rs` | The 3D view, painted pixel by pixel in Rust |
-| `kernel.js` | Load the Rust painter and show its picture |
+| `crates/geom-kernel/src/solids.rs` and `solids/` | Slices, rings, balls, a rolled-out sheet, glass and a table, painted exactly in Rust |
+| `solids.mjs` | Builders for those solids, their volumes and areas, and the lists that Rust reads |
+| `kernel.js` | Load the Rust painters and show their pictures |
 | `lab.css` | Layout, type and colors |
 
 ## Test and build
@@ -91,7 +100,7 @@ npm run build
 npm run preview
 ```
 
-The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, 1,200 limits, every film and every question of the Limits and Calculus lessons, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
+The geometry tests check all three medians, angles, the altitude, area and rotated endpoints across hand-picked shapes and 2,000 seeded sample drawings. The other tests check the digits of the Point lesson, the pieces of the puzzle, the steps of 9,000 solved equations and systems, the crossings of 600 pairs of curves, the slopes and areas of more than 2,000 functions, 1,200 limits, every film and every question of the Functions, Limits, Calculus and Sphere lessons, and the compiled Rust. The Astro build writes a static site to `dist/`. Preview serves that build. The browser uses a relative worker URL so the same bundle works at the root or at `/math-lab/`.
 
 For optional local Python checks, use a Python environment with pip.
 
@@ -103,9 +112,9 @@ npm run test:python
 
 Here `-m` runs an installed module, and `-r` reads the dependency list. The test script runs `python -m unittest discover -s . -v`. The `discover` command locates test files, `-s .` sets the starting directory and `-v` prints the name of each test.
 
-## Rust in the 3D lesson
+## Rust in the 3D lessons
 
-Rust paints the **3D mathematics** lesson. [How the playground works](docs/technology.md) explains how it does that and how to change it. The rest of the documentation is in [`docs/`](docs/README.md).
+Rust paints the lessons **Sphere** and **3D mathematics**. [How the playground works](docs/technology.md) explains how it does that and how to change it. The rest of the documentation is in [`docs/`](docs/README.md).
 
 ## Publish
 

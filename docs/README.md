@@ -2,7 +2,8 @@
 
 | Page | What you will find |
 | :--- | :--- |
-| [How the playground works](technology.md) | Which language draws what, how Rust paints the 3D lesson, and how to change it |
+| [How the playground works](technology.md) | Which language draws what, how Rust paints the 3D lessons, and how to change it |
+| [Solids that turn around an axis](solids.md) | The painter for slices, rings, balls and a rolled-out sheet: how to use it, what the numbers mean, and the rules for how it looks |
 | [Languages in numbers](stats.md) | How many lines are Rust, JavaScript, Python, HTML and JSON, and what Rust does today |
 | [Solver engine blueprint](geometry_physics_solver_engine_blueprint.md) | The original ideas for a bigger engine. Section 7 lists the ones Math-Lab uses and the best ones to build next. |
 | [Design guide](../DESIGN.md) | The colors, letters, sizes and parts of the page, and the rules that keep every lesson alike |

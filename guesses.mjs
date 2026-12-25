@@ -28,7 +28,10 @@ export const near = {
       'Multiply the top and the bottom by √(x + 4) + 2. That leaves 1 ÷ (√(x + 4) + 2), or 1 ÷ 4.',
       true,
     ],
-    ['1/2', 'Almost! The fraction is the same as 1 ÷ (√(x + 4) + 2). Its bottom heads for 2 + 2, not for 2.'],
+    [
+      '1/2',
+      'Almost there. The fraction is the same as 1 ÷ (√(x + 4) + 2). Its bottom heads for 2 + 2, not for 2.',
+    ],
     ['no limit', 'f(0) has no value. But next to 0, the heights head for the same number from both sides.'],
   ],
   '(e^x − 1)/x': [
@@ -104,7 +107,7 @@ export const near = {
   'sin(a·x)/(b·x)': [
     ['0', 'The top gets tiny, but so does the bottom. At x = 0.1 the height is 1.4776.'],
     ['1', 'That is the limit of sin(x)/x. Here, the top is almost 3x and the bottom is 2x.'],
-    ['2/3', 'Upside down! For a tiny x, the top is almost 3x and the bottom is 2x.'],
+    ['2/3', 'Upside down: for a tiny x, the top is almost 3x and the bottom is 2x.'],
     ['3/2', 'For a tiny x, sin(3x) is almost 3x. And 3x ÷ 2x is 3/2.', true],
   ],
 }
@@ -506,7 +509,7 @@ export const move = {
     ],
   },
   '1/x': {
-    says: 'Far to the right, the graph of f(x) + 1 comes close to which line?',
+    says: 'Far to the right, f(x) + 1 comes close to which line?',
     ask: { td: 1 },
     chips: [
       ['y = 0', 'That is the line of f. But g(100) = 1/100 + 1 = 1.01, so g stays 1 above it.'],
@@ -528,15 +531,11 @@ export const move = {
     chips: [
       [
         'π/2',
-        'That is half a wave: g(π/2) = sin(π) = 0 is only a zero. The wave is over at g(π) = sin(2π) = 0.',
+        'That is half a wave: g(π/4) = sin(π/2) = 1 is a top, and g(3π/4) = sin(3π/2) = −1 is a trough.',
       ],
-      [
-        'π',
-        'g(π) = sin(2π) = 0: the wave is back where it started after π. The 2 squeezes it toward the y-axis.',
-        true,
-      ],
-      ['2π', 'That is the wave of f. But g(π) = sin(2π) = 0 already: the wave of g is over after π.'],
-      ['4π', 'b = 2 makes it narrower, not wider. g(π) = sin(2π) = 0, so one wave fits into π.'],
+      ['π', 'The top g(π/4) = sin(π/2) = 1 comes again at g(5π/4) = sin(5π/2) = 1, which is π later.', true],
+      ['2π', 'That is the wave of f. g has tops at π/4 and 5π/4, only π apart: g(π/4) = 1 and g(5π/4) = 1.'],
+      ['4π', 'b = 2 makes it narrower, not wider. The tops g(π/4) = 1 and g(5π/4) = 1 are π apart.'],
     ],
   },
   'e^x': {
@@ -553,13 +552,10 @@ export const move = {
     ],
   },
   'ln(x)': {
-    says: 'Which vertical line does the graph of f(x − 3) never cross?',
+    says: 'Which line does the graph of f(x − 3) come close to?',
     ask: { tc: 3 },
     chips: [
-      [
-        'x = −3',
-        'g(−2) = ln(−5) has no value. The input x − 3 must be positive, so the graph stays right of 3.',
-      ],
+      ['x = −3', 'The 3 moves f to the right. g(−2) = ln(−5) has no value: g lives where x − 3 is positive.'],
       [
         'x = 0',
         'That is the line of f. g(0.5) = ln(−2.5) has no value: g starts later, where x − 3 is positive.',
@@ -576,7 +572,7 @@ export const move = {
     ],
   },
   'e^(−x²)': {
-    says: 'Is the bell of f(2x) wider or narrower than the bell of f?',
+    says: 'Is the bell of f(2x) wider or narrower than f?',
     ask: { tb: 2 },
     chips: [
       [
@@ -669,3 +665,64 @@ export const around = {
 
 // Inside: πr²
 export const inside = {}
+// Answers to choose from for the lesson Sphere, a bank for each tab, so that two people can add to them at
+// the same time. A question looks its answers up by its own name. An answer is [label, what to say about
+// it, true if it is right], as above.
+export const volume = {
+  first: [
+    ['πr³', 'That is a can as wide as the ball, but only half as high. The ball holds more than that.'],
+    ['4πr²', 'That is the skin of the ball. A volume needs r three times.'],
+    [
+      '4/3 πr³',
+      'Yes. The coins add up to π ∫ (r² − x²) dx, and the 1/3 comes from the integral of x².',
+      true,
+    ],
+    ['4πr³', 'Almost. The factor is 4/3, not 4: the 3 comes from the integral of x². The film shows it.'],
+  ],
+  liters: [
+    ['0.56 L', 'That is 560 cm³, a ball with a radius of about 5 cm. A soccer ball has a radius of 11 cm.'],
+    [
+      '5.6 L',
+      'Yes. 4/3 π · 11³ is about 5,575 cm³, and a liter is 1,000 cm³. A real ball has a wall, so it holds a bit less.',
+      true,
+    ],
+    ['56 L', 'That is a ball almost 50 cm wide, like a big beach ball. A soccer ball is 22 cm wide.'],
+    ['560 L', 'That is a ball 1 meter wide, as tall as a small child. A soccer ball is 22 cm wide.'],
+  ],
+}
+export const skin = {
+  // How many flat discs, as wide as the ball, together have as much area as its skin?
+  discs: [
+    [
+      '2',
+      'Two discs would be the front and the back of the ball. But the skin bulges, so there is more of it.',
+    ],
+    ['3', 'Half of the skin, a bowl, is as big as two discs. The other half is a second bowl.'],
+    [
+      '4',
+      'Yes. The film rolls the skin out into a label, cuts it up and curls it into four discs: 4πr².',
+      true,
+    ],
+    [
+      'π',
+      'π is in the area of every disc, but it does not count them. Each disc has πr², and the skin has 4πr².',
+    ],
+  ],
+  // How much of the Earth lies between the tropics? sin 23.44° = 0.398
+  tropics: [
+    [
+      '20 %',
+      'The band looks thin on a globe. But its height, 2r · sin 23.44°, is a good part of the 2r of the ball.',
+    ],
+    ['26 %', '23.44° is 26 % of 90°. But the skin is spread evenly over the height, not over the angle.'],
+    [
+      '40 %',
+      'The zone is 2r · sin 23.44° high, so it has the share sin 23.44° = 0.398 of the skin, about 40 %.',
+      true,
+    ],
+    [
+      '50 %',
+      'Half of the skin lies between 30° north and 30° south, since sin 30° = 1/2. The tropics are closer in.',
+    ],
+  ],
+}
