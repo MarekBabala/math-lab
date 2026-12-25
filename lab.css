@@ -2641,6 +2641,26 @@ dialog h3 {
   }
 }
 /* One column on phones */
+/* On an upright tablet, answers to choose from stand below the question. Next to it, they leave it no room. */
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 800px) {
+  .mission:has(.chips:not([hidden])) {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 16px;
+    padding-block: 10px;
+  }
+  .mission:has(.chips:not([hidden])) .instruments {
+    width: 70px;
+    height: 48px;
+  }
+  .mission:has(.chips:not([hidden])) > div:nth-child(2) {
+    flex: 1 0 60%;
+  }
+  .challenge-actions:has(.chips:not([hidden])) {
+    justify-content: space-between;
+    width: 100%;
+  }
+}
 @media (max-width: 760px) {
   main {
     padding: 0 14px;
