@@ -6,6 +6,7 @@ use super::kernel::{ItemK, Lanes};
 use super::outline::Spans;
 use super::parts::Stack;
 use super::simd::F4;
+use super::view::between32;
 use std::ops::Range;
 
 /// Which face is in front of each pixel of a row, kept for the next row's edges.
@@ -152,6 +153,9 @@ fn run4(
     }
 }
 
+/// Colors this close, in steps of 0 to 255, look the same.
+const SAME: f32 = 5.0;
+
 /// Eight places inside a pixel, no two in the same eighth of a row or a column,
 /// so that edges of any slope get eight levels. Two groups of four.
 const SAMPLE_X: [[f32; 4]; 2] = [
@@ -245,7 +249,7 @@ impl Stack {
         &self,
         j: usize,
         rows: [&Scan; 3],
-        depths: [&[f32]; 2],
+        around: [&Layer; 2],
         width: usize,
         here: &mut Layer,
     ) {
@@ -274,7 +278,7 @@ impl Stack {
         }
         here.span = range.clone();
         let (a, h, b) = (&above.id[..], &middle.id[..], &below.id[..]);
-        let [depth_above, depth_below] = depths;
+        let [layer_above, layer_below] = around;
         let (base, step) = self.row_origin(j);
         let down = self.down.map(|c| c as f32);
         // Two pixels on the same kind of face with a depth that differs by less than this belong together.
@@ -301,28 +305,29 @@ impl Stack {
                 let i = group + flagged.trailing_zeros() as usize;
                 flagged &= flagged - 1;
                 let id = h[i + 1];
-                // Which neighbors really show something else?
-                let mut edge = false;
+                // Which neighbors really show something else? And do they all look like this pixel?
+                let (mut edge, mut like) = (false, id != 0.0);
                 let me = here.depth[i];
-                for (ids, depth, row) in [
-                    (a, depth_above, 0),
-                    (h, &here.depth[..], 1),
-                    (b, depth_below, 2),
-                ] {
+                let color = [0, 1, 2].map(|c| here.rgb[c][i]);
+                for (ids, layer, row) in [(a, layer_above, 0), (h, &*here, 1), (b, layer_below, 2)]
+                {
                     for k in 0..3 {
                         let other = ids[i + k];
                         if other == id || (row == 1 && k == 1) {
                             continue;
                         }
-                        let near = depth[(i + k).saturating_sub(1)];
+                        let at = (i + k).saturating_sub(1);
                         let alike = other != 0.0
                             && id != 0.0
                             && (other as u32) & 15 == (id as u32) & 15
-                            && (near - me).abs() <= close;
+                            && (layer.depth[at] - me).abs() <= close;
                         edge |= !alike;
+                        like &= other != 0.0
+                            && (0..3).all(|c| (layer.rgb[c][at] - color[c]).abs() < SAME);
                     }
                 }
-                if !edge {
+                // Two surfaces whose colors differ less than the eye can tell need no smoothing between them.
+                if !edge || like {
                     continue;
                 }
                 // The parts that show up around this pixel are the ones that can be in it.
@@ -388,7 +393,14 @@ impl Stack {
                 }
                 let (hits, shown): (f32, f32) =
                     (hits.array().iter().sum(), shown.array().iter().sum());
-                here.alpha[i] = shown / 8.0;
+                // A gap that is narrower than a pixel, between pixels that show this stack, would only make dots that
+                // come and go as things move. It opens when it is wide enough to be steady.
+                let mut open = 1.0 - hits / 8.0;
+                if (h[i] != 0.0 && h[i + 2] != 0.0) || (a[i + 1] != 0.0 && b[i + 1] != 0.0) {
+                    let x = between32((open - 0.25) / 0.65, 0.0, 1.0);
+                    open = x * x * (3.0 - 2.0 * x);
+                }
+                here.alpha[i] = shown / hits.max(1.0) * (1.0 - open);
                 here.depth[i] = near.array().iter().fold(f32::INFINITY, |m, &t| m.min(t));
                 for c in 0..3 {
                     here.rgb[c][i] = sum[c].array().iter().sum::<f32>() / hits.max(1.0);

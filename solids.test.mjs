@@ -198,7 +198,10 @@ function randomScene(dice, kinds) {
         Object.assign(base, { 12: o0 * dice.between(0, 0.9), 13: o1 * dice.between(0, 0.9) })
       if (kind === 'wedge') {
         const from = dice.between(0, TAU)
-        Object.assign(base, { 14: from, 15: from + dice.between(0.3, 5.9) })
+        Object.assign(base, {
+          14: from,
+          15: from + dice.pick(dice.between(0.3, 5.9), dice.between(6.1, 6.28)),
+        })
       }
       if (kind === 'strip') Object.assign(base, { 14: 1, 15: 1 })
       if (kind === 'sphere') {
@@ -250,7 +253,7 @@ function randomScene(dice, kinds) {
           8: x,
           9: x + w,
           10: dice.between(0.5, 1.5),
-          11: dice.pick(0, dice.between(0.05, 1.6)),
+          11: dice.pick(0, dice.between(0.05, 1.6), 1e-3, 0.01),
         }),
       )
     x += w + (dice.next() < 0.3 ? dice.between(0, 0.3) : 0)
@@ -326,6 +329,37 @@ test('the painted faces are the faces of an exact ray cast, away from edges', ()
   assert.ok(other.filter((t, k) => t !== (mine[k] & 0xffffff)).length > 500)
 })
 
+test('a ball is lit the way solids.mjs says, on its lit and on its dark side', () => {
+  const color = [119, 87, 250],
+    R = 1.5
+  const cam = S.camera({ yaw: 24, pitch: 16, scale: 80, width: 300, height: 300 })
+  const { pixels, w } = paint([S.ball({ radius: R, color, alpha: 1 })], cam)
+  const eye = [Math.sin(0.4189) * Math.cos(0.2793), Math.sin(0.2793), Math.cos(0.4189) * Math.cos(0.2793)]
+  const right = [Math.cos(0.4189), 0, -Math.sin(0.4189)],
+    up = [-Math.sin(0.4189) * Math.sin(0.2793), Math.cos(0.2793), -Math.cos(0.4189) * Math.sin(0.2793)]
+  const length = Math.hypot(...S.LIGHT)
+  // Pixels at several places inside the ball, from the lit upper left to the dark lower right and the bottom.
+  for (const [u, v] of [
+    [-0.5, 0.6],
+    [0, 0],
+    [0.5, -0.1],
+    [0.7, -0.5],
+    [-0.1, -0.85],
+    [0.3, 0.8],
+  ]) {
+    const z = Math.sqrt(1 - u * u - v * v)
+    const n = [0, 1, 2].map((k) => u * right[k] + v * up[k] + z * eye[k])
+    const key = n.reduce((sum, c, k) => sum + (c * S.LIGHT[k]) / length, 0)
+    const want = S.lit(color, key, n[1])
+    const [i, j] = [Math.floor(150 + u * R * 80), Math.floor(150 - v * R * 80)]
+    const got = [0, 1, 2].map((k) => pixels[(j * w + i) * 4 + k])
+    want.forEach((c, k) => assert.ok(Math.abs(c - got[k]) < 3, `at ${u}, ${v}: ${got} against ${want}`))
+  }
+  // Shade makes violet darker and more violet, and orange stays orange: its red stays far above its blue.
+  const [r, g, b] = S.lit(S.ORANGE, -1, 0)
+  assert.ok(r > 150 && r > 2.5 * b && g < r, `${r}, ${g}, ${b}`)
+})
+
 test('flat faces are lit the way solids.mjs says', () => {
   const color = [119, 87, 250]
   // Looking along the axis from the left, the flat end that faces the viewer faces away from the light by the x of the light.
@@ -345,7 +379,7 @@ test('flat faces are lit the way solids.mjs says', () => {
   )
   // From above, the top of the round wall faces the light by the y of the light.
   const top = at([cylinder], cam(0, 90))
-  S.lit(color, S.LIGHT[1] / length).forEach((v, k) => assert.ok(Math.abs(v - top[k]) < 1.6, `top ${top}`))
+  S.lit(color, S.LIGHT[1] / length, 1).forEach((v, k) => assert.ok(Math.abs(v - top[k]) < 1.6, `top ${top}`))
   // A wedge shows flat faces in the color of the cut.
   const cut = S.slice({
     from: -1,
@@ -463,13 +497,108 @@ test('numbers that make no sense never stop the painter', () => {
 
 test('Rust and JavaScript light the solids the same way', () => {
   const rust = readFileSync(new URL('./crates/geom-kernel/src/solids.rs', import.meta.url), 'utf8'),
-    scene = readFileSync(new URL('./crates/geom-kernel/src/scene.rs', import.meta.url), 'utf8')
+    glass = readFileSync(new URL('./crates/geom-kernel/src/solids/glass.rs', import.meta.url), 'utf8')
   const numbers = (text) => text.match(/-?\d+\.\d+/g).map(Number)
   assert.deepEqual(numbers(rust.match(/const LIGHT: \[f64; 3\] = \[([^\]]*)\]/)[1]), S.LIGHT)
-  assert.deepEqual(numbers(scene.match(/SHADOW: Color = \[([^\]]*)\]/)[1]), S.SHADOW)
+  assert.deepEqual(numbers(glass.match(/SHADOW: Color = \[([^\]]*)\]/)[1]), S.SHADOW)
   const record = readFileSync(
     new URL('./crates/geom-kernel/src/solids/parts.rs', import.meta.url),
     'utf8',
   ).match(/pub const RECORD: usize = (\d+)/)[1]
   assert.equal(S.RECORD, Number(record))
+})
+
+test('many slices with a smooth wall become the ball, with no jump', () => {
+  const R = 2,
+    cam = S.camera({ yaw: 24, pitch: 16, scale: 77.5, width: 400, height: 300 })
+  const ballPicture = paint([S.ball({ radius: R, color: S.VIOLET, alpha: 1 })], cam)
+  const coins = (n, smooth) => paint([S.slices(ball(R), -R, R, n, { colors: [S.VIOLET], smooth })], cam)
+  // Inside the outline, 200 coins painted like the ball are the ball, to a few levels.
+  const inside = (a) => {
+    let worst = 0
+    for (let j = 0; j < a.h; j++)
+      for (let i = 0; i < a.w; i++)
+        if (Math.hypot(i - 200, j - 150) < R * 77.5 * 0.9)
+          for (let k = 0; k < 3; k++)
+            worst = Math.max(
+              worst,
+              Math.abs(a.pixels[(j * a.w + i) * 4 + k] - ballPicture.pixels[(j * a.w + i) * 4 + k]),
+            )
+    return worst
+  }
+  assert.ok(inside(coins(200, 1)) <= 4, `${inside(coins(200, 1))}`)
+  // Without it, the coins are steps whose flat ends are dark, and the picture is far from the ball.
+  assert.ok(inside(coins(200, 0)) > 10)
+  // Half of it is half the way, and the numbers are the same: the volume does not depend on the light.
+  const [flat, round] = [S.slices(ball(R), -R, R, 8), S.slices(ball(R), -R, R, 8, { smooth: 1 })]
+  assert.equal(S.volume(flat), S.volume(round))
+})
+
+test('the shadow is darkest where the ball touches the table, and glass has a rim', () => {
+  const R = 1,
+    cam = S.camera({ yaw: 0, pitch: 40, scale: 60, width: 300, height: 260 })
+  const table = S.table({ y: -R, x: [-4, 4], z: [-4, 4], step: 1 })
+  const bare = paint([table], cam).pixels,
+    lit = paint([table, S.ball({ radius: R, color: S.VIOLET, alpha: 1 })], cam)
+  const darkness = (x, y) => {
+    const at = S.project(cam, [x, -R, y])
+    const k = (Math.floor(at.y) * lit.w + Math.floor(at.x)) * 4
+    return bare[k] - lit.pixels[k]
+  }
+  // Close to where the ball touches the table, and out along the shadow, where what throws it is high above the table.
+  const near = darkness(0.3, 0.3),
+    far = darkness(1.5, -1)
+  assert.ok(near > 40 && far > 10 && near > 1.4 * far, `${near} against ${far}`)
+  // A glass ball on white paper is clear in the middle and has an outline.
+  const glass = paint(
+    [S.ball({ radius: 1.5 })],
+    S.camera({ yaw: 0, pitch: 0, scale: 80, width: 300, height: 300 }),
+  )
+  const at = (i) => glass.pixels[(150 * glass.w + i) * 4]
+  assert.ok(at(150) >= 248, `middle ${at(150)}`)
+  assert.ok(at(150 - 119) < 238, `rim ${at(150 - 119)}`)
+})
+
+test('grid lines that come too close together fade away', () => {
+  const column = (pitch) => {
+    const { pixels, w, h } = paint(
+      [S.table({ y: 0, x: [-6, 6], z: [-6, 6], step: 1, shadow: 0 })],
+      S.camera({ yaw: 0, pitch, scale: 40, width: 200, height: 200 }),
+    )
+    // The red of the pixels of a column through the middle of the table, without its far and near borders.
+    return Array.from({ length: h }, (_, j) => pixels[(j * w + 100) * 4])
+      .filter((r) => r < 250)
+      .slice(4, -4)
+  }
+  const spread = (a) => Math.max(...a) - Math.min(...a)
+  // At 3 degrees the lines are 2 pixels apart, at 40 degrees 26 pixels.
+  assert.ok(spread(column(3)) < 1, `${spread(column(3))}`)
+  assert.ok(spread(column(40)) > 8, `${spread(column(40))}`)
+})
+
+test('lists that are too long or too short and pictures of no pixels stop nothing', () => {
+  const { camera, parts, profiles } = S.lists(
+    [S.ball({ radius: 1, alpha: 1 })],
+    S.camera({ width: 20, height: 20 }),
+  )
+  for (const extra of [1, 7, 33])
+    painter.draw_solids(20, 20, camera, Float64Array.from([...parts, ...new Array(extra).fill(1)]), profiles)
+  painter.draw_solids(20, 20, camera.slice(0, 3), parts, new Float64Array())
+  painter.draw_solids(0, 20, camera, parts, profiles)
+  painter.draw_solids(20, 0, camera, parts, profiles)
+  painter.draw_solids(2 ** 31, 2 ** 31, camera, parts, profiles)
+  // The painter of 3D mathematics shares the object, and a camera that is too short does not end its life either.
+  painter.draw(20, 20, [1, 2], [0, 1, 0, 1, 1], [], [])
+  painter.draw(20, 20, [0, 0, 20, 0, 0, 1], [], [], [])
+  const start = painter.draw_solids(20, 20, camera, parts, profiles)
+  const pixels = new Uint8Array(memory.buffer, start, 20 * 20 * 4)
+  assert.equal(pixels[3], 255)
+  assert.ok(pixels[(10 * 20 + 10) * 4] < 200, 'the ball is painted')
+})
+
+test('a hole is never wider than the wall, in the picture and in the volume', () => {
+  const washer = S.slice({ from: 0, to: 2, radius: [1, 0.5], hole: [3, 0.25] })
+  assert.deepEqual(washer.hole, [1, 0.25])
+  const cone = (a, b) => (Math.PI * 2 * (a * a + a * b + b * b)) / 3
+  near(S.volume(washer), cone(1, 0.5) - cone(1, 0.25))
 })

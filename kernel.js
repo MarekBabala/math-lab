@@ -4,9 +4,22 @@ import init, { Painter } from './crates/geom-kernel/pkg/geom_kernel.js'
 import version from './crates/geom-kernel/pkg/source.sha256?raw'
 import { lists } from './solids.mjs'
 
+// A tiny module with one vector instruction. A browser that cannot run those, such as Safari before 16.4, does not
+// accept it, and gets the file that was built without them from the same source and starts it with the same JavaScript.
+const probe = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 8, 1, 6, 0, 65, 0, 253, 15, 11,
+])
+const vectors = () => {
+  try {
+    return WebAssembly.validate(probe)
+  } catch {
+    return false
+  }
+}
+
 // The version in the address keeps an old copy in the browser's cache from
 // meeting a newer page.
-const file = 'crates/geom-kernel/pkg/geom_kernel_bg.wasm?' + version.trim()
+const file = 'crates/geom-kernel/pkg/geom_kernel' + (vectors() ? '' : '_plain') + '_bg.wasm?' + version.trim()
 
 // Download and start Rust the first time that a lesson asks, and never twice. When the
 // browser cannot run it, this is null, and the next lesson that asks tries again.
@@ -20,6 +33,8 @@ const start = () =>
 // Put what Rust painted, which lies in its memory, on the canvas.
 function show(ctx, rust, address) {
   const { width, height } = ctx.canvas
+  // A canvas without pixels has nothing to show, and Rust does not paint one that is far larger than any screen.
+  if (!width || !height || width * height > 2 ** 26) return
   // Read the picture where Rust left it instead of copying it out. Its memory
   // can move while it draws, so look up the buffer only now.
   const pixels = new Uint8ClampedArray(rust.memory.buffer, address, width * height * 4)

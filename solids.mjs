@@ -23,7 +23,9 @@
 //             hole: [h0, h1]          optional hole, as radii at both ends (a washer)
 //             keep: [a0, a1]          optional range of the turn that is there, in radians
 //             color, cut              color of the wall and of the flat faces of the missing wedge
-//             seam                    how dark the thin line is where neighbors meet, 0 to 1 }
+//             seam                    how dark the thin line is where neighbors meet, 0 to 1
+//             smooth, profile         0 to 1: how much of its light the wall takes from the solid that the slice is cut
+//                                     from, and that solid's normal at both ends as [along, away, along, away] }
 //             A range of 2 pi or more is a whole turn. A range of 0 is a flat strip without thickness.
 //   skin    a surface without an inside: { kind: 'skin', axis, at, corners | sphere, keep, color, pale }
 //             corners: [[a, radius, na, nr], ...] the profile with the normal at each corner as (along the
@@ -47,6 +49,7 @@
 //     slice:  8, 9 from, to   10, 11 outer radius at both ends (a sphere: radius, then 0)   12, 13 hole radii
 //             14, 15 start and end of the turn that is there   16 17 18 color of the cut faces
 //             19 shape (0 cone, 1 sphere)  20 middle of the sphere  21 seam
+//             22 smooth  23 24 normal at the low end  25 26 normal at the high end
 //     skin:   10, 11 first corner and number of corners in `profiles` (or a sphere band as for a slice)
 //             14, 15 turn  19 shape (0 corners, 1 sphere)  20 middle of the sphere  21 seam  22 pale (0.35)
 //     sheet:  8, 9 from, to   10 radius  11 kappa  12 half length of the strip   21 seam  22 pale
@@ -63,23 +66,36 @@ const deg = Math.PI / 180
 // The colors of the site.
 export const VIOLET = '#7757fa'
 export const LIGHT_VIOLET = '#a38dfb'
+export const PALE_VIOLET = '#d9d1ff'
 export const ORANGE = '#fa873b'
 export const TEAL = '#08b5a1'
 export const GLASS = [220, 215, 250]
 
-// How surfaces are lit, the same as in the lesson '3D mathematics': light comes from the upper left and
-// the front (x, y, z) and does not turn with the camera. Where it does not reach, a color turns up to 30 %
-// of the way toward SHADOW, and a small soft spot of white (45 % at most, facing ** 16) shines where a surface faces the light.
-// `facing` is the cosine between the normal and the direction to the light, from 0 to 1.
+// How surfaces are lit. Light comes from the upper left and the front (x, y, z) and does not turn with the camera.
+// `key` is the cosine between the normal (turned toward the viewer) and the direction to the light, from -1 to 1, and
+// `up` the cosine with straight up. A surface keeps a round gradient a little way past where the light stops (WRAP), and
+// where no light reaches, each channel loses a share that is larger for dark channels, so that violet stays violet and
+// orange stays orange. What faces down gets some pale violet back from the table (BOUNCE), and a small soft spot of
+// white shines where a surface faces the light (key ** 24). The constants are the same in Rust.
 export const LIGHT = [-0.36, 0.75, 0.55]
-export const SHADOW = [60, 50, 120]
-export function lit(color, facing) {
-  const f = Math.min(Math.max(facing, 0), 1),
-    dark = 0.3 * (1 - f),
-    shine = 0.45 * f ** 16
+// The color that the table turns toward where a shadow lies on it.
+export const SHADOW = [72, 50, 175]
+const WRAP = 0.35,
+  SHINE = 0.55,
+  BOUNCE = 0.22,
+  BOUNCE_TONE = [196, 182, 255],
+  DARKEN = [0.28, 0.3, 0.1],
+  DEEPEN = 0.12
+export function lit(color, key, up = 0) {
+  const dark = 1 - Math.min(Math.max((key + WRAP) / (1 + WRAP), 0), 1),
+    bounce = Math.min(Math.max(-up, 0), 1) * dark * BOUNCE,
+    shine = SHINE * Math.max(key, 0) ** 24
   return rgb(color).map((c, k) => {
-    const shaded = c + (SHADOW[k] - c) * dark
-    return shaded + (255 - shaded) * shine
+    // DEEPEN times -ln of the channel, by its first terms
+    const w = 1 - Math.max(c / 255, 0.02)
+    const shaded = c * (1 - dark * (DARKEN[k] + DEEPEN * w * (1 + w * (0.5 + w / 3))))
+    const back = shaded + (BOUNCE_TONE[k] - shaded) * bounce
+    return back + (255 - back) * shine
   })
 }
 
@@ -147,6 +163,8 @@ const radiusAt = (f, x) => {
 //   hole      a function (or a number) for the radius of a hole; washers get the larger radius outside
 //   keep      the part of the turn that is there, [start, end] in radians
 //   colors    the colors of neighbors, one or two
+//   smooth    0 to 1: the light on the wall of a slice goes from its own cylinder to the round solid that f makes, so that
+//             many thin slices at 1 become the smooth solid without a jump
 export function slices(f, from, to, n, options = {}) {
   const {
     rule = 'middle',
@@ -155,9 +173,9 @@ export function slices(f, from, to, n, options = {}) {
     hole = null,
     keep = [0, TAU],
     colors = [VIOLET, LIGHT_VIOLET],
-    cut = ORANGE,
+    cut = PALE_VIOLET,
   } = options
-  const { axis = 'x', at = [0, 0], seam = 0.6, alpha = 1 } = options
+  const { axis = 'x', at = [0, 0], seam = 0.6, alpha = 1, smooth = 0 } = options
   const total = count(n, 0, 200)
   const g = typeof hole === 'number' ? () => hole : hole
   const [a, b] = from <= to ? [from, to] : [to, from]
@@ -165,6 +183,14 @@ export function slices(f, from, to, n, options = {}) {
     share = { left: 0, middle: 0.5, right: 1 }[rule] ?? 0.5,
     thin = Math.min(Math.max(whole(gap), 0), 0.95)
   const out = []
+  const mix = Math.min(Math.max(whole(smooth), 0), 1)
+  // The normal of the solid, as (along the axis, away from it), from the slope of f.
+  const normal = (x) => {
+    const e = h / 50 || 1e-6,
+      m = (radiusAt(f, x + e) - radiusAt(f, x - e)) / (2 * e),
+      length = Math.hypot(1, m)
+    return [-m / length, 1 / length]
+  }
   for (let k = 0; k < total; k++) {
     const x0 = a + k * h,
       x = x0 + share * h,
@@ -186,24 +212,31 @@ export function slices(f, from, to, n, options = {}) {
       seam,
       alpha,
       reading: x,
+      ...(mix > 0 && {
+        smooth: mix,
+        profile: [...normal(x0 + (thin * h) / 2), ...normal(x0 + h - (thin * h) / 2)],
+      }),
     })
   }
   return out
 }
 
-// A flat strip, a slice, a washer: one slice by hand.
+// A flat strip, a slice, a washer: one slice by hand. A hole is never wider than the wall, so that the painter and
+// `volume` see the same solid.
 export function slice(options) {
-  return {
+  const part = {
     kind: 'slice',
     axis: 'x',
     at: [0, 0],
     radius: [1, 1],
     keep: [0, TAU],
     color: VIOLET,
-    cut: ORANGE,
+    cut: PALE_VIOLET,
     seam: 0.6,
     ...options,
   }
+  if (part.hole) part.hole = part.hole.map((h, k) => Math.min(h, part.radius[k]))
+  return part
 }
 
 // Half a ball standing on its flat face, or a whole ball made of one piece: the part of a ball between
@@ -216,7 +249,7 @@ export function ballPiece({
   axis = 'x',
   color = VIOLET,
   keep = [0, TAU],
-  cut = ORANGE,
+  cut = PALE_VIOLET,
   alpha = 1,
 } = {}) {
   const k = axis === 'y' ? 1 : 0,
@@ -401,7 +434,7 @@ export function sheet({
 
 // ---------------------------------------------------------------- glass and the table
 
-export function ball({ center = [0, 0, 0], radius = 1, color = GLASS, alpha = 0.06, rim = 0.5 } = {}) {
+export function ball({ center = [0, 0, 0], radius = 1, color = GLASS, alpha = 0.05, rim = 1.2 } = {}) {
   return { kind: 'ball', center, radius, color, alpha, rim }
 }
 export function tube({
@@ -411,8 +444,8 @@ export function tube({
   axis = 'x',
   at = [0, 0],
   color = GLASS,
-  alpha = 0.08,
-  rim = 0.5,
+  alpha = 0.09,
+  rim = 1.2,
 } = {}) {
   return { kind: 'tube', axis, at, from, to, radius, color, alpha, rim }
 }
@@ -483,6 +516,7 @@ function record(part, profiles) {
       set(14, ...(part.keep ?? [0, TAU]))
       set(16, cr, cg, cb)
       r[21] = part.seam ?? 0.6
+      set(22, part.smooth ?? 0, ...(part.profile ?? [0, 0, 0, 0]))
       break
     }
     case 'skin': {
@@ -527,7 +561,13 @@ export function lists(scene, cam) {
   for (const part of scene.flat(Infinity)) if (part && KINDS[part.kind]) parts.push(...record(part, profiles))
   const d = cam.density ?? 1
   return {
-    camera: [whole(cam.yaw) * deg, whole(cam.pitch) * deg, cam.scale * d, ...cam.center.map(whole), d],
+    camera: [
+      whole(cam.yaw) * deg,
+      whole(cam.pitch) * deg,
+      cam.scale * d,
+      ...(cam.center ?? [0, 0, 0]).map(whole),
+      d,
+    ],
     parts: Float64Array.from(parts),
     profiles: Float64Array.from(profiles),
   }

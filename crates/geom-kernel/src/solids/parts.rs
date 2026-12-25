@@ -2,8 +2,8 @@
 //! painter scans. A stack holds parts that turn around the same axis line and
 //! lie one after the other along it, so a line of sight meets them in order.
 
-use super::hit::{Band, Dir, Round, Sheet, Slice, Wedge};
-use super::kernel::{BandK, Ink, ItemK, SheetK, SliceK};
+use super::hit::{Band, Dir, Round, Sheet, Slice, Smooth, Wedge};
+use super::kernel::{BandK, Ink, ItemK, Light, SheetK, SliceK};
 use super::outline::{Fit, Outline, Region, arc, axis_point, hull};
 use super::view::{Frame, View, between, order, tame};
 use crate::scene::Color;
@@ -163,6 +163,11 @@ pub fn parse(view: &View, parts: &[f64], profiles: &[f64], light: [f64; 3]) -> V
                     frame
                 };
                 let wedge = if k == BALL { None } else { wedge };
+                // A slice that is cut from a rounder solid says how much of that roundness its light has.
+                let smooth = (k == SLICE && r[22] > 0.0).then(|| Smooth {
+                    amount: tame(r[22], 0.0, 1.0) as f32,
+                    normals: [[23, 24], [25, 26]].map(|n| n.map(|k| tame(r[k], 0.0, 1.0) as f32)),
+                });
                 add(
                     frame,
                     vec![item(
@@ -171,6 +176,7 @@ pub fn parse(view: &View, parts: &[f64], profiles: &[f64], light: [f64; 3]) -> V
                             outer,
                             inner,
                             wedge,
+                            smooth,
                         }),
                         a,
                     )],
@@ -269,15 +275,15 @@ pub fn parse(view: &View, parts: &[f64], profiles: &[f64], light: [f64; 3]) -> V
             frame.local_dir(view.up).map(|c| -c / view.scale),
         );
         let base = frame.local(view.origin(0.0, 0.0));
-        let l = frame.local_dir(light);
-        let (dir_f, light_f) = (
-            Dir {
-                a: dir[0] as f32,
-                p: dir[1] as f32,
-                q: dir[2] as f32,
-            },
-            l.map(|c| c as f32),
-        );
+        let dir_f = Dir {
+            a: dir[0] as f32,
+            p: dir[1] as f32,
+            q: dir[2] as f32,
+        };
+        let light_f = Light {
+            key: frame.local_dir(light).map(|c| c as f32),
+            up: frame.local_dir([0.0, 1.0, 0.0]).map(|c| c as f32),
+        };
         let make = |items: Vec<Item>| {
             let mut parts: Vec<[usize; 2]> = Vec::new();
             for (k, item) in items.iter().enumerate() {
@@ -321,6 +327,10 @@ pub fn parse(view: &View, parts: &[f64], profiles: &[f64], light: [f64; 3]) -> V
             if dir[0] < 0.0 {
                 lane.reverse();
             }
+            blend_thin(
+                &mut lane,
+                view.scale / view.density * (1.0 - dir[0] * dir[0]).max(0.0).sqrt(),
+            );
             for item in &mut lane {
                 item.region = region_of(view, &frame, item);
                 item.rows = item.region.as_ref().map_or(0..0, Region::rows);
@@ -360,6 +370,42 @@ pub fn parse(view: &View, parts: &[f64], profiles: &[f64], light: [f64; 3]) -> V
         }
     }
     stacks
+}
+
+/// Lines between neighbors, and the difference between their colors, would beat against the pixels when
+/// the neighbors are only a few pixels wide. From 2.5 pixels they start to come back, and from 6.5 they are whole.
+fn thin(pitch: f64) -> f32 {
+    between((pitch - 2.5) / 4.0, 0.0, 1.0) as f32
+}
+
+/// Fade the lines at the ends of the parts of a lane, and let the colors of neighbors come together, as far as
+/// they are thin on the screen. `across` is the length on the screen, in CSS pixels, of one unit of the axis.
+fn blend_thin(lane: &mut [Item], across: f64) {
+    let mut runs: Vec<(std::ops::Range<usize>, f32)> = Vec::new();
+    let mut at = 0;
+    while at < lane.len() {
+        let part = lane[at].part;
+        let end = lane[at..]
+            .iter()
+            .position(|item| item.part != part)
+            .map_or(lane.len(), |n| at + n);
+        let (low, high) = lane[at..end]
+            .iter()
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(low, high), item| {
+                (low.min(item.a[0]), high.max(item.a[1]))
+            });
+        runs.push((at..end, thin((high - low) as f64 * across)));
+        at = end;
+    }
+    let colors: Vec<Color> = runs.iter().map(|(run, _)| lane[run.start].color).collect();
+    for (k, (run, fade)) in runs.iter().enumerate() {
+        let near = &colors[k.saturating_sub(1)..(k + 2).min(colors.len())];
+        let mean = [0, 1, 2].map(|c| near.iter().map(|n| n[c]).sum::<f32>() / near.len() as f32);
+        for item in &mut lane[run.clone()] {
+            item.color = [0, 1, 2].map(|c| mean[c] + (colors[k][c] - mean[c]) * fade);
+            item.seam *= fade;
+        }
+    }
 }
 
 /// Stacks that one axis line may need when its parts overlap.

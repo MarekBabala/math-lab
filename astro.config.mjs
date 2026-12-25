@@ -14,18 +14,22 @@ export default defineConfig({
   build: { inlineStylesheets: 'always' },
   vite: { build: { assetsInlineLimit: 1000000 } },
   devToolbar: { enabled: false },
-  integrations: [{
-    name: 'math-lab',
-    hooks: {
-      'astro:config:setup': ({ injectRoute }) => {
-        injectRoute({ pattern: '/', entrypoint: './Workshop.astro' })
+  integrations: [
+    {
+      name: 'math-lab',
+      hooks: {
+        'astro:config:setup': ({ injectRoute }) => {
+          injectRoute({ pattern: '/', entrypoint: './Workshop.astro' })
+        },
+        'astro:build:done': () => {
+          copyFileSync('dist/index.html', 'index.html')
+          // Only the preview needs these copies. Everywhere else the files are in place.
+          for (const name of ['geom_kernel_bg.wasm', 'geom_kernel_plain_bg.wasm']) {
+            const rust = 'crates/geom-kernel/pkg/' + name
+            cpSync(rust, 'dist/' + rust)
+          }
+        },
       },
-      'astro:build:done': () => {
-        copyFileSync('dist/index.html', 'index.html')
-        // Only the preview needs this copy. Everywhere else the file is in place.
-        const rust = 'crates/geom-kernel/pkg/geom_kernel_bg.wasm'
-        cpSync(rust, 'dist/' + rust)
-      }
-    }
-  }]
+    },
+  ],
 })

@@ -6,11 +6,15 @@ use super::hit::{
     Band, CAP0, CAP1, CUT0, CUT1, Dir, HOLE, INSIDE, OUTSIDE, Round, Sheet, Slice, WALL, Wedge,
 };
 use super::simd::{F4, M4};
-use super::view::between32;
-use crate::scene::{Color, SHADOW};
+use crate::scene::Color;
 use std::f32::consts::PI;
 
 const EDGE: f32 = 1e-5;
+/// A strip that bends through less than this many radians from side to side counts as flat: its width is then taken
+/// along the strip, which is exact, where a cosine that near 1 cannot tell the width apart.
+pub const FLAT: f32 = 0.02;
+/// How much a cosine may be off, in 32-bit numbers.
+pub const SLACK: f32 = 3e-7;
 const INF: f32 = f32::INFINITY;
 
 fn s(x: f32) -> F4 {
@@ -53,22 +57,52 @@ pub trait Lanes {
     fn color4(&self, face: F4, t: F4, o: Origins) -> [F4; 3];
 }
 
-/// Colors with the light on them: where light does not reach, the color turns
-/// toward the shadow, and a small spot shines where the surface faces the light.
-fn lit4(base: [F4; 3], facing: F4) -> [F4; 3] {
-    let dark = s(0.3) * (s(1.0) - facing);
-    let spot = facing * facing;
-    let spot = spot * spot;
-    let spot = spot * spot;
-    let shine = s(0.45) * spot * spot;
+/// Where the light comes from, in the local coordinates of a stack: the direction to the key light,
+/// and straight up, which is where the table sends some light back.
+#[derive(Clone, Copy)]
+pub struct Light {
+    pub key: [f32; 3],
+    pub up: [f32; 3],
+}
+
+/// How much light wraps around to the far side of a ball, so that it keeps a round gradient and does not end in a flat plateau.
+const WRAP: f32 = 0.35;
+/// The small white spot where a surface faces the light, and how tight it is (as a power of the cosine).
+const SHINE: f32 = 0.55;
+/// The light that the table gives back to what faces down, and its color: pale violet like the table.
+const BOUNCE: f32 = 0.22;
+const BOUNCE_TONE: Color = [196.0, 182.0, 255.0];
+/// How much of each channel is lost where no light reaches. Blue loses least, so shade stays violet.
+const DARKEN: Color = [0.28, 0.30, 0.10];
+/// Channels that are already dark lose more, so that shade deepens a color and does not gray it. Orange stays orange.
+const DEEPEN: f32 = 0.12;
+
+/// How much each channel of a color loses in full shade. This is DEEPEN times -ln(channel), by its first terms.
+pub fn tint(color: Color) -> Color {
     [0, 1, 2].map(|c| {
-        let color = base[c] + (s(SHADOW[c]) - base[c]) * dark;
-        color + (s(255.0) - color) * shine
+        let w = 1.0 - (color[c] / 255.0).max(0.02);
+        DARKEN[c] + DEEPEN * w * (1.0 + w * (0.5 + w / 3.0))
     })
 }
 
-fn clamp01(x: F4) -> F4 {
-    x.max(s(0.0)).min(s(1.0))
+/// The color of a surface where its normal (turned toward the viewer) has the cosine `key` with the direction
+/// to the light and `up` with straight up. `tint` is what `tint` says about `base`.
+fn shade(base: [F4; 3], tint: [F4; 3], key: F4, up: F4) -> [F4; 3] {
+    let dark = s(1.0)
+        - ((key + s(WRAP)) * s(1.0 / (1.0 + WRAP)))
+            .max(s(0.0))
+            .min(s(1.0));
+    let bounce = (-up).max(s(0.0)).min(s(1.0)) * dark * s(BOUNCE);
+    let spot = key.max(s(0.0));
+    let spot = spot * spot;
+    let spot = spot * spot;
+    let spot = spot * spot;
+    let shine = s(SHINE) * spot * spot * spot;
+    [0, 1, 2].map(|c| {
+        let color = base[c] * (s(1.0) - dark * tint[c]);
+        let color = color + (s(BOUNCE_TONE[c]) - color) * bounce;
+        color + (s(255.0) - color) * shine
+    })
 }
 
 fn kept4(wedge: &Option<Wedge>, p: F4, q: F4) -> M4 {
@@ -155,25 +189,24 @@ pub struct SliceK {
     cap: Option<f32>,
     /// Faces of the wedge that face the viewer: face.
     cuts: [Option<f32>; 2],
-    light: [f32; 3],
-    /// How much each flat face faces the light.
-    flat: [(f32, f32); 4],
+    light: Light,
+    /// For each flat face, its cosines with the key light and with straight up.
+    flat: [(f32, f32, f32); 4],
     k_outer: f32,
     k_inner: f32,
+    /// How much of the round wall's own normal is replaced by the normal of the solid that the slice is cut from.
+    smooth: f32,
+    /// That normal at both ends of the slice, as (along the axis, away from it).
+    profile: [[f32; 2]; 2],
+    inv_width: f32,
     color: Color,
     cut: Color,
+    tints: [Color; 2],
     ink: Ink,
 }
 
 impl SliceK {
-    pub fn new(
-        slice: &Slice,
-        d: &Dir,
-        light: [f32; 3],
-        color: Color,
-        cut: Color,
-        ink: Ink,
-    ) -> SliceK {
+    pub fn new(slice: &Slice, d: &Dir, light: Light, color: Color, cut: Color, ink: Ink) -> SliceK {
         let [a0, a1] = slice.a;
         let m_outer = slice.outer.slope(a0, a1);
         let m_inner = Round::Cone { r: slice.inner }.slope(a0, a1);
@@ -220,14 +253,8 @@ impl SliceK {
             if n[0] * d.a + n[1] * d.p + n[2] * d.q > 0.0 {
                 n = n.map(|c| -c);
             }
-            (
-                face as f32,
-                between32(
-                    n[0] * light[0] + n[1] * light[1] + n[2] * light[2],
-                    0.0,
-                    1.0,
-                ),
-            )
+            let dot = |l: [f32; 3]| n[0] * l[0] + n[1] * l[1] + n[2] * l[2];
+            (face as f32, dot(light.key), dot(light.up))
         });
         let across = d.p * d.p + d.q * d.q;
         // The wall of the outer cone or sphere, and of the hole, as quadratics in t.
@@ -282,8 +309,16 @@ impl SliceK {
             flat,
             k_outer: 1.0 / (1.0 + m_outer * m_outer).sqrt(),
             k_inner: 1.0 / (1.0 + m_inner * m_inner).sqrt(),
+            smooth: slice.smooth.map_or(0.0, |s| s.amount),
+            profile: slice.smooth.map_or([[0.0; 2]; 2], |s| s.normals),
+            inv_width: if a1 - a0 > 1e-12 {
+                1.0 / (a1 - a0)
+            } else {
+                0.0
+            },
             color,
             cut,
+            tints: [tint(color), tint(cut)],
             ink,
         }
     }
@@ -321,6 +356,20 @@ impl SliceK {
         } else {
             s(0.0)
         }
+    }
+
+    /// The normal of the wall at `x` as (along the axis, share of the radial direction divided by the radius `rho`),
+    /// with the slice's own normal turned toward the normal of the solid that it is cut from.
+    fn melted(&self, x: F4, rho: F4) -> (F4, F4) {
+        let along = ((x - s(self.a[0])) * s(self.inv_width))
+            .max(s(0.0))
+            .min(s(1.0));
+        let [n0, n1] = self.profile;
+        let (own, mine) = (self.k_outer * (1.0 - self.smooth), self.smooth);
+        let a = s(-self.m_outer * own) + (s(n0[0]) + s(n1[0] - n0[0]) * along) * s(mine);
+        let r = s(own) + (s(n0[1]) + s(n1[1] - n0[1]) * along) * s(mine);
+        let length = (a * a + r * r).max(s(1e-12)).sqrt();
+        (a / length, r / (length * rho))
     }
 }
 
@@ -384,35 +433,62 @@ impl Lanes for SliceK {
     #[inline(never)]
     fn color4(&self, face: F4, t: F4, [oa, op, oq]: Origins) -> [F4; 3] {
         let [da, dp, dq] = self.d;
-        let [la, lp, lq] = self.light;
+        let Light {
+            key: [la, lp, lq],
+            up: [ua, up_p, up_q],
+        } = self.light;
         let (x, p, q) = (oa + t * s(da), op + t * s(dp), oq + t * s(dq));
-        let across = p * s(lp) + q * s(lq);
         let across_d = p * s(dp) + q * s(dq);
         let is = |code: u8| face.eq(s(code as f32));
-        let mut facing = s(0.0);
-        for (code, value) in self.flat {
-            facing = face.eq(s(code)).select(s(value), facing);
+        let (mut key, mut up) = (s(0.0), s(0.0));
+        for (code, k, u) in self.flat {
+            let here = face.eq(s(code));
+            key = here.select(s(k), key);
+            up = here.select(s(u), up);
         }
+        // A round face has the normal (n, r / rho * (p, q)), so its cosines with a light are n a + r / rho (p l_p + q l_q).
+        let mut round = |here: M4, n: F4, radial: F4| {
+            key = here.select(n * s(la) + radial * (p * s(lp) + q * s(lq)), key);
+            up = here.select(n * s(ua) + radial * (p * s(up_p) + q * s(up_q)), up);
+        };
         let wall = is(WALL);
         if wall.any() {
-            let f = match self.outer {
+            let (n, radial) = match self.outer {
                 Round::Cone { .. } => {
                     let rho = self.outer_at(x).max(s(1e-6));
-                    s(self.k_outer) * (s(-self.m_outer * la) + across / rho)
+                    if self.smooth > 0.0 {
+                        self.melted(x, rho)
+                    } else {
+                        (s(-self.m_outer * self.k_outer), s(self.k_outer) / rho)
+                    }
                 }
-                Round::Sphere { c, r } => ((x - s(c)) * s(la) + across) * s(1.0 / r),
+                Round::Sphere { c, r } => ((x - s(c)) * s(1.0 / r), s(1.0 / r)),
             };
-            facing = wall.select(f, facing);
+            round(wall, n, radial);
         }
         let hole = is(HOLE);
         if hole.any() {
             let rho = self.inner_at(x).max(s(1e-6));
-            let f = s(self.k_inner) * (s(self.m_inner * la) - across / rho);
-            facing = hole.select(f, facing);
+            round(hole, s(self.m_inner * self.k_inner), -s(self.k_inner) / rho);
+        }
+        // The flat ends of a slice that is cut from a rounder solid are the steps between slices. They take the light of the solid too.
+        let ends = is(CAP0) | is(CAP1);
+        if self.smooth > 0.0 && ends.any() {
+            let [n0, n1] = self.profile;
+            let later = is(CAP1);
+            let n = later.select(s(n1[0]), s(n0[0]));
+            let radial = later.select(s(n1[1]), s(n0[1])) / (p * p + q * q).sqrt().max(s(1e-6));
+            let dots = (
+                n * s(la) + radial * (p * s(lp) + q * s(lq)),
+                n * s(ua) + radial * (p * s(up_p) + q * s(up_q)),
+            );
+            key = ends.select(key + (dots.0 - key) * s(self.smooth), key);
+            up = ends.select(up + (dots.1 - up) * s(self.smooth), up);
         }
         let cut = is(CUT0) | is(CUT1);
         let base = [0, 1, 2].map(|c| cut.select(s(self.cut[c]), s(self.color[c])));
-        let color = lit4(base, clamp01(facing));
+        let tints = [0, 1, 2].map(|c| cut.select(s(self.tints[1][c]), s(self.tints[0][c])));
+        let color = shade(base, tints, key, up);
         if self.ink.ends == [0.0, 0.0] {
             return color;
         }
@@ -470,14 +546,15 @@ pub struct BandK {
     normals: [[f32; 2]; 2],
     inv_w: f32,
     smooth: bool,
-    light: [f32; 3],
+    light: Light,
     color: Color,
     pale: Color,
+    tints: [Color; 2],
     ink: Ink,
 }
 
 impl BandK {
-    pub fn new(band: &Band, d: &Dir, light: [f32; 3], color: Color, pale: f32, ink: Ink) -> BandK {
+    pub fn new(band: &Band, d: &Dir, light: Light, color: Color, pale: f32, ink: Ink) -> BandK {
         let [a0, a1] = band.a;
         BandK {
             d: [d.a, d.p, d.q],
@@ -496,6 +573,7 @@ impl BandK {
             light,
             color,
             pale: color.map(|c| c + (255.0 - c) * pale),
+            tints: [tint(color), tint(color.map(|c| c + (255.0 - c) * pale))],
             ink,
         }
     }
@@ -561,30 +639,40 @@ impl Lanes for BandK {
     #[inline(never)]
     fn color4(&self, face: F4, t: F4, [oa, op, oq]: Origins) -> [F4; 3] {
         let [da, dp, dq] = self.d;
-        let [la, lp, lq] = self.light;
+        let Light {
+            key: [la, lp, lq],
+            up: [ua, up_p, up_q],
+        } = self.light;
         let (x, p, q) = (oa + t * s(da), op + t * s(dp), oq + t * s(dq));
-        let across = p * s(lp) + q * s(lq);
-        let facing = if self.smooth {
+        let (key_across, up_across) = (p * s(lp) + q * s(lq), p * s(up_p) + q * s(up_q));
+        // The normal as (along the axis, radial share divided by the radius).
+        let (n, radial) = if self.smooth {
             let u = ((x - s(self.a[0])) * s(self.inv_w)).max(s(0.0)).min(s(1.0));
             let [n0, n1] = self.normals;
             let na = s(n0[0]) + s(n1[0] - n0[0]) * u;
             let nr = s(n0[1]) + s(n1[1] - n0[1]) * u;
             let rho = self.radius_at(x).max(s(1e-6));
-            (na * s(la) + nr * across / rho) / (na * na + nr * nr).max(s(1e-12)).sqrt()
+            let length = (na * na + nr * nr).max(s(1e-12)).sqrt();
+            (na / length, nr / (length * rho))
         } else {
             match self.round {
                 Round::Cone { .. } => {
-                    let rho = self.radius_at(x).max(s(1e-6));
-                    (s(-self.m * la) + across / rho) * s(1.0 / (1.0 + self.m * self.m).sqrt())
+                    let (k, rho) = (1.0 / (1.0 + self.m * self.m).sqrt(), self.radius_at(x));
+                    (s(-self.m * k), s(k) / rho.max(s(1e-6)))
                 }
-                Round::Sphere { c, r } => ((x - s(c)) * s(la) + across) * s(1.0 / r),
+                Round::Sphere { c, r } => ((x - s(c)) * s(1.0 / r), s(1.0 / r)),
             }
         };
+        let (key, up) = (
+            n * s(la) + radial * key_across,
+            n * s(ua) + radial * up_across,
+        );
         // The side that the viewer sees faces the viewer.
         let inside = face.eq(s(INSIDE as f32));
-        let facing = inside.select(-facing, facing);
+        let (key, up) = (inside.select(-key, key), inside.select(-up, up));
         let base = [0, 1, 2].map(|c| inside.select(s(self.pale[c]), s(self.color[c])));
-        let color = lit4(base, clamp01(facing));
+        let tints = [0, 1, 2].map(|c| inside.select(s(self.tints[1][c]), s(self.tints[0][c])));
+        let color = shade(base, tints, key, up);
         if self.ink.ends == [0.0, 0.0] {
             return color;
         }
@@ -612,32 +700,27 @@ pub struct SheetK {
     /// 1 - kappa p must be at least this for a point of the circle to be on the strip.
     limit: f32,
     flat: bool,
-    light: [f32; 3],
+    light: Light,
     color: Color,
     pale: Color,
+    tints: [Color; 2],
     ink: Ink,
 }
 
 impl SheetK {
-    pub fn new(
-        sheet: &Sheet,
-        d: &Dir,
-        light: [f32; 3],
-        color: Color,
-        pale: f32,
-        ink: Ink,
-    ) -> SheetK {
+    pub fn new(sheet: &Sheet, d: &Dir, light: Light, color: Color, pale: f32, ink: Ink) -> SheetK {
         SheetK {
             d: [d.a, d.p, d.q],
             across: d.p * d.p + d.q * d.q,
             a: sheet.a,
             kappa: sheet.kappa,
             half: sheet.half,
-            limit: ((sheet.kappa * sheet.half).min(PI) as f64).cos() as f32 - EDGE,
-            flat: sheet.kappa.abs() * sheet.half < 1e-4,
+            limit: ((sheet.kappa * sheet.half).min(PI) as f64).cos() as f32 - SLACK,
+            flat: sheet.kappa.abs() * sheet.half < FLAT,
             light,
             color,
             pale: color.map(|c| c + (255.0 - c) * pale),
+            tints: [tint(color), tint(color.map(|c| c + (255.0 - c) * pale))],
             ink,
         }
     }
@@ -654,10 +737,12 @@ impl Lanes for SheetK {
         let valid = |t: F4| {
             let x = oa + t * s(da);
             let (p, q) = (op + t * s(dp), oq + t * s(dq));
+            // The far side of the circle is never on the strip, however large the circle is.
+            let near = (s(1.0) - s(k) * p).ge(s(self.limit));
             let on = if self.flat {
-                (q * (s(1.0) + s(k) * p)).abs().le(s(self.half + EDGE))
+                near & (q * (s(1.0) + s(k) * p)).abs().le(s(self.half + EDGE))
             } else {
-                (s(1.0) - s(k) * p).ge(s(self.limit))
+                near
             };
             x.ge(s(a0 - EDGE)) & x.le(s(a1 + EDGE)) & on
         };
@@ -681,13 +766,17 @@ impl Lanes for SheetK {
     #[inline(never)]
     fn color4(&self, face: F4, t: F4, [oa, op, oq]: Origins) -> [F4; 3] {
         let [da, dp, dq] = self.d;
-        let [_, lp, lq] = self.light;
+        let [_, lp, lq] = self.light.key;
+        let [_, up_p, up_q] = self.light.up;
         let (x, p, q) = (oa + t * s(da), op + t * s(dp), oq + t * s(dq));
-        let facing = (s(self.kappa) * p - s(1.0)) * s(lp) + s(self.kappa) * q * s(lq);
+        // The normal (kappa p - 1, kappa q) of the circle has length 1.
+        let (np, nq) = (s(self.kappa) * p - s(1.0), s(self.kappa) * q);
+        let (key, up) = (np * s(lp) + nq * s(lq), np * s(up_p) + nq * s(up_q));
         let inside = face.eq(s(INSIDE as f32));
-        let facing = inside.select(-facing, facing);
+        let (key, up) = (inside.select(-key, key), inside.select(-up, up));
         let base = [0, 1, 2].map(|c| inside.select(s(self.pale[c]), s(self.color[c])));
-        let color = lit4(base, clamp01(facing));
+        let tints = [0, 1, 2].map(|c| inside.select(s(self.tints[1][c]), s(self.tints[0][c])));
+        let color = shade(base, tints, key, up);
         if self.ink.ends == [0.0, 0.0] {
             return color;
         }

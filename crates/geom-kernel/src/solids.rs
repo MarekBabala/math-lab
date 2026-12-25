@@ -13,8 +13,11 @@
 //! as stacks of their own and put together afterwards.
 //!
 //! A pixel whose neighbors show another surface is an edge. It gets eight more lines of sight inside
-//! it, which are exact hits as well, so edges have no steps. Thin lines where parts meet are drawn
-//! from the distance to the border, which needs no extra lines of sight.
+//! it, which are exact hits as well, so edges have no steps. Where two surfaces look the same there is
+//! nothing to smooth, and a gap between surfaces that is narrower than a pixel stays closed, because
+//! it would only make dots that come and go. Thin lines where parts meet are drawn from the distance
+//! to the border, which needs no extra lines of sight. Lines and the difference between the colors of
+//! neighbors fade when the parts are only a few pixels wide, where they would beat against the pixels.
 //!
 //! Glass (the ball, the tube, panes and the table) has a depth and an alpha at every pixel. All layers,
 //! solids and glass, are put over the paper from far to near, by comparing their depths at the pixel. A solid
@@ -43,7 +46,9 @@
 //!   radius in 10), 12, 13 the radius of the hole at both ends, 14, 15 the start and the end of the turn
 //!   that is there in radians (a range of 2 pi or more is a whole turn, a range of 0 is a flat strip),
 //!   16, 17, 18 the color of the flat faces where the wedge is missing, 19 shape (0 cone, 1 sphere), 20 the
-//!   middle of the sphere on the axis, 21 how dark the thin line at the ends is (0 to 1).
+//!   middle of the sphere on the axis, 21 how dark the thin line at the ends is (0 to 1), 22 how much of
+//!   its light the wall takes from the solid that the slice is cut from (0 to 1), 23, 24 and 25, 26 the
+//!   normal of that solid at the low and at the high end as (along the axis, away from it).
 //! * skin (a surface without an inside): 10, 11 the first corner and the number of corners in `profiles`
 //!   (or, with 19 set to 1, a band of a sphere as for a slice with 8, 9 the ends), 14, 15 the turn, 21 the
 //!   line, 22 how much whiter the inside is (0.35).
@@ -58,7 +63,8 @@
 //! * table: 8 the height y, 9, 10 the x range, 11, 12 the z range, 13 the distance between grid lines
 //!   (0: none), 14 how dark the shadow is (0 to 1), 15 the width of the lines in CSS pixels.
 //!
-//! The alpha of a slice, a skin or a sheet fades its first surface and the shadow with it.
+//! The alpha of a slice, a skin or a sheet fades its first surface and the shadow with it. Numbers left over
+//! at the end of a list are ignored, and a picture of no pixels, or of more than 2^26, stays empty.
 //!
 //! `profiles`: 4 numbers for each corner of a skin: the place on the axis, the radius, and the normal
 //! as its parts along the axis and away from it. The light follows the normal, so a skin from a few
@@ -120,21 +126,28 @@ impl Solids {
             l.map(|c| c * k)
         };
         let stacks = parts::parse(&view, parts, profiles, light);
-        let mut glass = glass::parse(&view, parts);
-        for g in &mut glass {
+        let mut glass = glass::parse(&view, parts, light);
+        // A solid that fades throws a fading shadow.
+        let shown = stacks
+            .iter()
+            .flat_map(|s| &s.items)
+            .fold(0.0f32, |m, item| m.max(item.alpha));
+        // Its softness is counted in CSS pixels, so it is the same at every density.
+        let css = view.scale / view.density;
+        let mut made = Vec::new();
+        for (k, g) in glass.iter().enumerate() {
             if let Glass::Flat(flat) = g {
                 let (x, z, y, strength) = flat.shadow_range;
-                // A solid that fades throws a fading shadow.
-                let shown = stacks
-                    .iter()
-                    .flat_map(|s| &s.items)
-                    .fold(0.0f32, |m, item| m.max(item.alpha));
                 if strength > 0.0 {
-                    // Its softness is counted in CSS pixels, so it is the same at every density.
-                    let css = view.scale / view.density;
-                    flat.shadow =
-                        shadow::Shadow::new(&stacks, light, y, x, z, css, strength * shown);
+                    let shadow =
+                        shadow::Shadow::new(&stacks, &glass, light, y, x, z, css, strength * shown);
+                    made.push((k, shadow));
                 }
+            }
+        }
+        for (k, shadow) in made {
+            if let Glass::Flat(flat) = &mut glass[k] {
+                flat.shadow = shadow;
             }
         }
         let screen = [view.right, view.up, view.dir].map(|axis| view::dot(light, axis) as f32);
@@ -215,7 +228,7 @@ impl Solids {
                     1 => (&*l0, l1, &*l2),
                     _ => (&*l1, l2, &*l0),
                 };
-                stack.resolve(row, ids, [&above.depth[..], &below.depth[..]], width, here);
+                stack.resolve(row, ids, [above, below], width, here);
             }
             let mut at = 0;
             for glass in &self.glass {
@@ -266,8 +279,6 @@ pub fn camera_from(list: &[f64]) -> [f64; 7] {
     }
     camera
 }
-
-pub use parts::RECORD;
 
 #[cfg(test)]
 mod tests;

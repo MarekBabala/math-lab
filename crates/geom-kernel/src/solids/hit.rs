@@ -171,6 +171,14 @@ impl Round {
     }
 }
 
+/// The light on the wall of a slice that is cut from a rounder solid: how much of its own normal is replaced
+/// by the normal of that solid, and that normal at both ends as (along the axis, away from it).
+#[derive(Clone, Copy)]
+pub struct Smooth {
+    pub amount: f32,
+    pub normals: [[f32; 2]; 2],
+}
+
 /// A solid between two places on the axis: a disc, a washer, a cone, a piece of
 /// a ball. It can have a hole of straight sides and a missing wedge.
 #[derive(Clone, Copy)]
@@ -179,6 +187,7 @@ pub struct Slice {
     pub outer: Round,
     pub inner: [f32; 2],
     pub wedge: Option<Wedge>,
+    pub smooth: Option<Smooth>,
 }
 
 impl Slice {
@@ -396,10 +405,12 @@ impl Sheet {
     /// at least cos(kappa * half).
     pub fn has(&self, p: f32, q: f32) -> bool {
         let k = self.kappa;
-        if k.abs() * self.half < 1e-4 {
-            (q * (1.0 + k * p)).abs() <= self.half + EDGE
+        // The far side of the circle is never on the strip, however large the circle is.
+        let near = 1.0 - k * p >= (k * self.half).min(PI).cos() - super::kernel::SLACK;
+        if k.abs() * self.half < super::kernel::FLAT {
+            near && (q * (1.0 + k * p)).abs() <= self.half + EDGE
         } else {
-            1.0 - k * p >= (k * self.half).min(PI).cos() - EDGE
+            near
         }
     }
 

@@ -254,6 +254,7 @@ fn the_scalar_hit_of_a_ball_is_where_the_ball_is() {
         outer: hit::Round::Sphere { c: 0.0, r: 1.0 },
         inner: [0.0; 2],
         wedge: None,
+        smooth: None,
     };
     let dir = Dir {
         a: 0.0,
@@ -895,4 +896,81 @@ fn a_huge_list_does_not_keep_the_painter_busy() {
     paint(40, 30, camera(30.0, 20.0, 40.0), &[skin], &profiles);
     paint(40, 30, camera(30.0, 20.0, 40.0), &many, &[]);
     assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}
+
+/// A turn of almost a whole turn is made of three convex pieces on the screen, and none of them may go missing.
+#[test]
+fn a_turn_of_almost_a_whole_turn_has_no_hole() {
+    for missing in [0.02, 0.05, 0.3] {
+        let disc = slice(-1.0, 1.0, [1.0, 1.0], [0.0; 2], [0.0, TAU - missing]);
+        let ids = faces(100, 100, camera(-90.0, 0.0, 40.0), &[disc], &[]);
+        let painted = ids.iter().filter(|&&p| p != 0xff00_0000).count() as f64;
+        let exact = PI * 1600.0 * (1.0 - missing / TAU);
+        assert!(
+            (painted - exact).abs() < 0.03 * exact,
+            "{missing} missing: {painted} pixels of {exact}"
+        );
+    }
+}
+
+/// A sheet that is almost flat is as wide as it is long, however close to 1 the cosine of its bend is.
+#[test]
+fn a_nearly_flat_sheet_is_as_wide_as_it_is_long() {
+    for kappa in [0.0, 1e-5, 1e-3, 0.004, 0.01] {
+        let sheet = part(&[
+            (0, SHEET),
+            (2, -1.0),
+            (7, 1.0),
+            (8, -1.0),
+            (9, 1.0),
+            (10, 1.0),
+            (11, kappa),
+            (21, 0.6),
+            (22, 0.35),
+        ]);
+        // From above, the strip runs 2 pi wide down the picture.
+        let ids = faces(100, 400, camera(0.0, 90.0, 40.0), &[sheet], &[]);
+        let down = (0..400)
+            .filter(|&j| ids[j * 100 + 50] != 0xff00_0000)
+            .count() as f64;
+        assert!(
+            (down - TAU * 40.0).abs() < 3.0,
+            "kappa {kappa}: {down} pixels"
+        );
+        // And what is seen from above is the inside of the circle, everywhere on it.
+        assert!(
+            ids.iter().all(|&p| p == 0xff00_0000 || p & 15 == 2),
+            "kappa {kappa}: the far side shows"
+        );
+    }
+}
+
+/// A gap that is narrower than a pixel between two strips, one of them further away, would only make dots that
+/// come and go as the picture turns.
+#[test]
+fn a_gap_narrower_than_a_pixel_stays_closed() {
+    let row = |gap: f64| {
+        let strip = |from: f64, to: f64, depth: f64, color: [f64; 3]| {
+            let mut s = slice(from, to, [1.0, 1.0], [0.0; 2], [0.0, 0.0]);
+            s[3] = depth;
+            s[4..7].copy_from_slice(&color);
+            s[21] = 0.0;
+            s
+        };
+        let strips = [
+            strip(-2.0, -gap / 2.0, 0.0, [119.0, 87.0, 250.0]),
+            strip(gap / 2.0, 2.0, -0.5, [163.0, 141.0, 251.0]),
+        ];
+        let pixels = paint(160, 80, camera(0.0, 0.0, 40.0), &strips, &[]);
+        (30..130)
+            .map(|i| rgb(pixels[20 * 160 + i])[1])
+            .collect::<Vec<_>>()
+    };
+    // The green of the two colors is 87 and 141, and nothing may be lighter than the lighter one: that would be paper.
+    let closed = row(0.01);
+    let top = closed.iter().fold(0.0f32, |h, &g| h.max(g));
+    let low = closed.iter().fold(255.0f32, |l, &g| l.min(g));
+    assert!(top < 142.0 && low > 86.0, "{low} to {top}");
+    // A gap of several pixels is a gap: paper shows through.
+    assert!(row(0.2).iter().any(|&g| g > 250.0));
 }

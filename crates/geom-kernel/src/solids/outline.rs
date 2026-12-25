@@ -2,7 +2,7 @@
 //! in every row. It is a little too wide, never too narrow: the exact hit decides
 //! which of these pixels the part really covers.
 
-use super::view::{Frame, View, between};
+use super::view::{Frame, View, between, order};
 
 /// A convex polygon in pixel coordinates, turned into one range per row.
 pub struct Outline {
@@ -302,19 +302,26 @@ impl Region {
 
     pub fn row(&self, j: usize, width: usize) -> Spans {
         let mut taken = Spans::default();
-        let mut pieces = [(0usize, 0usize); 2];
+        // A turn of almost a whole turn is made of three convex pieces. Pieces that touch are one.
+        let mut pieces = [(0usize, 0usize); MOST_SPANS];
         let mut count = 0;
         for piece in &self.pieces {
-            if let (Some(span), true) = (piece.row(j, width), count < 2) {
+            if let (Some(span), true) = (piece.row(j, width), count < MOST_SPANS) {
                 pieces[count] = span;
                 count += 1;
             }
         }
-        // Two pieces that touch are one.
-        if count == 2 && pieces[0].0 <= pieces[1].1 && pieces[1].0 <= pieces[0].1 {
-            pieces[0] = (pieces[0].0.min(pieces[1].0), pieces[0].1.max(pieces[1].1));
-            count = 1;
+        order(&mut pieces[..count], |a, b| a.0 < b.0);
+        let mut joined = 0;
+        for k in 0..count {
+            if joined > 0 && pieces[k].0 <= pieces[joined - 1].1 {
+                pieces[joined - 1].1 = pieces[joined - 1].1.max(pieces[k].1);
+            } else {
+                pieces[joined] = pieces[k];
+                joined += 1;
+            }
         }
+        let count = joined;
         let lens = self.lens.as_ref().and_then(|[a, b]| {
             let (a, b) = (a.whole(j)?, b.whole(j)?);
             // Keep a little away from the border of the lens.

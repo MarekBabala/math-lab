@@ -4,10 +4,16 @@
 mod scene;
 mod solids;
 
-use scene::{Camera, Floor, Row, Scene};
+use scene::{Camera, Floor, PAPER, Row, Scene, pack};
 use wasm_bindgen::prelude::*;
 
+/// Pictures of more pixels than this are not painted, which keeps the memory in check. It is far above any screen.
+const MOST_PIXELS: usize = 1 << 26;
+
 /// Paints the 3D view and keeps its memory from one frame to the next.
+///
+/// A call never stops the painter, whatever it is given: a list that is too short or has numbers left over,
+/// numbers that are not numbers, a picture of no pixels. A picture that cannot be made stays plain paper.
 #[wasm_bindgen]
 #[derive(Default)]
 pub struct Painter {
@@ -41,11 +47,14 @@ impl Painter {
         circles: &[f64],
         radius: &[f64],
     ) -> *const u32 {
-        let &[yaw, pitch, scale, x, y, density] = camera else {
-            wasm_bindgen::throw_str("camera needs 6 numbers")
-        };
-        let &[x0, x1, y0, y1, step] = floor else {
-            wasm_bindgen::throw_str("floor needs 5 numbers")
+        if !self.room(width, height) {
+            return self.pixels.as_ptr();
+        }
+        let (Some(&[yaw, pitch, scale, x, y, density]), Some(&[x0, x1, y0, y1, step])) =
+            (camera.first_chunk(), floor.first_chunk())
+        else {
+            self.pixels.fill(pack(PAPER));
+            return self.pixels.as_ptr();
         };
         let camera = Camera {
             yaw,
@@ -69,7 +78,6 @@ impl Painter {
             radius.try_into().ok(),
         );
 
-        self.pixels.resize(width * height, 0);
         self.row.resize(width);
         for (j, pixels) in self.pixels.chunks_exact_mut(width).enumerate() {
             scene.paint(j, &mut self.row, pixels);
@@ -94,14 +102,7 @@ impl Painter {
         parts: &[f64],
         profiles: &[f64],
     ) -> *const u32 {
-        if !parts.len().is_multiple_of(solids::RECORD) {
-            wasm_bindgen::throw_str("every part needs 32 numbers")
-        }
-        let scene =
-            solids::Solids::new(width, height, &solids::camera_from(camera), parts, profiles);
-        self.pixels.resize(width * height, 0);
-        scene.paint(&mut self.work, false, &mut self.pixels);
-        self.pixels.as_ptr()
+        self.solids(false, width, height, camera, parts, profiles)
     }
 
     /// Like `draw_solids`, but every pixel holds which face is in front instead
@@ -114,13 +115,34 @@ impl Painter {
         parts: &[f64],
         profiles: &[f64],
     ) -> *const u32 {
-        if !parts.len().is_multiple_of(solids::RECORD) {
-            wasm_bindgen::throw_str("every part needs 32 numbers")
+        self.solids(true, width, height, camera, parts, profiles)
+    }
+}
+
+impl Painter {
+    /// Room for a picture, unless it has no pixels or too many.
+    fn room(&mut self, width: usize, height: usize) -> bool {
+        let size = width
+            .checked_mul(height)
+            .filter(|n| (1..=MOST_PIXELS).contains(n));
+        self.pixels.resize(size.unwrap_or(0), 0);
+        size.is_some()
+    }
+
+    fn solids(
+        &mut self,
+        faces: bool,
+        width: usize,
+        height: usize,
+        camera: &[f64],
+        parts: &[f64],
+        profiles: &[f64],
+    ) -> *const u32 {
+        if self.room(width, height) {
+            let camera = solids::camera_from(camera);
+            let scene = solids::Solids::new(width, height, &camera, parts, profiles);
+            scene.paint(&mut self.work, faces, &mut self.pixels);
         }
-        let scene =
-            solids::Solids::new(width, height, &solids::camera_from(camera), parts, profiles);
-        self.pixels.resize(width * height, 0);
-        scene.paint(&mut self.work, true, &mut self.pixels);
         self.pixels.as_ptr()
     }
 }

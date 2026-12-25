@@ -6,8 +6,20 @@ use super::outline::{Outline, circle, hull};
 use super::shadow::Shadow;
 use super::simd::F4;
 use super::view::{Frame, Vec3, View, between, dot, order};
-use crate::scene::{Color, PAPER, SHADOW};
+use crate::scene::{Color, PAPER};
 use std::ops::Range;
+
+/// The color that the table turns toward where a shadow lies on it. solids.mjs says the same.
+pub const SHADOW: Color = [72.0, 50.0, 175.0];
+/// Clear glass has a thin line along its outline, so that it has an edge. How opaque it is, how wide in CSS pixels, and its color.
+const LINE: f32 = 0.34;
+const LINE_WIDTH: f32 = 1.4;
+const LINE_COLOR: Color = [150.0, 138.0, 226.0];
+/// The bright spot where glass faces the light: how opaque and how white it gets at most, and how tight it is.
+const SPOT: f32 = 0.75;
+const SPOT_WHITE: f32 = 0.8;
+/// How much denser clear glass is on the side that faces away from the light.
+const BODY: f32 = 0.10;
 
 /// One row of one layer: how far away it is, how much it covers, and its color.
 #[derive(Default)]
@@ -64,6 +76,14 @@ impl Affine {
     }
 }
 
+/// How a piece of glass looks: its color, how clear it is in the middle, and how much denser at its outline.
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub color: Color,
+    pub alpha: f32,
+    pub rim: f32,
+}
+
 /// Glass in the shape of a ball. A ray meets it twice, so it paints two layers.
 pub struct BallGlass {
     /// Middle in pixels, radius in pixels, and the depth of the middle.
@@ -72,20 +92,19 @@ pub struct BallGlass {
     pub radius: f32,
     pub depth: f32,
     pub pixel: f32,
+    /// The width of the line along the outline, in pixels.
+    pub line: f32,
     pub color: Color,
     pub alpha: f32,
     pub rim: f32,
+    /// The ball itself, for the shadow it throws.
+    pub center: Vec3,
+    pub world_radius: f64,
 }
 
 impl BallGlass {
-    pub fn new(
-        view: &View,
-        center: Vec3,
-        radius: f64,
-        color: Color,
-        alpha: f32,
-        rim: f32,
-    ) -> BallGlass {
+    pub fn new(view: &View, center: Vec3, radius: f64, look: Look) -> BallGlass {
+        let Look { color, alpha, rim } = look;
         let [i, j, depth] = view.project(center);
         BallGlass {
             i: i as f32,
@@ -93,9 +112,12 @@ impl BallGlass {
             radius: (radius * view.scale) as f32,
             depth: depth as f32,
             pixel: (1.0 / view.scale) as f32,
+            line: LINE_WIDTH * view.density as f32,
             color,
             alpha,
             rim,
+            center,
+            world_radius: radius,
         }
     }
 
@@ -124,10 +146,10 @@ impl BallGlass {
 
     /// `light` is the direction to the light as (right, up, away from the viewer).
     pub fn paint(&self, j: usize, light: [f32; 3], layers: &mut [Layer]) {
-        let [front, back] = layers else { return };
+        let [front, back_layer] = layers else { return };
         let span = self.span(j, front.depth.len() - 4);
         front.span = span.clone();
-        back.span = span.clone();
+        back_layer.span = span.clone();
         let s = F4::splat;
         let down = j as f32 + 0.5 - self.j;
         let (radius, inv) = (self.radius, 1.0 / self.radius);
@@ -135,30 +157,45 @@ impl BallGlass {
         while i < span.end {
             let across = F4::count(i) + s(0.5 - self.i);
             let square = s(radius * radius - down * down) - across * across;
-            // Near the outline this is the distance to it in pixels.
-            let cover = (square * s(0.5 * inv) + s(0.5)).max(s(0.0)).min(s(1.0));
+            // Near the outline these are the distance to it in pixels, and how much of the pixel is inside.
+            let inside = square * s(0.5 * inv);
+            let cover = (inside + s(0.5)).max(s(0.0)).min(s(1.0));
             let out = square.max(s(0.25)).sqrt();
             let toward = out * s(inv);
             let rim = s(1.0) - toward;
-            let glow = s(self.rim) * rim * rim * rim;
-            // The surface that faces the viewer, with the light on its front half.
+            // The glass is denser toward its outline, most where it faces the light, so that the spot shines there against something.
             let facing =
                 across * s(inv * light[0]) + s(-down * inv * light[1]) - toward * s(light[2]);
-            let spot = facing.max(s(0.0));
+            let lit = facing.max(s(0.0));
+            let glow = s(self.rim) * rim * rim * rim * (s(1.0) + s(0.8) * lit);
+            // A thin line just inside the outline gives clear glass an edge.
+            let line = (s(1.0) - (inside - s(0.5)) * s(1.0 / self.line))
+                .max(s(0.0))
+                .min(s(1.0));
+            let edge = (glow * s(0.6) + line * s(LINE)).min(s(1.0));
+            let spot = lit * lit;
             let spot = spot * spot;
             let spot = spot * spot;
             let spot = spot * spot;
-            let a = (s(self.alpha) + glow).min(s(1.0)) * cover;
+            let spot = spot * spot;
+            // The glass also shines a little where it faces away from the light, near the rim: light that passes through it.
+            let back = (-facing).max(s(0.0));
+            let glint = back * back * rim * rim;
+            // The body of the glass is a little denser on the side away from the light, so that the spot has something to shine on.
+            let body = (back + s(0.25)).min(s(1.0));
+            let a =
+                (s(self.alpha) + s(BODY) * body * body + glow + s(LINE) * line).min(s(1.0)) * cover;
             let reach = out * s(self.pixel);
             (s(self.depth) - reach).store(&mut front.depth[i..]);
-            (s(self.depth) + reach).store(&mut back.depth[i..]);
-            (a + s(0.275) * spot * cover)
+            (s(self.depth) + reach).store(&mut back_layer.depth[i..]);
+            (a + (s(SPOT) * spot + s(0.1) * glint) * cover)
                 .min(s(1.0))
                 .store(&mut front.alpha[i..]);
-            a.store(&mut back.alpha[i..]);
+            a.store(&mut back_layer.alpha[i..]);
             for c in 0..3 {
-                (s(self.color[c]) + s((255.0 - self.color[c]) * 0.55) * spot)
-                    .store(&mut front.rgb[c][i..]);
+                let base = s(self.color[c]) + (s(LINE_COLOR[c]) - s(self.color[c])) * edge;
+                let lit = (spot * s(SPOT_WHITE)).max(glint * s(0.6)).min(s(1.0));
+                (base + (s(255.0) - base) * lit).store(&mut front.rgb[c][i..]);
             }
             i += 4;
         }
@@ -182,6 +219,12 @@ pub struct TubeGlass {
     pub scale: f32,
     /// Where the tube can be on the screen.
     pub outline: Option<Outline>,
+    /// The direction to the light in local coordinates, and the width of the line along the outline in pixels.
+    key: [f32; 3],
+    line: f32,
+    /// The tube itself, for the shadow it throws.
+    pub frame: Frame,
+    pub world_radius: f64,
 }
 
 impl TubeGlass {
@@ -190,10 +233,10 @@ impl TubeGlass {
         frame: Frame,
         radius: f64,
         a: [f64; 2],
-        color: Color,
-        alpha: f32,
-        rim: f32,
+        look: Look,
+        light: Vec3,
     ) -> TubeGlass {
+        let Look { color, alpha, rim } = look;
         let d = frame.local_dir(view.dir);
         let a = [a[0].min(a[1]), a[0].max(a[1])];
         let mut points = Vec::new();
@@ -212,13 +255,17 @@ impl TubeGlass {
             down: frame.local_dir(view.up).map(|c| -c / view.scale),
             scale: view.scale as f32,
             outline: Outline::new(&hull(&mut points), view.width, view.height, false),
+            key: frame.local_dir(light).map(|c| c as f32),
+            line: LINE_WIDTH * view.density as f32,
+            frame,
+            world_radius: radius,
         }
     }
 
     pub fn prepare(&self, layers: &mut [Layer]) {
-        for layer in layers {
+        if let [_, back] = layers {
             for c in 0..3 {
-                layer.rgb[c].fill(self.color[c]);
+                back.rgb[c].fill(self.color[c]);
             }
         }
     }
@@ -280,24 +327,62 @@ impl TubeGlass {
             let q = -(b + b.ge(zero).select(root, -root));
             let (x, y) = (c / q, q * s(1.0 / across_d));
             let (t0, t1) = (x.min(y), x.max(y));
-            // How far the line passes from the axis, measured on the screen.
+            // How far the line passes from the axis, measured on the screen, and the pixels between it and the outline.
             let near = (op * s(dq) - oq * s(dp)).abs() * s(1.0 / across_d.sqrt());
-            let cover = ((s(radius) - near) * s(self.scale) + s(0.5))
+            let inside = (s(radius) - near) * s(self.scale);
+            let cover = (inside + s(0.5)).max(zero).min(one);
+            let line = (one - (inside - s(0.5)) * s(1.0 / self.line))
                 .max(zero)
                 .min(one);
-            for (layer, t) in [(&mut *front, t0), (&mut *back, t1)] {
+            for (n, (layer, t)) in [(&mut *front, t0), (&mut *back, t1)]
+                .into_iter()
+                .enumerate()
+            {
                 let x = oa + t * s(da);
-                let inside = x.ge(s(self.a[0])) & x.le(s(self.a[1])) & real;
+                let ok = x.ge(s(self.a[0])) & x.le(s(self.a[1])) & real;
                 let (p, qq) = (op + t * s(dp), oq + t * s(dq));
                 // The cosine between the line of sight and the surface normal.
                 let facing = ((p * s(dp) + qq * s(dq)) * s(1.0 / radius)).abs();
                 let rim = one - facing;
-                let end = ((x - s(self.a[0])).min(s(self.a[1]) - x) * s(long) + s(0.5))
-                    .max(zero)
-                    .min(one);
-                let alpha = (s(self.alpha) + s(self.rim) * rim * rim * rim).min(one) * cover * end;
+                let glow = s(self.rim) * rim * rim * rim;
+                // The ends are circles, which get a line of their own, along the outline.
+                let to_end = (x - s(self.a[0])).min(s(self.a[1]) - x) * s(long);
+                let (end, ring) = if to_end.lt(s(self.line + 1.0)).any() {
+                    (
+                        (to_end + s(0.5)).max(zero).min(one),
+                        (one - (to_end - s(0.5)) * s(1.0 / self.line))
+                            .max(zero)
+                            .min(one),
+                    )
+                } else {
+                    (one, zero)
+                };
+                let edge = (line.max(ring) * s(LINE)).min(one);
+                let alpha = (s(self.alpha) + glow + edge) * cover * end;
+                // The near wall shines where it faces the light, in a long stripe.
+                let spot = if n == 0 {
+                    let lit =
+                        ((p * s(self.key[1]) + qq * s(self.key[2])) * s(1.0 / radius)).max(zero);
+                    let lit = lit * lit;
+                    let lit = lit * lit;
+                    let lit = lit * lit;
+                    lit * lit * lit
+                } else {
+                    zero
+                };
                 t.store(&mut layer.depth[i..]);
-                inside.select(alpha, zero).store(&mut layer.alpha[i..]);
+                let shown = (alpha + s(SPOT) * spot * cover * end).min(one);
+                ok.select(shown, zero).store(&mut layer.alpha[i..]);
+                // Only the near wall changes color; the far one keeps the color of the glass.
+                if n == 0 {
+                    let edge_mix = (glow * s(0.6) + edge).min(one);
+                    for c in 0..3 {
+                        let base =
+                            s(self.color[c]) + (s(LINE_COLOR[c]) - s(self.color[c])) * edge_mix;
+                        (base + (s(255.0) - base) * spot * s(SPOT_WHITE))
+                            .store(&mut layer.rgb[c][i..]);
+                    }
+                }
             }
             i += 4;
         }
@@ -319,6 +404,8 @@ pub struct Flat {
     /// Line width in pixels, and the distance between grid lines (0: no grid).
     line: f32,
     grid: f64,
+    /// How much of the lines of each family show: they fade away when they come closer than a few CSS pixels.
+    fade: [f32; 2],
     /// The columns that the corners reach.
     ends: [f64; 2],
     /// The shadow of the solids on this glass, and how dark it is.
@@ -392,6 +479,10 @@ impl Flat {
             ink_alpha: look.ink_alpha * (line.min(1.0) as f32),
             line: line.max(1.0) as f32,
             grid: look.grid,
+            fade: [x, y].map(|ramp| {
+                let apart = look.grid / ramp.rate().max(1e-12) / view.density;
+                between((apart - 3.0) / 5.0, 0.0, 1.0) as f32
+            }),
             ends: [left, right],
             shadow: None,
             shadow_range: ([0.0; 2], [0.0; 2], 0.0, 0.0),
@@ -481,17 +572,18 @@ impl Flat {
                 .min((y - s(yl)) * s(inv_y))
                 .min((s(yh) - y) * s(inv_y));
             let a_fill = s(self.alpha) * (inside + s(0.5)).max(zero).min(one);
-            let stroke = if grid > 0.0 {
+            let cover = |distance: F4| (s(half_line) - distance).max(zero).min(one);
+            let mut stroke = cover(inside.abs());
+            if grid > 0.0 {
                 let (gx, gy) = (x * s(inv_grid), y * s(inv_grid));
                 let to_x = (gx - (gx + s(0.5)).floor()).abs() * s(cell_x);
                 let to_y = (gy - (gy + s(0.5)).floor()).abs() * s(cell_y);
                 // Grid lines stop at the border, which is a line itself.
-                let nearest = inside.abs().min(to_x.min(to_y).max(-inside));
-                s(half_line) - nearest
-            } else {
-                s(half_line) - inside.abs()
-            };
-            let a_ink = s(self.ink_alpha) * stroke.max(zero).min(one);
+                stroke = stroke
+                    .max(cover(to_x.max(-inside)) * s(self.fade[0]))
+                    .max(cover(to_y.max(-inside)) * s(self.fade[1]));
+            }
+            let a_ink = s(self.ink_alpha) * stroke;
             // The glass first, then the ink on top of it.
             let alpha = a_fill + a_ink - a_fill * a_ink;
             let k = one / alpha.max(s(1e-6));
@@ -509,7 +601,7 @@ impl Flat {
                 let next = shadow.at(xs4[3] + xs4[3] - xs4[2], ys4[3] + ys4[3] - ys4[2]);
                 edge = Some(next);
                 let dark = F4::new([0.0, 0.25, 0.5, 0.75]) * s(next - here) + s(here);
-                let dark = dark * (inside + s(0.5)).max(zero).min(one) * s(0.5);
+                let dark = dark * (inside + s(0.5)).max(zero).min(one);
                 // A shadow lies on the glass and darkens what is under it.
                 let both = alpha + (one - alpha) * dark;
                 let k = one / both.max(s(1e-6));
@@ -688,7 +780,7 @@ impl Glass {
 
 /// Make the glass of the parts list. A ball that is not see-through is a solid
 /// and belongs to the stacks.
-pub fn parse(view: &View, parts: &[f64]) -> Vec<Glass> {
+pub fn parse(view: &View, parts: &[f64], light: Vec3) -> Vec<Glass> {
     use super::parts::{BALL, PANE, RECORD, TABLE, TUBE};
     use super::view::tame;
     let at = |r: &[f64], k: usize| tame(r[k], 0.0, 1e6);
@@ -696,34 +788,32 @@ pub fn parse(view: &View, parts: &[f64]) -> Vec<Glass> {
     let mut glass = Vec::new();
     for r in parts.as_chunks::<RECORD>().0 {
         let alpha = tame(r[7], 1.0, 1.0).max(0.0) as f32;
-        let darker = |c: Color, by: f32| c.map(|v| v + (SHADOW[0].min(v) - v) * by);
+        let darker = |c: Color, by: f32| c.map(|v| v + (v.min(60.0) - v) * by);
         match r[0] {
             k if k == BALL && alpha < 0.999 => {
                 let center = [at(r, 8), at(r, 9), at(r, 10)];
                 let radius = at(r, 11).max(0.0);
                 if radius > 0.0 {
-                    glass.push(Glass::Ball(BallGlass::new(
-                        view,
-                        center,
-                        radius,
-                        color(r),
+                    let look = Look {
+                        color: color(r),
                         alpha,
-                        at(r, 12) as f32,
-                    )));
+                        rim: at(r, 12) as f32,
+                    };
+                    glass.push(Glass::Ball(BallGlass::new(view, center, radius, look)));
                 }
             }
             k if k == TUBE => {
                 let frame = Frame::new(r[1], [r[2], r[3]]);
                 let radius = at(r, 10).max(0.0);
                 if radius > 0.0 {
-                    glass.push(Glass::Tube(TubeGlass::new(
-                        view,
-                        frame,
-                        radius,
-                        [at(r, 8), at(r, 9)],
-                        color(r),
+                    let look = Look {
+                        color: color(r),
                         alpha,
-                        at(r, 11) as f32,
+                        rim: at(r, 11) as f32,
+                    };
+                    let ends = [at(r, 8), at(r, 9)];
+                    glass.push(Glass::Tube(TubeGlass::new(
+                        view, frame, radius, ends, look, light,
                     )));
                 }
             }

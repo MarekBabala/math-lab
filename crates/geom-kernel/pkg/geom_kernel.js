@@ -1,5 +1,8 @@
 /**
  * Paints the 3D view and keeps its memory from one frame to the next.
+ *
+ * A call never stops the painter, whatever it is given: a list that is too short or has numbers left over,
+ * numbers that are not numbers, a picture of no pixels. A picture that cannot be made stays plain paper.
  */
 export class Painter {
     __destroy_into_raw() {
