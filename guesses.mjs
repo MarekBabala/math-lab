@@ -765,3 +765,131 @@ export const skin = {
     ],
   ],
 }
+
+// Motion: a car on a straight road. A question for each example, with its numbers. The film shows the answer.
+export const motion = {
+  cubic: {
+    says: 'When does the car turn around?',
+    chips: [
+      ['t = 1', 'It turns again at t = 3: v = 3(t − 1)(t − 3) changes sign there, and s falls from 4 to 0.'],
+      [
+        't = 1 and 3',
+        'v = 3(t − 1)(t − 3) changes sign at both. s climbs to 4, falls back to 0, and then climbs again.',
+        true,
+      ],
+      [
+        't = 0 and 3',
+        's = 0 at both, so the car is on the start line there. But v(0) = 9, so it does not turn.',
+      ],
+      ['never', 'From t = 1 to t = 3, s falls from 4 to 0: the car drives backwards for a while.'],
+    ],
+  },
+  sine: {
+    says: 'How far does the car drive in all?',
+    chips: [
+      ['0 m', 'That is the displacement: s(2π) − s(0) = 0. The car is back home, but it drove 4 + 8 + 4 m.'],
+      ['8 m', '8 m is one leg, from s = 4 down to s = −4. The car also drives 4 m out and 4 m home.'],
+      ['16 m', 'It drives 4 m up, 8 m down and 4 m back, since v = 4cos(t) is 0 at t = π/2 and 3π/2.', true],
+      ['25 m', '4 · 2π ≈ 25 would need 4 m/s all the time. But v = 4cos(t) is 0 at both turns.'],
+    ],
+  },
+  parabola: {
+    says: 'How far does the car drive in 5 seconds?',
+    chips: [
+      [
+        '5 m',
+        'That is s(5) − s(0), how far it is from the start. It drives 4 m backwards and then 9 m forwards.',
+      ],
+      [
+        '9 m',
+        '9 m is the last leg, from s = −4 to s = 5. Before it, the car drives 4 m backwards, until t = 2.',
+      ],
+      [
+        '13 m',
+        'v = 2t − 4 is 0 at t = 2. The car drives 4 m backwards, and then 9 m forwards: 4 + 9 = 13 m.',
+        true,
+      ],
+      ['4 m', 'That is only the way back, until t = 2 where s = −4. Then the car turns and drives on.'],
+    ],
+  },
+  decay: {
+    says: 'Does the car ever drive backwards?',
+    chips: [
+      ['never', 's stays above 0, but v is negative after t = 1: s falls from 0.37 to 0.01.'],
+      [
+        'after t = 1',
+        'v = (1 − t)·e^(−t) is positive until t = 1 and negative after it: s falls from 0.37 to 0.01.',
+        true,
+      ],
+      ['at the start', 'v(0) = 1 is positive, so the car first drives forwards. It turns around at t = 1.'],
+      ['only slows', 'After t = 1, v is negative: v(2) = −0.14. That is backwards, not just slower.'],
+    ],
+  },
+  throw: {
+    says: 'When does the car turn around?',
+    chips: [
+      ['t = 0', 's(0) = 0 is the start line, and v(0) = 6: the car sets off forwards, so it does not turn.'],
+      [
+        't = 3',
+        'v = −2t + 6 is 0 at t = 3. There s = 9 is the farthest that the car gets, and then it comes back.',
+        true,
+      ],
+      ['t = 6', 's(6) = 0, so the car is back at the start. But v(6) = −6: it is still driving backwards.'],
+      ['never', 'v = −2t + 6 is positive before t = 3 and negative after it: forwards, and then backwards.'],
+    ],
+  },
+  corner: {
+    says: 'What is the velocity at t = 2?',
+    chips: [
+      ['0 m/s', 'The car turns around, but v jumps from −1 to 1. On the way it never takes the value 0.'],
+      ['1 m/s', 'That is v after t = 2. Before t = 2, v = −1: the two sides disagree.'],
+      ['−1 m/s', 'That is v before t = 2. After t = 2, v = 1: the two sides disagree.'],
+      [
+        'does not exist',
+        's = |t − 2| has a corner at t = 2: the slope is −1 on the left and 1 on the right.',
+        true,
+      ],
+    ],
+  },
+  still: {
+    says: 'How far does the car drive in 4 seconds?',
+    chips: [
+      [
+        '3 m',
+        'The car is 3 m from the zero mark all the time, but it never moves. Position is not distance.',
+      ],
+      [
+        '0 m',
+        's = 3 never changes, so v = 0 all the time. The car stands still, 3 m from the zero mark.',
+        true,
+      ],
+      ['4 m', 'The drive lasts 4 s, but a car with v = 0 does not get any farther by waiting longer.'],
+      ['12 m', '3 · 4 = 12 would be 3 m/s for 4 s. Here 3 is the position, and the velocity is s′ = 0.'],
+    ],
+  },
+  area: {
+    says: 'Where is the car after 4 seconds?',
+    chips: [
+      ['2 m', 'That is where it starts. The area under v is 4/3 − 4/3 + 4/3 = 4/3, so s(4) = 2 + 4/3.'],
+      ['4/3 m', '4/3 is only the area under v. The car starts at s(0) = 2, so s(4) = 2 + 4/3.'],
+      ['10/3 m', 's(4) = s(0) + the area = 2 + 4/3 = 10/3 ≈ 3.33 m. The pieces are 4/3, −4/3 and 4/3.', true],
+      ['4 m', '4 m is the distance driven, 3 pieces of 4/3. But one piece is backwards, so s(4) = 10/3.'],
+    ],
+  },
+  back: {
+    says: 'Where is the car after 6 seconds?',
+    chips: [
+      ['9 m', 'The car is at 9 m after 3 s, where v = 0. Then v is negative, and it drives 9 m back.'],
+      [
+        '0 m',
+        'The area above the axis (9) and below it (−9) cancel: s(6) = 0 + 9 − 9 = 0. The car is home.',
+        true,
+      ],
+      ['18 m', '9 + 9 = 18 m is how far it drives, but half of it is backwards: s(6) = 9 − 9 = 0.'],
+      [
+        '36 m',
+        '6 · 6 = 36 would be 6 m/s all the time. But v = 6 − 2t falls to −6 and changes sign at t = 3.',
+      ],
+    ],
+  },
+}

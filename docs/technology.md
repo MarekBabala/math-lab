@@ -11,7 +11,7 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
 | Functions | JavaScript, drawn on a canvas | [`move.js`](../move.js), [`movecode.js`](../movecode.js), [`functions.mjs`](../functions.mjs) |
 | Limits | JavaScript, drawn on a canvas | [`near.js`](../near.js), [`laws.js`](../laws.js), [`far.js`](../far.js), [`farinfo.js`](../farinfo.js), [`asks.js`](../asks.js), [`farcode.js`](../farcode.js), [`lanes.js`](../lanes.js), [`swings.js`](../swings.js), [`board.js`](../board.js), [`formula.js`](../formula.js), [`limits.mjs`](../limits.mjs), [`terms.mjs`](../terms.mjs), [`reach.mjs`](../reach.mjs), [`steps.mjs`](../steps.mjs), [`exact.mjs`](../exact.mjs), [`guesses.mjs`](../guesses.mjs) |
-| Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
+| Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`motion.js`](../motion.js), [`motiondraw.js`](../motiondraw.js), [`motionfilm.js`](../motionfilm.js), [`motion.mjs`](../motion.mjs), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs) |
@@ -130,6 +130,10 @@ Every tab has a list called `tasks`. One question has up to four parts:
 - `when` tells for which functions the question makes sense. Leave it out if it always does.
 
 `npm test` tries every question with every example. It fails if one cannot be solved, or if it is solved before anybody has done something.
+
+### A car on a road
+
+The tab Motion needs the moments when the car turns around, because the distance traveled is added up from one turn to the next. [`motion.mjs`](../motion.mjs) looks at the velocity at 2,000 moments and finds each change of sign exactly. A second look at 11,111 moments checks that no turn was missed. If the two disagree, or if there are more than 500 turns, the page says that it cannot follow the car.
 
 ### What a calculator does
 

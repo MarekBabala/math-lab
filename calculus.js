@@ -340,6 +340,9 @@ export function begin(s, part) {
   later = clearTimeout(later)
   quiet = clearTimeout(quiet)
   if (!s.own) Object.assign(s, part.example)
+  // What somebody has typed stays, but in the letter of this part: t for the time of a car, x for all the others.
+  const [other, letter] = part.letter ? ['x', part.letter] : ['t', 'x']
+  if (s.text) s.text = s.text.replace(new RegExp(`(?<![a-z])${other}(?![a-z])`, 'g'), letter)
   shell({
     ...part.look(s),
     panel:

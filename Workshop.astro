@@ -69,9 +69,10 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
 <p>Choose a subject on the left. Move the points or change a slider, then predict what will happen next.</p>
 <h3>Draw and play</h3><p>Drag any point that has a colored halo, or select it and use the arrow keys. Hold Shift for larger steps. In Triangles, choose Draw triangle and place three corners on the board.</p>
 <h3>Solve equations</h3><p>In Equations, choose one, two or three variables. Drag a line or a curve, or click an equation and type your own: x^2 gives you x². Press Enter or Solve it, and stop or go back whenever you like.</p>
-<h3>Type a function</h3><p>In Functions, Limits and Calculus, type any function of x, such as x^3 − 2x or sin(x)/x. In Limits and Calculus, the letters a, b, c and k get sliders. The small arrow has examples, and in Sums also tables of measurements. A jump is step(x), which is 0 before 0 and 1 from 0 on.</p>
+<h3>Type a function</h3><p>In Functions, Limits and Calculus, type any function of x, such as x^3 − 2x or sin(x)/x. In Limits and Calculus, the letters a, b, c and k get sliders. The small arrow has examples, and in Sums also tables of measurements. A jump is step(x), which is 0 before 0 and 1 from 0 on. In Motion, the variable is the time t.</p>
 <h3>Move a graph</h3><p>In Functions, guess first: where does the graph of f(x − 3) stand? Then the film moves the points of f. Drag the two orange points or use the four numbers a, b, c and d, and watch g(x) = a·f(b(x − c)) + d. Try to cover the dotted curve.</p>
 <h3>Find a limit</h3><p>In Limits, guess first: which height is the curve heading for? Then the film shows it. The tabs go close to one place, look at rules for two functions, and go far out to infinity. The last one solves a limit line by line.</p>
+<h3>Drive a car</h3><p>In Calculus, open Motion. Guess first, then press Drive: a car drives on a straight road, and the graphs of its position, velocity and acceleration draw themselves. Drag the orange handle to any time. Type v(t) lets you type the velocity and the position at the start.</p>
 <h3>Unroll a circle</h3><p>In Circle, take the orange handle and roll the circle along the line. The three tabs find the number π, the way around a circle, and its area. In the last one, the slider Open takes the circle apart. More slices make the picture more exact.</p>
 <h3>Turn an angle</h3><p>In Trigonometry, the tab Unit circle has a field for the angle: type π/3, 60° or 1.5, or drag the orange point around the circle. Radians and Degrees change how angles are written. Special angles marks the angles whose sine and cosine people learn by heart.</p>
 <h3>Slice and peel</h3><p>In Sphere, drag the orange handle to change the radius of the ball, or type it. Drag the picture to turn it, or use the round arrow in its corner. Volume cuts the ball into coins, and Skin peels it. The list of examples has real balls, from a marble to the Moon.</p>
@@ -127,6 +128,6 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
   </div>
 </template>
 
-<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle','near','laws','far','steps','slope','sums','accumulate','calculator','move','trig','radian','unroll','around','inside','coins','peel','turn','down'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
+<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle','near','laws','far','steps','slope','motion','sums','accumulate','calculator','move','trig','radian','unroll','around','inside','coins','peel','turn','down'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
 <script>import './app.js'</script>
 </body></html>
