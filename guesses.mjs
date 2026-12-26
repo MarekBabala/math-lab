@@ -771,17 +771,14 @@ export const motion = {
   cubic: {
     says: 'When does the car turn around?',
     chips: [
+      ['t = 1', 'It turns again at t = 3: v = 3(t − 1)(t − 3) changes sign there, and s falls from 4 to 0.'],
       [
-        'only at t = 1',
-        'It turns again at t = 3: v = 3(t − 1)(t − 3) changes sign there, and s falls from 4 to 0.',
-      ],
-      [
-        't = 1 and t = 3',
+        't = 1 and 3',
         'v = 3(t − 1)(t − 3) changes sign at both. s climbs to 4, falls back to 0, and then climbs again.',
         true,
       ],
       [
-        't = 0 and t = 3',
+        't = 0 and 3',
         's = 0 at both, so the car is on the start line there. But v(0) = 9, so it does not turn.',
       ],
       ['never', 'From t = 1 to t = 3, s falls from 4 to 0: the car drives backwards for a while.'],
@@ -818,17 +815,14 @@ export const motion = {
   decay: {
     says: 'Does the car ever drive backwards?',
     chips: [
-      [
-        'never',
-        's stays above 0, but v = (1 − t)·e^(−t) is negative after t = 1: s falls from 0.37 to 0.01.',
-      ],
+      ['never', 's stays above 0, but v is negative after t = 1: s falls from 0.37 to 0.01.'],
       [
         'after t = 1',
         'v = (1 − t)·e^(−t) is positive until t = 1 and negative after it: s falls from 0.37 to 0.01.',
         true,
       ],
-      ['from the start', 'v(0) = 1 is positive, so the car first drives forwards. It turns around at t = 1.'],
-      ['it only slows', 'After t = 1, v is negative: v(2) = −0.14. That is backwards, not just slower.'],
+      ['at the start', 'v(0) = 1 is positive, so the car first drives forwards. It turns around at t = 1.'],
+      ['only slows', 'After t = 1, v is negative: v(2) = −0.14. That is backwards, not just slower.'],
     ],
   },
   throw: {
@@ -850,7 +844,11 @@ export const motion = {
       ['0 m/s', 'The car turns around, but v jumps from −1 to 1. On the way it never takes the value 0.'],
       ['1 m/s', 'That is v after t = 2. Before t = 2, v = −1: the two sides disagree.'],
       ['−1 m/s', 'That is v before t = 2. After t = 2, v = 1: the two sides disagree.'],
-      ['none', 's = |t − 2| has a corner at t = 2: the slope is −1 on the left and 1 on the right.', true],
+      [
+        'does not exist',
+        's = |t − 2| has a corner at t = 2: the slope is −1 on the left and 1 on the right.',
+        true,
+      ],
     ],
   },
   still: {

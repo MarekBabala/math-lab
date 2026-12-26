@@ -5,7 +5,7 @@
 import { clamp, ease } from './paper.js'
 import { derive, compile } from './functions.mjs'
 import { poles, gaps, gauss, trace } from './numeric.mjs'
-import { events, legs } from './motion.mjs'
+import { events, legs, crowded } from './motion.mjs'
 import { known, now, settled, stamp, formula, heights, nice } from './calculus.js'
 
 const { abs, max, min } = Math,
@@ -61,6 +61,8 @@ export function problemOf(s) {
   if (jumps.length) return `The car cannot be there: s(t) jumps at t = ${time(jumps)}.`
   if (fast.length)
     return `The car cannot be there: its velocity shoots up or down without end at t = ${time(fast)}.`
+  if (crowded(s.typing === 'velocity' ? f : first, s.from, s.to))
+    return 'The car changes direction too often to follow. Make the drive shorter.'
   return ''
 }
 
@@ -94,7 +96,7 @@ export function model(s) {
     const span = heights(f, s.from, s.to)
     m.span = { pos: span, vel: span, acc: span }
   } else {
-    m.list = events(vel, acc, s.from, s.to)
+    m.list = events(vel, s.from, s.to)
     m.legs = legs(pos, m.list, s.from, s.to)
     m.span = {
       pos: heights(pos, s.from, s.to, { floor: false }),
