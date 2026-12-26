@@ -763,8 +763,14 @@ export function bindField(s, id, value, use, { most, read = (text) => numberOf(t
   input.show = value
 }
 // A dial has a slider and a field. Its slider can have its own scale.
-export function bindDial(s, id, value, use, { scale = (n) => n, back = (n) => n, text = show, most } = {}) {
-  bindField(s, id + '-text', () => text(value()), use, { most })
+export function bindDial(
+  s,
+  id,
+  value,
+  use,
+  { scale = (n) => n, back = (n) => n, text = show, most, read } = {},
+) {
+  bindField(s, id + '-text', () => text(value()), use, { most, read })
   const input = $('#' + id)
   input.oninput = () => use(back(+input.value))
   input.place = () => scale(value())

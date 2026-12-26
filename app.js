@@ -13,6 +13,7 @@ import { openFar, drawFar, farCode } from './far.js'
 import { openBoard, drawBoard, boardCode } from './board.js'
 import { start as calculusStart } from './calculus.js'
 import { start as functionsStart, openMove, drawMove, moveCode } from './move.js'
+import { start as growthStart, openGrowth, drawGrowth, growthCode } from './growth.js'
 import { start as circleStart } from './pie.js'
 import { start as unrollStart, openUnroll, drawUnroll, unrollCode } from './unroll.js'
 import { start as aroundStart, openAround, drawAround, aroundCode } from './around.js'
@@ -227,11 +228,14 @@ const modules = {
     ],
   },
   functions: {
-    heading: 'Move and stretch any graph',
+    heading: 'Move, stretch and grow any graph',
     description:
-      'Type any function. Then move it, stretch it and flip it, and see what happens to its points, its slope and its area.',
-    start: functionsStart,
-    parts: [{ id: '', name: 'Move a graph', icon: 'move', open: openMove, draw: drawMove, code: moveCode }],
+      'Type any function. Move it, stretch it and flip it. Then watch money grow and squeeze the axis to a line.',
+    start: { ...functionsStart, ...growthStart },
+    parts: [
+      { id: '', name: 'Move a graph', icon: 'move', open: openMove, draw: drawMove, code: moveCode },
+      { id: 'growth', name: 'Growth', icon: 'growth', open: openGrowth, draw: drawGrowth, code: growthCode },
+    ],
   },
   limits: {
     heading: 'Limits',

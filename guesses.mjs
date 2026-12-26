@@ -895,3 +895,54 @@ export const motion = {
     ],
   },
 }
+
+// Growth. Every wrong answer is a typical mistake, and what it says can be checked with a calculator. `second` is
+// about a bank that pays every second (31,536,000 times in a year), `squeeze` about the squeezed axis, and `halves` about
+// a medicine that halves every hour.
+export const growth = {
+  second: [
+    [
+      '$2',
+      'That is once a year. Every payment also earns interest on the payments before it, so $2 is too little.',
+    ],
+    [
+      '$2.72',
+      'Every month gives $2.61 and every day $2.71. Every second gives $2.71828, and it never passes e = 2.718…',
+      true,
+    ],
+    [
+      '$3',
+      'Every day gives $2.71, every second $2.71828. It settles near 2.718 and never passes it, so $3 is too much.',
+    ],
+    [
+      'no limit',
+      'Each of the 31,536,000 payments is only 0.0000032% of the balance. Together they stop at $2.718…',
+    ],
+  ],
+  squeeze: [
+    ['steeper', 'Squeezing pulls the tall part in: the dot at height 64 comes down to 5.16 when p = 0.'],
+    [
+      'a line',
+      'At p = 0 the dots sit at 1, 1.69, 2.39, 3.08 … Each step adds the same 0.69, which is ln 2.',
+      true,
+    ],
+    ['bends down', 'That needs steps that get smaller. Here every step adds the same 0.69 at p = 0.'],
+    ['upside down', 'Squeezing never turns a height around: 64 stays above 32, and the curve still climbs.'],
+  ],
+  halves: [
+    ['3', 'After 3 hours 1/8 = 12.5% is left. That is still more than 10%, so one more halving is needed.'],
+    [
+      '4',
+      '1/16 = 6.25% is less than 10%. It is exactly 10% after log₂ 10 ≈ 3.32 halvings, so 4 whole hours.',
+      true,
+    ],
+    [
+      '9',
+      'That takes 10% as the loss every hour. A halving takes half, so after 9 hours only 1/512 is left.',
+    ],
+    [
+      '10',
+      '10 is the percent, not the hours. After 10 hours only 1/1024 is left. Less than 10% needs only 4.',
+    ],
+  ],
+}
