@@ -1222,6 +1222,10 @@ test('on a phone the card takes the place of the small axis of a product, and th
     assert.ok(!handles[0].hidden)
     film(1)
     assert.ok(handles[0].hidden, 'no hand on the card')
+    // a hand on the slider in the middle of the film: the tip does not point at a hand that is gone
+    film(0.5)
+    type('#x-text', '2.5')
+    assert.ok(handles[0].hidden)
     assert.equal(words('#tip'), 'Move x with the slider')
     film(0)
     assert.ok(!handles[0].hidden)
