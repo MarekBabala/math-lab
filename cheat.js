@@ -156,6 +156,13 @@ function pieces(s) {
       }
     },
     reveal: (s) => Object.assign(s, { glide: 0, honest: 0, spot: 0.5 }),
+    // Another answer is checked in the picture as well. A film that is past the middle of the check goes back to its
+    // start, and one that was taken back to the beginning plays from there, with whole pieces.
+    again(s) {
+      if (marked(s) < 0) return null
+      if (!s.t) return (this.reveal(s), 0)
+      return s.t > (pieceStops[1] + pieceStops[2]) / 2 ? pieceStops[1] : null
+    },
     tasks: pieceTasks,
   }
 }

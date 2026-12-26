@@ -71,9 +71,12 @@ export const stairFilm = (s) => stairLook(s, !locked(s))
 // The question that stands, if it is one of the tab's own: what has been guessed, or −1
 const guess = (s, key) => (s.ask === key ? choice(s) : -1)
 // The answers about a size (a gap, an overlap, it fits, a gap of 2) are checked with the marks of the answers for the
-// square of 8 (weights, count, line, sum), so that every size has four different pictures: a gap with the line, an
-// overlap with the count, "it fits" with the sum, and a gap of 2 with the weights.
-export const marked = (s) => (s.ask === 'size' ? ([2, 1, 3, 0][guess(s, 'size')] ?? -1) : guess(s, 'where'))
+// square of 8 (weights, count, line, sum), so that every size has four different pictures: a gap with the line, "it fits"
+// with the sum. The count shows the difference of 1. It belongs to the overlap where there is one, else to a gap of 2.
+export const marked = (s) =>
+  s.ask === 'size'
+    ? ((excess(s.side) < 0 ? [2, 1, 3, 0] : [2, 0, 3, 1])[guess(s, 'size')] ?? -1)
+    : guess(s, 'where')
 // The number of the question about a stair at 45° stays a secret until somebody has chosen, even at the end of a film.
 export const secret = (s) => s.ask === 'step' && guess(s, 'step') < 0
 // How wide the sliver is at the share f of the line, as people read it
@@ -271,13 +274,54 @@ function checking(v, parts, where, picked, n, p) {
     show(`${n * n}${word}`, ghost)
     show(`${(n + p) * p}${word}`, at((2 * n + p) / 2, (n + p) / 2))
   } else if (picked === 0) {
-    // Every piece keeps its weight: "12 = 12". Where that is too wide for the narrowest piece, the weight alone is shown.
-    const breadth = ({ points }) => max(...points.map(([x]) => x)) - min(...points.map(([x]) => x)),
-      weights = parts.map((q) => area(q.from)),
-      both =
-        max(...weights.map((a) => textWidth(`${a} = ${a}`, { size: 15 }))) < min(...where.map(breadth)) - 20
-    weights.forEach((a, i) => show(both ? `${a} = ${a}` : `${a}`, where[i].centre))
-  } else if (picked !== 2) show(`${parts.map((q) => area(q.from)).join(' + ')} = ${n * n}`, ghost)
+    // Every piece keeps its weight: "12 = 12". Where that does not fit inside every piece, with room for the pencil line,
+    // the weight alone is shown, and a weight that has no room at all in its piece is not shown.
+    const weights = parts.map((q) => area(q.from)),
+      air = max(4, pencil(n, view.scale[0]) / 2 + 3),
+      options = [(a) => `${a} = ${a}`, String].map((label) => [
+        label,
+        where.map((piece, i) => room(piece, textWidth(label(weights[i]), { size: 15 }), air)),
+      ]),
+      [label, places] = options.find(([, list]) => list.every(Boolean)) ?? options[1]
+    places.forEach((place, i) => place && show(label(weights[i]), place))
+  } else if (picked !== 2) {
+    // The pieces add up to the square. The sum stands in the dashed square above the rectangle. Where it is wider than
+    // that, it breaks after the second plus, and where that is still too wide, it keeps what it adds up to.
+    const sums = parts.map((q) => area(q.from)),
+      options = [
+        [`${sums.join(' + ')} = ${n * n}`],
+        [`${sums.slice(0, 2).join(' + ')} +`, `${sums.slice(2).join(' + ')} = ${n * n}`],
+        [`= ${n * n}`],
+      ],
+      lines =
+        options.find((list) =>
+          list.every((string) => textWidth(string, { size: 15 }) < n * view.scale[0] - 16),
+        ) ?? options[2]
+    lines.forEach((string, i) => show(string, [ghost[0], ghost[1] + (i - (lines.length - 1) / 2) * 22]))
+  }
+}
+// The place nearest to the middle of a convex piece where a text of this width, 16 high and with `air` round it lies
+// inside the piece, or nothing. The middle is tried first, and then the places of a fine grid, the nearest first. The
+// text is inside if the four corners of its box lie on the same side of every edge of the piece.
+function room({ points, centre }, wide, air) {
+  const [xs, ys] = [0, 1].map((c) => points.map((q) => q[c])),
+    [x0, y0] = [min(...xs), min(...ys)],
+    grid = Array.from({ length: 256 }, (_, i) => [
+      x0 + ((i % 16) + 0.5) * ((max(...xs) - x0) / 16),
+      y0 + (Math.floor(i / 16) + 0.5) * ((max(...ys) - y0) / 16),
+    ]).sort((a, b) => hypot(a[0] - centre[0], a[1] - centre[1]) - hypot(b[0] - centre[0], b[1] - centre[1])),
+    side = (p, [ax, ay], [bx, by]) => (bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax),
+    holds = ([x, y]) => {
+      const edges = points.map((a, i) =>
+        [-1, 1].flatMap((u) =>
+          [-1, 1].map((v) =>
+            side([x + u * (wide / 2 + air), y + v * (8 + air)], a, points[(i + 1) % points.length]),
+          ),
+        ),
+      )
+      return edges.every((e) => e.every((d) => d > 0)) || edges.every((e) => e.every((d) => d < 0))
+    }
+  return [centre, ...grid].find(holds)
 }
 // The lens on the line from corner to corner
 function lensOf(s, v, n, [pa, pc], kind, picked) {
@@ -496,8 +540,8 @@ export function drawStairs(s) {
       ]),
     )
   }
-  if (guess(s, 'circle') >= 0) ring(shown(1), guess(s, 'circle'), [cx, cy], rr)
-  if (guess(s, 'area') >= 0) areaRing(shown(1), guess(s, 'area'), [cx, cy], rr)
+  if (guess(s, 'circle') >= 0) ring(shown(1), guess(s, 'circle'), [cx, cy], rr, P)
+  if (guess(s, 'area') >= 0) areaRing(shown(1), guess(s, 'area'), [cx, cy], rr, P)
   // The three lengths stand below the picture, each at its own place, so that nothing moves when the next one comes.
   const slot = min(125, W / 3),
     base = at(0, -0.5)[1]
@@ -525,23 +569,25 @@ function ruler(through, N, a, ratio) {
   line(start, [start[0] + dx * long * ratio, start[1] + dy * long * ratio], gray, 2.4, { dash: [6, 5] })
 }
 // The area of a circle that a guess has in mind, as a dashed circle
-function areaRing(alpha, picked, [cx, cy], rr) {
-  const A = guessed.area[picked]
+function areaRing(alpha, picked, [cx, cy], rr, handle) {
+  const A = guessed.area[picked],
+    radius = rr * sqrt((4 * A) / PI)
   if (A)
-    fade(alpha, () =>
+    fade(alpha, () => {
       path(
         Array.from({ length: 90 }, (_, i) => [
-          cx + rr * sqrt((4 * A) / PI) * sin((2 * PI * i) / 89),
-          cy - rr * sqrt((4 * A) / PI) * cos((2 * PI * i) / 89),
+          cx + radius * sin((2 * PI * i) / 89),
+          cy - radius * cos((2 * PI * i) / 89),
         ]),
         gray,
         2.2,
         { dash: [6, 5] },
-      ),
-    )
+      )
+      named(bank.area[picked][0], [cx, cy], rr, max(rr, radius), handle)
+    })
 }
 // The ring that a guess makes: its length wound round the inside of the circle, starting at the top
-function ring(alpha, picked, [cx, cy], rr) {
+function ring(alpha, picked, [cx, cy], rr, handle) {
   const L = guessed.circle[picked]
   fade(alpha, () => {
     const turn = 2 * L
@@ -558,13 +604,27 @@ function ring(alpha, picked, [cx, cy], rr) {
         { dash: [6, 5] },
       )
     }
-    // Its name stands above the square round the circle, where no line is, on the side that the lens does not use.
-    const name = cy - rr - 22
-    label(`Your guess: ${bank.circle[picked][0]}`, gray, [
-      [cx - rr, name, 'left'],
-      [8, name, 'left'],
-    ])
+    named(bank.circle[picked][0], [cx, cy], rr, rr, handle)
   })
+}
+// The name of a guess stands above the square round the circle, or above its ring where that is larger, where no line
+// is, on the side that the lens does not use. It touches neither the ring nor the handle of the lens, and it cannot rise
+// above the buttons. On a small paper where the ring is too high for "Your guess: on 1", the name is "on 1".
+function named(guess, [cx, cy], rr, top, [px, py]) {
+  const name = max(cy - top - 22, margins.top - (narrow() ? 0 : 12)),
+    clear = (x, wide) =>
+      x >= 8 &&
+      x + wide <= W - 8 &&
+      hypot(max(x - cx, 0, cx - x - wide), max(name - 14 - cy, 0, cy - name - 14)) > top + 2 &&
+      !(x < px + 13 && x + wide > px - 13 && name - 14 < py + 13 && name + 14 > py - 13),
+    [string, places] = [`Your guess: ${guess}`, guess]
+      .map((s) => [s, [cx - rr, 8].filter((x) => clear(x, tagWidth(s)))])
+      .find(([, list]) => list.length) ?? [guess, [8]]
+  label(
+    string,
+    gray,
+    places.map((x) => [x, name, 'left']),
+  )
 }
 // The area that the staircase has too much, between it and the circle
 function areaBand(fold) {

@@ -2964,16 +2964,31 @@ dialog h3 {
 }
 /* Proofs: the four answers stand two and two, so that the question has the room of its text and the bar keeps its height
    whatever the answer says. On a laptop they stand to the right of the text, on a phone below it, and on an upright
-   tablet the text has room for the two lines of a question. */
-@media (min-width: 1001px) {
+   tablet the text has room for the two lines of a question. The last question of a picture has no answers, and its bar
+   keeps the height that it had with them, so that the paper does not grow when somebody goes on. In a narrower window,
+   the bar always has room for a text of three lines. */
+@media (min-width: 1001px), (min-width: 761px) and (max-height: 799px) {
   #content:has([data-rule='pieces']) .chips {
     display: grid;
     grid-template-columns: 1fr 1fr;
+  }
+  #content:has([data-rule='pieces']) .challenge-actions:has(.chips[hidden]) {
+    min-height: 86px;
+  }
+}
+@media (min-width: 1001px) and (max-width: 1200px),
+  (min-width: 761px) and (max-width: 1200px) and (max-height: 799px) {
+  #content:has([data-rule='pieces']) .mission {
+    min-height: 104px;
   }
 }
 @media (min-width: 761px) and (max-width: 1000px) and (min-height: 800px) {
   #content:has([data-rule='pieces']) .mission:has(.chips:not([hidden])) > div:nth-child(2) {
     min-height: 64px;
+  }
+  #content:has([data-rule='pieces']) .mission:has(.chips[hidden]) {
+    min-height: 130px;
+    margin-top: 12px;
   }
 }
 @media (max-width: 760px) {

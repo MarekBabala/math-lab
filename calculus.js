@@ -446,6 +446,8 @@ function another(s, special) {
   asked = special ?? unheard(s)[0] ?? list.find((task) => !solved(s, task)) ?? list[0] ?? tab.tasks[0]
   heard.add(asked)
   asked.start?.(s)
+  // A question that puts the picture back at the beginning of its film takes the place of a film that still runs.
+  if (goal !== null && !s.t) stop(s, 0)
 }
 // The questions after this one that nobody has heard yet. Where every question starts `fresh`,
 // they lead from one example to the next one.
@@ -488,6 +490,9 @@ export const choice = (s) => (ahead(() => chosen(s)) ? picked.i : -1),
 function pick(s, i) {
   const first = !ahead(() => chosen(s))
   picked = { about: ahead(() => about(s)), i }
+  // A later answer can need the film to run back to where the answers are checked. Without movement, it stays.
+  const back = first || calm.matches ? null : (tab.again?.(s) ?? null)
+  if (back !== null) return play(s, tab.film(s).end, back)
   if (!first || playing()) return update(s)
   // The film shows why, and a part can start it from a clean sheet.
   stop(s, 0)
@@ -685,13 +690,19 @@ function adopt(s, change) {
   goal = null
   s.t = 0
 }
-function play(s, until = tab.film(s).end) {
+function play(s, until = tab.film(s).end, back = s.t) {
   share = grown = 1
   if (calm.matches) return rest(s, until)
   goal = until
+  const from = s.t
+  let gone = 0
   move((ms) => {
-    s.t = min(goal, s.t + ms / 1000)
-    const done = s.t === goal
+    // A film that has to go back runs back to `back` in a moment, and then plays on from there.
+    // The first picture can come after 0 milliseconds, so a film at its end is not over while it still has to go back.
+    const returning = back < from && gone < 900
+    if (returning) s.t = from + (back - from) * ease((gone += ms), 0, 900)
+    else s.t = min(goal, s.t + ms / 1000)
+    const done = !returning && s.t === goal
     if (done) goal = null
     update(s)
     return done
