@@ -3068,3 +3068,45 @@ dialog h3 {
 .stage:has(#numbers.sine) .kind.level {
   min-height: calc(14px + 2lh);
 }
+
+/* Circle, Angles in a circle: the three places of the center in one row, and a caption that has room for two lines at every
+   width, so that the drawing keeps its size while the film runs. */
+.cases {
+  display: flex;
+  gap: 6px;
+}
+.stage:has(#numbers.angles) .kind.level {
+  min-height: calc(14px + 2lh);
+}
+
+/* Circle has five tabs, and the name of the last one is long. In a window that is a little narrower than the tabs, the gaps get
+   smaller. On a small tablet the icons go, as they do on a phone, so that every name fits. */
+@media (min-width: 761px) and (max-width: 900px) {
+  #content[data-lesson='circle'] .tabs {
+    gap: 16px;
+  }
+}
+@media (min-width: 481px) and (max-width: 600px) {
+  #content[data-lesson='circle'] .tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #content[data-lesson='circle'] .tabs button {
+    flex: none;
+  }
+  #content[data-lesson='circle'] .tabs svg {
+    display: none;
+  }
+}
+/* In a phone window the five tabs are wider than the bar, so it scrolls. Its right end fades out, so that a name that is cut off
+   looks like what it is, and an empty space after the last tab lets it come out of the fade. */
+@media (max-width: 464px) {
+  #content[data-lesson='circle'] .tabs {
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+  }
+  #content[data-lesson='circle'] .tabs:after {
+    content: '';
+    flex: none;
+    width: 24px;
+  }
+}
