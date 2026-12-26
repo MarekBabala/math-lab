@@ -967,3 +967,217 @@ test('for a minus, x² and the strips have places of their own, and the words ab
   const hint = placed.find(({ text }) => /b = −6/.test(text))
   assert.ok(hint.x > px + x * u, `${hint.x} is inside the square, which ends at ${px + x * u}`)
 })
+
+// A card on its own: what the pen wrote in the last pictures, once for each place
+const once = (list) => [...new Map(list.map((q) => [`${q.text}|${q.x}|${q.y}|${q.font}`, q])).values()]
+const gap = (p, q) => Math.max(q[0] - p[2], p[0] - q[2], q[1] - p[3], p[1] - q[3])
+
+test('the words of the parabola card never touch each other, the curve, a dot or a letter, and the lowest point keeps its place', () => {
+  const kinds = [
+    [1, 6, 5],
+    [1, -2, -3],
+    [1, 10, -39],
+    [2, 12, 5],
+    [1, 2, 5],
+    [1, 6, 9],
+    [1, 0, 4],
+    [-1, 6, 5],
+    [1, 12, 5],
+    [0.25, 12, 3],
+    // the lowest point close to the axis: the roots, the half widths and the lowest point crowd each other
+    [1, 6, 8.5],
+    [1, 6, 8.95],
+    [1, -6, 8.75],
+    [2, 6, 4.25],
+    [0.5, 2, 1],
+    [-1, -6, -8.75],
+    [3, 10, 7.5],
+    [1, 7.5, 1],
+  ]
+  let words = 0
+  for (const [width, height] of [
+    [360, 458],
+    [330, 423],
+    [382, 484],
+    [639, 498],
+    [400, 669],
+  ])
+    for (const [a, b, c] of kinds) {
+      open('square', { a, b, c, own: true, hinted: true, ask: '' })
+      size(width, height)
+      const p = plan(s),
+        m = model(s),
+        low = {}
+      for (const [name, t] of [
+        ['before', p.start.roots + 0.02],
+        ['after', p.start.roots + 0.95 * p.len.roots],
+      ]) {
+        placed.length = 0
+        film(t / p.end)
+        wait(80)
+        const [left, top, wide, high] = where.box,
+          shown = once(placed).filter(
+            (q) =>
+              q.alpha > 0.3 && q.x > left - 50 && q.x < left + wide + 50 && q.y > top && q.y < top + high,
+          ),
+          // a pill has its text 9 pixels from its left edge, and is 28 pixels high, a text of the test page 8 pixels a letter
+          boxes = shown
+            .filter((q) => /^(700 15|760 15|700 14)px/.test(q.font))
+            .map((q) => {
+              const wide = 8 * q.text.length
+              return q.font.startsWith('700 15')
+                ? { text: q.text, box: [q.x - 9, q.y - 15, q.x - 9 + wide + 18, q.y + 13] }
+                : { text: q.text, box: [q.x - wide / 2, q.y - 8, q.x + wide / 2, q.y + 8] }
+            }),
+          [vx, vy] = where.at(-Number(m.h), Number(m.k)),
+          dots = [[vx, vy, 14]].concat(
+            name === 'after' && m.kind === 'two'
+              ? [-1, 1].map((way) => [...where.at(-Number(m.h) + way * m.r.value, 0), 9])
+              : [],
+          ),
+          // the curve, a point for every two pixels
+          curve = Array.from({ length: Math.floor(wide / 2) }, (_, i) => {
+            const [wx] = where.to(left + 2 * i, 0)
+            return where.at(wx, Number(m.A) * (wx + Number(m.h)) ** 2 + Number(m.k))
+          }).filter(([, y]) => y > top && y < top + high),
+          here = `${a} ${b} ${c} on ${width}, ${name}`
+        words += boxes.length
+        for (const [i, { text, box }] of boxes.entries()) {
+          assert.ok(
+            box[0] >= left && box[2] <= left + wide && box[1] >= top && box[3] <= top + high,
+            `${here}: "${text}" is not in the card`,
+          )
+          for (const other of boxes.slice(i + 1))
+            assert.ok(gap(box, other.box) >= 1.5, `${here}: "${text}" touches "${other.text}"`)
+          for (const [dx, dy, r] of dots)
+            assert.ok(gap(box, [dx - r, dy - r, dx + r, dy + r]) >= 1.5, `${here}: "${text}" touches a dot`)
+          for (const [cx, cy] of curve)
+            assert.ok(
+              !(cx > box[0] - 2.5 && cx < box[2] + 2.5 && cy > box[1] - 2.5 && cy < box[3] + 2.5),
+              `${here}: "${text}" touches the curve at ${cx}, ${cy}`,
+            )
+        }
+        low[name] = boxes.find(({ text }) => text.startsWith('('))?.box
+      }
+      assert.ok(low.after, `${a} ${b} ${c} on ${width}: the lowest point has its words`)
+      assert.deepEqual(
+        low.before,
+        low.after,
+        `${a} ${b} ${c} on ${width}: the words of the lowest point move`,
+      )
+    }
+  assert.ok(words > 400, 'the words were there to be seen: ' + words)
+})
+
+test('the number that the corner turns into rises from below into its empty place, and nothing else in the slip moves', () => {
+  for (const [width, height] of [
+    [800, 520],
+    [358, 560],
+  ]) {
+    open('square', { a: 1, b: 6, c: 5, own: true, hinted: true, ask: '' })
+    size(width, height)
+    const p = plan(s),
+      slip = (share) => {
+        placed.length = 0
+        film((p.start.out + share * p.len.out) / p.end)
+        wait(80)
+        return once(placed).filter(({ font, alpha }) => font.startsWith('720') && alpha > 0.02)
+      },
+      // the corner is out and its number has landed, and the line has not yet become the next one
+      end = slip(0.62),
+      final = end.find(({ text }) => text === ' − 9')
+    assert.ok(final, `${width}: the number is in the line`)
+    for (const share of [0.4, 0.44, 0.48, 0.52]) {
+      const now = slip(share)
+      assert.ok(!now.some(({ text }) => /^[−+]9$/.test(text)), `${width}: a copy of the number flies across`)
+      const number = now.find(({ text }) => text === ' − 9')
+      assert.equal(number.x, final.x, `${width} at ${share}: the number moves sideways`)
+      assert.ok(
+        number.y >= final.y && number.y - final.y <= 28,
+        `${width} at ${share}: it comes from below, ${number.y - final.y}`,
+      )
+      // Every other piece of the line is where it will stay
+      for (const piece of now.filter(({ text }) => text !== ' − 9')) {
+        const stays = end.find(({ text }) => text === piece.text)
+        assert.ok(
+          stays && stays.x === piece.x && stays.y === piece.y,
+          `${width} at ${share}: "${piece.text}" moves`,
+        )
+      }
+    }
+    // It is on its way at the start and in place at the end
+    assert.ok(slip(0.42).find(({ text }) => text === ' − 9').y - final.y > 3)
+    assert.equal(slip(0.56).find(({ text }) => text === ' − 9').y, final.y)
+  }
+})
+
+test('at rest the figure is as large as the paper allows and in the middle, and the camera glides when the film starts', () => {
+  for (const [width, height] of [
+    [800, 520],
+    [639, 498],
+    [358, 560],
+  ]) {
+    open('square', { a: 1, b: 6, c: 5, own: true, hinted: true, ask: '' })
+    size(width, height)
+    film(0)
+    wait(80)
+    // the paper gets a new view with every picture
+    const { margins } = paper,
+      x = side(s, model(s).h),
+      figure = [paper.view.sx(0), paper.view.sx(x + 3)],
+      // what the paper allows: below the slip of paper and above the caption, with 30 pixels for the words under the figure, and
+      // between the sides with a unit and a half of air
+      allowed = Math.min(
+        height - margins.bottom - (margins.top + 20 + 18 + 8) - 30,
+        ((width - 2 * margins.side) * (x + 3)) / (x + 3 + 1.7),
+      ),
+      shown = paper.view.sy(0) - paper.view.sy(x + 3)
+    assert.ok(
+      shown >= 0.9 * allowed,
+      `${width}: the figure is ${Math.round(shown)} high, the paper allows ${Math.round(allowed)}`,
+    )
+    assert.ok(
+      Math.abs((figure[0] + figure[1]) / 2 - width / 2) < 8,
+      `${width}: the figure is not in the middle`,
+    )
+    // The camera opens up to the strip beside the square without a jump
+    const p = plan(s),
+      track = []
+    for (let i = 0; i <= 12; i++) {
+      film(((i / 12) * p.start.strip) / p.end)
+      wait(80)
+      track.push([paper.view.scale[0], paper.view.sx(0)])
+    }
+    for (let i = 1; i < track.length; i++) {
+      assert.ok(
+        Math.abs(track[i][0] - track[i - 1][0]) < 0.08 * track[0][0],
+        `${width}: the scale jumps at step ${i}`,
+      )
+      assert.ok(
+        Math.abs(track[i][1] - track[i - 1][1]) < 0.05 * width,
+        `${width}: the figure jumps at step ${i}`,
+      )
+    }
+    assert.ok(track.at(-1)[0] < track[0][0], `${width}: the camera has opened up for the strip`)
+    assert.ok(paper.view.sx(x + 6) < width - 8, `${width}: the strip beside the square is on the paper`)
+  }
+})
+
+test('the hint at the strip stays on the paper where the figure fills it, and does not lie on a word of the picture', () => {
+  open('square', { a: 1, b: 12, c: 5, own: true, ask: '' })
+  size(358, 560)
+  placed.length = 0
+  film(0)
+  wait(80)
+  const hint = once(placed).find(({ text }) => /b = 12/.test(text)),
+    left = hint.x - 9,
+    right = left + 8 * hint.text.length + 18
+  assert.ok(left >= 8 && right <= 358 - 8, `the hint is at ${left}..${right}`)
+  for (const word of once(placed).filter(({ font, alpha }) => font.startsWith('760') && alpha > 0.3)) {
+    const wide = 4 * word.text.length
+    assert.ok(
+      word.x + wide < left || word.x - wide > right || word.y + 8 < hint.y - 15 || word.y - 8 > hint.y + 13,
+      `the hint lies on "${word.text}"`,
+    )
+  }
+})
