@@ -105,10 +105,11 @@ function bind(s) {
       },
       { most: limits[id], text: field },
     )
-  // What the paper shows now is the most that a hand can ask for.
+  // What the paper shows now is the most that a hand can ask for. The picture at rest is x + h wide, and the film opens the paper
+  // wider by itself.
   const seen = (extra) => view.ix(where.end - margins.side) - extra,
     keep = (x) =>
-      clamp(...reach(Number(model(s).h)), min(round(x * 2) / 2, seen(2 * max(Number(model(s).h), 0) + 0.3)))
+      clamp(...reach(Number(model(s).h)), min(round(x * 2) / 2, seen(max(Number(model(s).h), 0) + 0.3)))
   // The hand on the square: its side x. The hand on the strip: half of it, h, which sets b. The hand on the lowest point of
   // the parabola: the same one as in the first tab, which sets b and c and keeps a.
   const snap = (n) => round(n * 2) / 2,

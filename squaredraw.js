@@ -34,7 +34,7 @@ import {
   tag,
   fade,
 } from './paper.js'
-import { paper, fly, playing, choice } from './calculus.js'
+import { paper, playing, choice } from './calculus.js'
 import { look, script, side, say, coef, frac, decimal, guessOf } from './square.mjs'
 
 const { abs, min, max, sqrt, sin, cos, PI } = Math,
@@ -230,7 +230,7 @@ function figure(s, v, m, x, u, ask) {
       gap = textWidth(string, { size: 16, weight: 760 }) / 2 + 7,
       roomy = (r - l) / 2 > gap + 8,
       middle = (l + r) / 2
-    fade(whole * (1 - leave), () => {
+    fade(whole * (1 - ease(leave, 0, 0.3)), () => {
       for (const [from, to] of roomy
         ? [
             [l, middle - gap],
@@ -242,39 +242,190 @@ function figure(s, v, m, x, u, ask) {
       if (roomy) text(string, middle, top + 1, { size: 16, weight: 760 })
     })
   }
-  return { corner, edge: at(x + hw, x / 2), right: at(x + max(hw, guess ?? 0), x + hw / 2) }
+  return { edge: at(x + hw, x / 2), right: at(x + max(hw, guess ?? 0), x + hw / 2) }
 }
 
 // ── The parabola ────────────────────────────────────────────────────────────
 // It stands in a card beside the picture, or below it on a phone, with a window of its own that holds the lowest point, the
 // roots and the y-axis, so that nothing moves while the film plays. The window glides when a number changes, and stays
-// while a hand holds something.
+// while a hand holds something. Its height is counted in pixels: the lowest of the lowest point and the x-axis keeps 86 of
+// them free below it for two rows of words, and the curve is as bent as the rest of the card allows.
 let camera = null
+// On a phone the card has room for two rows of words below the lowest point and one above the x-axis.
+const gh = () => clamp(150, H * 0.34, 200)
 const boxOf = (room) => {
   const wide = !narrow(),
-    gw = 262,
-    gh = clamp(130, H * 0.3, 170)
+    gw = 262
   return wide
     ? [W - gw - 12 + (1 - room) * (gw + 20), margins.top + 56, gw, H - margins.bottom - margins.top - 62]
-    : [margins.side, H - margins.bottom - gh + (1 - room) * (gh + 20), W - 2 * margins.side, gh - 4]
+    : [margins.side, H - margins.bottom - gh() + (1 - room) * (gh() + 20), W - 2 * margins.side, gh() - 4]
 }
-const gh = () => clamp(130, H * 0.3, 170)
-function goalOf(m) {
+const innerOf = ([x, y, w, h]) => [x + 10, y + 12, w - 20, h - 26]
+function goalOf(m, box) {
+  const [a, h, k, n] = [m.A, m.h, m.k, m.m].map(Number),
+    R = max(abs(h) + 1.2, (m.r?.value ?? 0) + 1.2, 2.6),
+    [, top, wide, high] = innerOf(box),
+    sx = wide / (2 * R),
+    // From the lowest point up to the top of the card at the sides of the window, but not so steep that the x-axis, which is
+    // one row of words from the top, is out of reach.
+    bend = min((box[3] - 94) / (wide / 2) ** 2, n ? (box[3] - 116) / (abs(n) * sx * sx) : Infinity),
+    sy = (bend * sx * sx) / abs(a),
+    [low, edge] = a > 0 ? [min(0, k), box[1] + box[3] - 86] : [max(0, k), box[1] + 86],
+    ymax = low + (edge - top) / sy
+  return [-h - R, -h + R, ymax - high / sy, ymax]
+}
+// What the card says: the lowest point and the roots
+function says(m) {
+  const middle = m.h.times(frac(-1)),
+    roots = (way, i) =>
+      `x ${m.ends ? '=' : '≈'} ${m.ends ? say(m.ends[i]) : decimal(-Number(m.h) + way * m.r.value, 3)}`
+  return {
+    low: `(${say(middle)}, ${say(m.k)})`,
+    roots: m.kind === 'one' ? [`x = ${say(middle)}`] : m.kind === 'two' ? [-1, 1].map(roots) : [],
+  }
+}
+// Where the words of the card go. Every word takes the first of its places that touches nothing: not the curve, not a dot, not
+// another word, not the edge of the card. A word that finds no place stays away, unless it must be there. Nothing here depends
+// on how far the film has come, so nothing moves when the roots come. Down is the side that the parabola turns away from, and
+// the curve climbs from its lowest point as the square of the distance from the axis.
+function place(m, ask, box, inner, { gx, gy, sx, steep, yAxis }) {
   const [a, h, k] = [m.A, m.h, m.k].map(Number),
-    r = m.r?.value ?? 0,
-    R = max(abs(h) + 1.2, r + 1.2, 2.6),
-    reach = abs(a) * R * R,
-    [low, high] = [min(0, k, a > 0 ? k : k - reach), max(0, k, a > 0 ? k + reach : k)],
-    long = high - low
-  return [-h - R, -h + R, low - long * (a > 0 ? 0.3 : 0.12), high + long * (a > 0 ? 0.12 : 0.3)]
+    down = a > 0 ? 1 : -1,
+    [ax, zero, bottom] = [gx(-h), gy(0), gy(k)],
+    base = down > 0 ? max(zero, bottom) : min(zero, bottom),
+    said = says(m),
+    taken = [],
+    block = (x, y, r) => taken.push([x - r, y - r, x + r, y + r]),
+    onCurve = ([l, t, r, b]) => {
+      const [near, far] = [
+          l <= ax && ax <= r ? 0 : min(abs(l - ax), abs(r - ax)),
+          max(abs(l - ax), abs(r - ax)),
+        ],
+        [p, q] = [near, far].map((d) => bottom - down * steep * d * d)
+      return min(p, q) - 3 < b && t < max(p, q) + 3
+    },
+    inCard = ([l, t, r, b]) =>
+      l >= box[0] + 3 && r <= box[0] + box[2] - 3 && t >= box[1] + 3 && b <= box[1] + box[3] - 3,
+    // the first of the places where a word of this size touches nothing: a word stays in the card, even if its place is not
+    look = (wide, high, places) => {
+      const spots = places.map(([x, y]) => [
+          clamp(box[0] + 4.51 + wide / 2, x, box[0] + box[2] - 4.51 - wide / 2),
+          y,
+        ]),
+        boxes = spots.map(([x, y]) => [
+          x - wide / 2 - 1.5,
+          y - high / 2 - 1.5,
+          x + wide / 2 + 1.5,
+          y + high / 2 + 1.5,
+        ])
+      return {
+        spots,
+        boxes,
+        i: boxes.findIndex(
+          (b) =>
+            inCard(b) &&
+            !onCurve(b) &&
+            !taken.some((t) => b[0] < t[2] && t[0] < b[2] && b[1] < t[3] && t[1] < b[3]),
+        ),
+      }
+    },
+    put = (wide, high, places, must) => {
+      const { spots, boxes, i } = look(wide, high, places)
+      if (i < 0 && !must) return null
+      taken.push(boxes[max(0, i)])
+      return spots[max(0, i)]
+    },
+    // places in rows below a point (or above it, with a minus), a word at a time to each side
+    grid = (px, py, dxs, dys) => dys.flatMap((dy) => dxs.map((dx) => [px + dx, py + down * dy])),
+    // distances in steps of 4 pixels, so that a word goes no farther than it has to
+    rows = (from, to, step = 4) =>
+      Array.from(
+        { length: Math.floor(abs(to - from) / step) + 1 },
+        (_, i) => from + Math.sign(to - from) * step * i,
+      ),
+    wv = tagWidth(said.low),
+    reachPx = (m.r?.value ?? 0) * sx,
+    ends = [-1, 1].map((way) => ax + way * reachPx)
+  block(ax, bottom, 14)
+  if (m.kind === 'two') ends.forEach((px) => block(px, zero, 9))
+  const low = put(
+      wv,
+      28,
+      grid(
+        ax,
+        base,
+        [m.kind === 'none' ? -(wv / 2 + 8) : 0, 0, -(wv / 2 + 14), wv / 2 + 14],
+        [...rows(31, 71), ...rows(-31, -51)],
+      ),
+      true,
+    ),
+    roots = said.roots.map((string, i) => {
+      const way = m.kind === 'one' ? 0 : i ? 1 : -1,
+        w = tagWidth(string)
+      return put(
+        w,
+        28,
+        grid(ax + way * reachPx, zero, rows(way * (w / 2 + 10), -way * (w / 2 + 10), 8), [
+          ...rows(31, 75 + abs(base - zero)),
+          ...rows(-31, -51),
+        ]),
+        true,
+      )
+    }),
+    // The two half widths stand at the same height, in the middle of their arrows, or close to the axis where the arrows are short.
+    wide = textWidth(m.r?.text ?? '', { size: 15, weight: 760 }) + 4,
+    apart = max(reachPx / 2, wide / 2 + 3),
+    half = m.kind === 'two' && put(2 * apart + wide, 16, grid(ax, zero, [0], rows(-15, -47))),
+    // With no roots, the height of the lowest point above the axis
+    height = m.kind === 'none' && say(m.k.size),
+    spot =
+      height &&
+      put(
+        tagWidth(height),
+        28,
+        [
+          [ax + 16 + tagWidth(height) / 2, (zero + bottom) / 2],
+          ...grid(ax + 10 + tagWidth(height) / 2, zero, [0], rows(31, 75)),
+        ],
+        true,
+      ),
+    // A guess for the lowest point has its words under those of the lowest point, or else at the top of the card, as near to
+    // the place of the guess as there is room. Where there is little, it has no words but its own.
+    beside = Array.from({ length: 19 }, (_, i) => ((i + 1) >> 1) * 16 * (i % 2 ? 1 : -1)),
+    spare =
+      ask.at === undefined
+        ? []
+        : [
+            ...grid(gx(ask.at), base, beside, rows(31, 79)),
+            ...rows(box[1] + 18, box[1] + 110).flatMap((y) => beside.map((dx) => [gx(ask.at) + dx, y])),
+          ],
+    full = `Your guess: ${ask.label}`,
+    saying = ask.at !== undefined && (look(tagWidth(full), 28, spare).i >= 0 ? full : ask.label),
+    guess = saying && put(tagWidth(saying), 28, spare, true),
+    // The names of the axes come last, and are left out where the words have taken their room.
+    names = [
+      ['x', [[inner[0] + inner[2] - 6, zero]]],
+      ...(yAxis
+        ? [
+            [
+              'y',
+              [
+                [gx(0) + 12, inner[1] + 8],
+                [gx(0) - 12, inner[1] + 8],
+              ],
+            ],
+          ]
+        : []),
+    ].map(([name, spots]) => [name, put(10, 16, spots)])
+  return { ax, zero, bottom, ends, said, low, roots, half, apart, height, spot, saying, guess, names }
 }
 function graph(s, v, m, ask) {
-  const { room, fall, reach, pale } = v
+  const { room, fall, reach } = v
   if (room < 0.02) return where
   const [a, h, k] = [m.A, m.h, m.k].map(Number),
     box = boxOf(room),
-    inner = [box[0] + 10, box[1] + 12, box[2] - 20, box[3] - 26],
-    goal = goalOf(m)
+    inner = innerOf(box),
+    goal = goalOf(m, boxOf(1))
   // The window glides to where it belongs, and a film or a hand does not wait for it.
   if (!camera || v.film || calm.matches) camera = goal
   else if (!holding()) {
@@ -289,21 +440,19 @@ function graph(s, v, m, ask) {
     wx = (px) => x0 + ((px - inner[0]) / inner[2]) * (x1 - x0),
     wy = (py) => y0 + ((inner[1] + inner[3] - py) / inner[3]) * (y1 - y0)
   Object.assign(where, { box, to: (px, py) => [wx(px), wy(py)], at: (x, y) => [gx(x), gy(y)] })
-  // Every pill stays inside the card, and never lies across its border.
-  const pill = (string, px, py, color, align = 'center', spare) => {
-      const w = tagWidth(string),
-        from = px - w * { left: 0, center: 0.5, right: 1 }[align]
-      return tag(
-        string,
-        clamp(box[0] + 6, from, box[0] + box[2] - 6 - w),
-        clamp(box[1] + 18, py, box[1] + box[3] - 18),
-        color,
-        'left',
-        spare,
-      )
-    },
-    up = a > 0 ? 1 : -1,
-    vertex = [gx(-h), gy(k * fall)]
+
+  const sx = inner[2] / (x1 - x0),
+    yAxis = x0 < 0 && x1 > 0,
+    w = place(m, ask, box, inner, {
+      gx,
+      gy,
+      sx,
+      yAxis,
+      steep: (abs(a) * inner[3]) / (y1 - y0) / sx ** 2,
+    }),
+    { ax, zero, bottom, ends, said, low, roots, half, apart, height, spot, saying, guess, names } = w,
+    vertex = [ax, gy(k * fall)],
+    pill = (string, [px, py], color) => tag(string, px, py, color)
   fade(room, () => {
     ctx.save()
     ctx.beginPath()
@@ -315,16 +464,14 @@ function graph(s, v, m, ask) {
     ctx.stroke()
     ctx.clip()
     // The axes, with a small mark at every whole number where there is room for them
-    arrow([inner[0], gy(0)], [inner[0] + inner[2], gy(0)])
+    arrow([inner[0], zero], [inner[0] + inner[2] - 16, zero])
     if (x0 < 0 && x1 > 0) arrow([gx(0), inner[1] + inner[3]], [gx(0), inner[1]])
     if (inner[2] / (x1 - x0) > 14)
       for (let i = Math.ceil(x0); i <= x1; i++)
-        if (i) line([gx(i), gy(0) - 3], [gx(i), gy(0) + 3], '#aeadc4', 1.3)
-    // on the side where no pill of a root is
-    text('x', inner[0] + inner[2] - 10, gy(0) - up * 14, { size: 14, weight: 700, color: gray })
-    if (x0 < 0 && x1 > 0) text('y', gx(0) + 12, inner[1] + 8, { size: 14, weight: 700, color: gray })
+        if (i) line([gx(i), zero - 3], [gx(i), zero + 3], '#aeadc4', 1.3)
+    names.forEach(([name, spot]) => spot && text(name, ...spot, { size: 14, weight: 700, color: gray }))
     // The axis of symmetry
-    line([gx(-h), inner[1]], [gx(-h), inner[1] + inner[3]], marks[0], 1.4, { dash: [5, 6] })
+    line([ax, inner[1]], [ax, inner[1] + inner[3]], marks[0], 1.4, { dash: [5, 6] })
     // The parabola: the square a(x + h)² has its lowest point at 0, and the last number moves it down or up.
     const points = []
     for (let px = inner[0]; px <= inner[0] + inner[2] + 2; px += 3) {
@@ -337,61 +484,34 @@ function graph(s, v, m, ask) {
   // What a guess says: the gray line at the place that somebody chose for the lowest point
   if (ask.at !== undefined) {
     const px = gx(ask.at),
-      inside = px > inner[0] + 8 && px < inner[0] + inner[2] - 8
+      shown = px > inner[0] + 8 && px < inner[0] + inner[2] - 8
     fade(room * (1 - reach * 0.6), () => {
-      if (inside) line([px, inner[1]], [px, inner[1] + inner[3]], gray, 1.6, { dash: [7, 6] })
-      pill(`Your guess: ${ask.label}`, px, inner[1] + 14 + (abs(px - vertex[0]) < 70 ? 30 : 0), gray)
+      if (shown) line([px, inner[1]], [px, inner[1] + inner[3]], gray, 1.6, { dash: [7, 6] })
+      pill(saying, guess, gray)
     })
   }
   // The lowest point, and what it says once it has landed
   fade(room, () => {
     if (!v.live) dot(vertex, marks[0])
-    if (fall > 0.9) {
-      const words2 = `(${say(m.h.times(frac(-1)))}, ${say(m.k)})`
-      // With no roots a line runs from the lowest point to the axis, so its words stand beside it, on the other side.
-      if (m.kind === 'none') pill(words2, vertex[0] - 14, vertex[1] + up * 30, words[0], 'right')
-      else {
-        // Below the lowest point if the card has room there, and otherwise above it.
-        const below = vertex[1] + up * 32,
-          roomy = below > box[1] + 22 && below < box[1] + box[3] - 22
-        ;(roomy && pill(words2, vertex[0], below, words[0], 'center', true)) ||
-          pill(words2, vertex[0] + 14, vertex[1] - up * 30, words[0], 'left')
-      }
-    }
+    fade(ease(fall, 0.85, 1), () => pill(said.low, low, words[0]))
   })
   // y = 0: the same distance to the left and to the right, which is the square root
   if (reach > 0.01 && m.kind !== 'none') {
-    const r = m.r.value,
-      y = gy(0),
-      ends = [-h - r, -h + r].map(gx)
     fade(reach, () => {
-      if (m.kind === 'two') {
-        ends.forEach((px, i) => arrow([gx(-h), y], [gx(-h) + (px - gx(-h)) * reach, y], marks[1], 2.4))
-        pill(m.r.text, (gx(-h) + ends[0]) / 2, y - up * 24, words[1])
-        pill(m.r.text, (gx(-h) + ends[1]) / 2, y - up * 24, words[1])
-      }
-      ;[-1, 1].slice(m.kind === 'one' ? 1 : 0).forEach((way, i) => {
-        const value = -h + way * r,
-          px = m.kind === 'one' ? gx(-h) : ends[i]
-        dot([px, y], marks[1])
-        const string = m.ends ? say(m.ends[i]) : decimal(value, 3)
-        if (m.kind === 'one') pill(`x = ${say(m.h.times(frac(-1)))}`, px, y - up * 30, words[1])
-        else
-          pill(
-            `x ${m.ends ? '=' : '≈'} ${string}`,
-            px + way * 8,
-            y + up * 28,
-            words[1],
-            way < 0 ? 'right' : 'left',
-          )
-      })
+      if (m.kind === 'two')
+        ends.forEach((px, i) => {
+          arrow([ax, zero], [ax + (px - ax) * reach, zero], marks[1], 2.4)
+          if (half)
+            text(m.r.text, ax + (i ? apart : -apart), half[1], { color: words[1], size: 15, weight: 760 })
+        })
+      ;(m.kind === 'one' ? [ax] : ends).forEach((px) => dot([px, zero], marks[1]))
+      roots.forEach((spot, i) => pill(said.roots[i], spot, words[1]))
     })
   } else if (reach > 0.01) {
     // No roots: a square is never negative, so the lowest point stays above the axis.
-    const px = gx(-h) + 10
     fade(reach, () => {
-      line([gx(-h) + 10, gy(0)], [gx(-h) + 10, vertex[1]], marks[1], 2.4, { dash: [6, 5] })
-      pill(say(m.k.size), px + 6, (gy(0) + vertex[1]) / 2, words[1], 'left')
+      line([ax + 10, zero], [ax + 10, bottom], marks[1], 2.4, { dash: [6, 5] })
+      pill(height, spot, words[1])
     })
   }
   return where
@@ -399,8 +519,8 @@ function graph(s, v, m, ask) {
 
 // ── The slip of paper ───────────────────────────────────────────────────────
 // The line of algebra changes line by line. The old line fades while the new one comes, in the same place, and the slip of
-// paper takes the width in between, so that nothing jumps. A number that flies in leaves its place in the line empty until
-// it lands.
+// paper takes the width in between, so that nothing jumps. A number that rises into the line leaves its place empty until it
+// has landed.
 function slipLine(v, m) {
   const list = script(v.p),
     mix = (time, weight) => {
@@ -425,7 +545,6 @@ function slipLine(v, m) {
     wide = fitted.reduce((sum, { parts, w }) => sum + parts.reduce((a, b) => a + b, 0) * w, 0) / total,
     y = slipAt()
   paper(W / 2 - wide / 2, y, wide)
-  let corner = null
   for (const { line, id, w, n, parts } of fitted) {
     let x = W / 2 - parts.reduce((a, b) => a + b, 0) / 2
     ctx.save()
@@ -433,18 +552,16 @@ function slipLine(v, m) {
     ctx.textBaseline = 'middle'
     ctx.font = `720 ${n}px DM, Greek, sans-serif`
     line.forEach(([string, key], i) => {
-      // The corner's number is not in the line until it has flown there.
-      const landing = id === 'out' && key === 'corner'
-      if (landing) corner = [x + parts[i] / 2, y]
+      // The number that the corner turns into rises from below into its empty place in the line, and the rest does not move.
+      const rise = id === 'out' && key === 'corner' ? ease(v.leave, 0.1, 0.85) : 1
       // The old line is gone before the new one comes: at the half of the change, neither of them is there.
-      ctx.globalAlpha = max(0, (2 * w) / total - 1) * (landing ? ease(v.leave, 0.8, 1) : 1)
+      ctx.globalAlpha = max(0, (2 * w) / total - 1) * rise
       ctx.fillStyle = tone[key]
-      ctx.fillText(string, x, y + 1)
+      ctx.fillText(string, x, y + 1 + (1 - rise) * 28)
       x += parts[i]
     })
     ctx.restore()
   }
-  return corner
 }
 
 // ── Everything ──────────────────────────────────────────────────────────────
@@ -459,11 +576,12 @@ export function drawSquare(s) {
   ask.told = !!s.t || s.seen > 0 || ask.corner !== undefined
   // A hand can hold something when nothing moves: at rest, and when the film has come to its end.
   v.live = !playing() && (!v.film || s.t >= v.p.end)
-  // The strip lies beside the square before one half swings round, so the paper has room for all of it from the start.
-  const [across, up] = [x + 2 * max(h, 0), x + max(h, 0)]
+  // At rest the paper holds the picture that is there, as large as it goes. In the film the strip lies beside the square before
+  // one half swings round, so the paper opens for all of it and for the line above the figure, which needs 22 pixels below the
+  // slip of paper so that its words never lie under it. The opening gives the camera its first moments to glide there.
+  const [across, up] = [x + max(h, 0) * (2 - v.rest), x + max(h, 0)]
   where.end = wide ? W - 278 * v.room : W
-  // The line above the figure needs 22 pixels below the slip of paper, so that its words never lie under it.
-  sheet([-0.8, across + 0.9], [-0.9, up], {
+  sheet([-0.8, across + 0.9], [0, up], {
     equal: true,
     axes: false,
     film: v.film,
@@ -471,20 +589,16 @@ export function drawSquare(s) {
     end: where.end,
     room: {
       ...margins,
-      top: slipAt() + 18 + 22,
-      bottom: margins.bottom + 24 + (wide ? 0 : (gh() + 8) * v.room),
+      top: slipAt() + 40 - 14 * v.rest * (1 - v.fill),
+      // The words under the figure end 6 pixels above the caption.
+      bottom: margins.bottom + (wide ? 8 : 15 + (gh() + 8) * v.room),
     },
   })
   const u = view.scale[0]
   let spots
   fade(1 - 0.5 * v.pale, () => (spots = figure({ ...s, x }, v, m, x, u, ask)))
   graph(s, v, m, ask)
-  const landing = slipLine(v, m)
-  // The number that the corner turns into flies to its place in the line.
-  if (v.leave > 0 && v.leave < 1 && !m.h.zero && landing) {
-    const number = m.A.times(m.q).times(frac(-1))
-    fly((number.negative ? '' : '+') + say(number), spots.corner, landing, v.leave, words[1])
-  }
+  slipLine(v, m)
   if (ask.corner !== undefined && v.swing > 0.7 && v.leave < 0.5)
     tag(`Your guess: ${ask.corner}`, spots.right[0] + 12, spots.right[1], gray, 'left')
   handles(s, v, m, x, spots, ask)
@@ -500,19 +614,19 @@ function handles(s, v, m, x, spots, ask) {
   grips[2](vertex ? where.at(-Number(m.h), Number(m.k)) : null, 48, on)
   // The first thing to drag says so, at the handle, with its live number.
   if (shown && ask.corner === undefined) {
-    // For a minus the strips lie inside the square, so the words stand outside its right edge.
+    // For a minus the strips lie inside the square, so the words stand outside its right edge. Where the paper ends there, they
+    // stand inside, left of the hand, and for a plus above the strip, in the notch.
     const [px, py] = spots.edge,
-      beyond = Number(m.h) < 0 ? at(x, 0)[0] - px + 12 : 30
-    fade(on, () =>
-      tag(
-        `${s.hinted ? '' : '← '}b = ${say(m.B)}${s.hinted ? '' : ' →'}`,
-        px + beyond,
-        py,
-        words[0],
-        'left',
-        true,
-      ),
-    )
+      minus = Number(m.h) < 0,
+      beyond = minus ? at(x, 0)[0] - px + 12 : 30,
+      string = `${s.hinted ? '' : '← '}b = ${say(m.B)}${s.hinted ? '' : ' →'}`,
+      room = px + beyond + tagWidth(string) < W - 8,
+      spot = room
+        ? [px + beyond, py, 'left']
+        : minus
+          ? [px - 30, py, 'right']
+          : [px + 8, at(0, x)[1] - 22, 'right']
+    fade(on, () => tag(string, ...spot.slice(0, 2), words[0], spot[2], true))
   }
 }
 // a = 0 is a line, with nothing to complete
