@@ -2,6 +2,7 @@
 // panels and the questions
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   $,
   s,
@@ -16,6 +17,9 @@ import {
   check,
   placed,
   size,
+  calm,
+  wait,
+  frames,
 } from './test-page.mjs'
 
 const {
@@ -47,6 +51,7 @@ const {
     stairEnd,
   } = await import('./cheat.mjs'),
   { start, openCheat, drawCheat, cheatCode } = await import('./cheat.js'),
+  { playing } = await import('./calculus.js'),
   { onLine, lensSize } = await import('./cheatdraw.js'),
   paper = await import('./paper.js'),
   { cheat: bank } = await import('./guesses.mjs'),
@@ -750,6 +755,159 @@ test('the sizes: every size has its own question, with the numbers of its rectan
   check('55')
 })
 
+// What the paper writes in gray, when the film has come to the answer that somebody chose
+const grayTexts = (n) => {
+    const [, p] = split(n)
+    return placed
+      .slice(placed.findLastIndex(({ text }) => text === `${n + p} × ${p} = ${(n + p) * p}`))
+      .filter(({ color, alpha }) => color === '#68697f' && alpha > 0.5)
+  },
+  grays = (n) => grayTexts(n).map(({ text }) => text),
+  // Papers that were measured in a browser (width, height, and the height of the toolbar and the captions): a laptop, an
+  // upright tablet, a phone and a small phone
+  papers = [
+    [639, 504, 54, 46],
+    [400, 728, 98, 71],
+    [382, 484, 88, 74],
+    [330, 423, 88, 74],
+  ],
+  // The paper of the tests has no layout. It is told how high its toolbar and its captions are, and how big it is.
+  paperOf = (width, height, above, below, side, answer) => {
+    open('cheat', { side, glide: 1 })
+    $('#graph').querySelector = (what) => ({ offsetHeight: what === '.draw-tools' ? above : below })
+    size(width, height)
+    pick(answer)
+    film(0.45)
+  }
+
+test('every answer to the first question is checked in the picture with a mark of its own, for every size', () => {
+  for (const n of sizes) {
+    const [, p] = split(n),
+      rect = (n + p) * p,
+      parts = cut(n).map((q) => area(q.from)),
+      marks = {
+        weights: [parts.map((a) => `${a} = ${a}`), /^Weigh the pieces again: /],
+        count: [[`${n * n} squares`, `${rect} squares`], /^Count the squares: /],
+        line: [[], /^The line looks straight\. /],
+        sum: [[`${parts.join(' + ')} = ${n * n}`], /^The pieces still add up to /],
+      },
+      // The question about 8 has other answers than the one about a size, which has a gap, an overlap, "it fits" and a gap of 2
+      // (the count goes to the overlap where there is one)
+      order =
+        n === 8
+          ? ['weights', 'count', 'line', 'sum']
+          : rect < n * n
+            ? ['line', 'count', 'sum', 'weights']
+            : ['line', 'weights', 'sum', 'count'],
+      all = order.map((kind, i) => {
+        pieces({ side: n, glide: 1 })
+        pick(i)
+        film(0.45)
+        const [texts, caption] = marks[kind]
+        assert.match(said(), caption, `${n}: ${kind}`)
+        assert.deepEqual(grays(n).sort(), [...texts].sort(), `${n}: ${kind}`)
+        check(`answer ${i} of ${n}`)
+        return said() + grays(n).join('|')
+      })
+    // Two different answers never leave the same picture
+    assert.equal(new Set(all).size, 4, String(n))
+  }
+})
+
+test('the count of squares keeps its words only where they fit beside the square, and drops them on a phone', () => {
+  const squares = (width, side) => {
+    open('cheat', { side, glide: 1 })
+    $('#graph').querySelector = (what) => ({ offsetHeight: what === '.draw-tools' ? 88 : 74 })
+    size(width, 458)
+    pick(side === 8 ? 1 : 3)
+    film(0.45)
+    return grays(side)
+  }
+  for (const side of [8, 55])
+    assert.deepEqual(
+      squares(800, side).map((t) => /squares$/.test(t)),
+      [true, true],
+    )
+  assert.deepEqual(
+    squares(360, 8).map((t) => /squares$/.test(t)),
+    [true, true],
+  )
+  assert.deepEqual(squares(360, 55), ['3025', '3026'])
+})
+
+test('the weights lie inside their pieces with room for the pencil line, and keep their "= " where that fits', () => {
+  const seen = []
+  for (const [width, height, above, below] of papers)
+    for (const n of sizes) {
+      paperOf(width, height, above, below, n, n === 8 ? 0 : excess(n) < 0 ? 3 : 1)
+      const shown = grayTexts(n),
+        air = Math.max(4, pencil(n, paper.view.scale[0]) / 2 + 3),
+        polygons = cut(n).map(({ to }) => to.map(([x, y]) => paper.at(x, y))),
+        where = `${n} at ${width}x${height}`
+      // Every weight stands in a piece of its own, and the whole text, with a little air, lies inside that piece
+      const owners = shown.map(({ x, y, text }) => {
+        const i = polygons.findIndex((poly) => within_(poly, [x, y])),
+          corners = [-1, 1].flatMap((a) =>
+            [-1, 1].map((b) => [x + a * (4 * text.length + air), y + b * (8 + air)]),
+          )
+        assert.ok(i >= 0, `${where}: ${text} is outside the pieces`)
+        assert.ok(
+          corners.every((c) => within_(polygons[i], c)),
+          `${where}: ${text} touches the edge of its piece`,
+        )
+        return i
+      })
+      assert.equal(new Set(owners).size, shown.length, where)
+      assert.ok(shown.length >= 2, where)
+      // All or none of the weights have the words "= a", so that they look alike
+      assert.equal(new Set(shown.map(({ text }) => text.includes('='))).size, 1, where)
+      seen.push(`${where} ${shown.map(({ text }) => text).join('|')}`)
+    }
+  // The words stay where there is room for them, and the weights alone stand where there is none
+  assert.ok(seen.includes('21 at 639x504 84 = 84|84 = 84|136.5 = 136.5|136.5 = 136.5'), seen.join('\n'))
+  assert.ok(seen.includes('21 at 382x484 84|84|136.5|136.5'), seen.join('\n'))
+  assert.ok(seen.includes('8 at 639x504 12 = 12|12 = 12|20 = 20|20 = 20'), seen.join('\n'))
+})
+
+test('the sum of the pieces stands inside the dashed square: on one line, on two, or as the total alone', () => {
+  const layouts = new Set()
+  for (const [width, height, above, below] of papers)
+    for (const n of sizes) {
+      paperOf(width, height, above, below, n, n === 8 ? 3 : 2)
+      const [, p] = split(n),
+        shown = grayTexts(n),
+        [left, right] = [0, n].map((x) => paper.at(x, 0)[0]),
+        where = `${n} at ${width}x${height}`,
+        sums = cut(n).map(({ from }) => area(from)),
+        layout = [
+          [`${sums.join(' + ')} = ${n * n}`],
+          [`${sums.slice(0, 2).join(' + ')} +`, `${sums.slice(2).join(' + ')} = ${n * n}`],
+          [`= ${n * n}`],
+        ].findIndex((list) => list.join('|') === shown.map(({ text }) => text).join('|'))
+      assert.ok(layout >= 0, `${where}: ${shown.map(({ text }) => text)}`)
+      layouts.add(layout)
+      // The dashed sides of the square run at its left and right edge, and no text comes near them
+      for (const { x, y, text } of shown) {
+        assert.ok(x - 4 * text.length > left + 4 && x + 4 * text.length < right - 4, `${where}: "${text}"`)
+        // The text stands in the part of the square above the rectangle, and not on its top side
+        assert.ok(y - 8 > paper.at(0, n)[1] + 3 && y + 8 < paper.at(0, p)[1] - 3, where)
+      }
+      // The lines stand one above the other, and a longer layout is used as long as it fits
+      if (shown.length === 2) assert.ok(shown[0].y < shown[1].y && shown[1].y - shown[0].y < 30, where)
+      if (layout > 0)
+        assert.ok(
+          8 * `${sums.join(' + ')} = ${n * n}`.length >= right - left - 16,
+          `${where}: it fits on one line`,
+        )
+      if (layout === 2)
+        assert.ok(
+          8 * `${sums.slice(2).join(' + ')} = ${n * n}`.length >= right - left - 16,
+          `${where}: it fits on two lines`,
+        )
+    }
+  assert.deepEqual([...layouts].sort(), [0, 1, 2])
+})
+
 test('the questions after the first: the proof, and the width of the gap at 21', () => {
   pieces({ glide: 1 })
   pick(2)
@@ -1182,6 +1340,397 @@ test('the lens on the circle: its tag stands beside the point, and where the pap
 })
 
 // ── Everything together ─────────────────────────────────────────────────────
+test('the answers stand two and two, so that the bar and the paper keep their height whatever somebody answers', () => {
+  // The tests here have no layout. The page was measured in a browser: with these rules, no answer of any question of
+  // either picture moves the paper at 1280 × 720, at 1920 × 1080 and on an upright tablet.
+  const css = readFileSync(new URL('./lab.css', import.meta.url), 'utf8'),
+    block = css.slice(css.indexOf('/* Proofs: the four answers stand two and two')),
+    tablet = '\\(min-width: 761px\\) and \\(max-width: 1000px\\) and \\(min-height: 800px\\)',
+    laptop = '\\(min-width: 1001px\\), \\(min-width: 761px\\) and \\(max-height: 799px\\)',
+    // Is there a rule with this selector and this declaration in this media query?
+    rule = (query, selector, declaration) =>
+      new RegExp(`@media ${query} \\{[^@]*?${selector}[^{}]*\\{[^}]*${declaration}`).test(block)
+  assert.ok(block.length > 100)
+  // Laptops: the chips make a grid of two columns, which leaves the text room for two lines
+  assert.ok(rule(laptop, '\\.chips', 'display: grid'))
+  assert.ok(rule(laptop, '\\.chips', 'grid-template-columns: 1fr 1fr'))
+  // In a window that is not wide, a question can need three lines
+  assert.ok(
+    rule(
+      '\\(min-width: 1001px\\) and \\(max-width: 1200px\\), [^{]*max-height: 799px\\)',
+      '\\.mission',
+      'min-height: 104px',
+    ),
+  )
+  // An upright tablet: the text has the room of the two lines of a question
+  assert.ok(rule(tablet, 'nth-child\\(2\\)', 'min-height: 64px'))
+  // The last question of a picture has no answers, and its bar keeps the height of the bars with them
+  assert.ok(rule(laptop, '\\.challenge-actions:has\\(\\.chips\\[hidden\\]\\)', 'min-height: 86px'))
+  assert.ok(rule(tablet, '\\.mission:has\\(\\.chips\\[hidden\\]\\)', 'min-height: 130px'))
+  assert.ok(rule(tablet, '\\.mission:has\\(\\.chips\\[hidden\\]\\)', 'margin-top: 12px'))
+  // Phones: two and two for the pieces, and the button after them
+  assert.ok(rule('\\(max-width: 760px\\)', '\\.chips', 'grid-template-columns: auto auto'))
+  assert.ok(rule('\\(max-width: 760px\\)', '#show-me', 'margin-left: auto'))
+  // Every rule belongs to this lesson alone
+  for (const [, selector] of block.matchAll(/^\s+(#content[^{]*)\{/gm))
+    assert.match(selector, /^#content:has\(\[data-rule='pieces'\]/)
+})
+
+test('the gray ring of a guess has its name, in the question about the circle and in the one about the area, which touches nothing, and which goes when the question is over', () => {
+  const short = []
+  for (const [width, height, above, below] of [
+    [639, 504, 54, 46],
+    [400, 728, 98, 71],
+    [382, 484, 88, 74],
+    [330, 423, 88, 74],
+  ])
+    for (const angle of [3, 45, 87])
+      for (const [question, i, name] of [
+        ...['3', 'π', '3.5', '4'].map((name, i) => ['circle', i, name]),
+        ...['on 1', 'on π/4', 'on 0.9', 'nowhere'].map((name, i) => ['area', i, name]),
+      ]) {
+        open('cheat', { how: 'stairs', fold: 4, angle })
+        $('#graph').querySelector = (what) => ({ offsetHeight: what === '.draw-tools' ? above : below })
+        size(width, height)
+        // The question about the area comes after the one about the circle
+        if (question === 'area') {
+          pick(1)
+          $('#show-me').onclick()
+        }
+        pick(i)
+        const from = placed.length
+        film(1)
+        const picture = placed.slice(from),
+          where = `${width}x${height} at ${angle}° for ${name}`,
+          // The slip of paper behind a text: 9 pixels wider on both sides, and 28 high
+          slip = ({ x, y, text }) => ({
+            left: x - 9,
+            right: x + 8 * text.length + 9,
+            top: y - 15,
+            bottom: y + 13,
+          }),
+          tag = picture.filter(
+            ({ text }) => text === `Your guess: ${name}` || (name.startsWith('on ') && text === name),
+          )
+        // The area that stays nowhere has no ring, and so no name
+        assert.equal(tag.length, name === 'nowhere' ? 0 : 1, where)
+        if (name === 'nowhere') continue
+        // The name is "Your guess: on 1", and only a small paper with a high ring has no room for more than "on 1"
+        if (!tag[0].text.startsWith('Your guess')) short.push(where)
+        assert.equal(picture.filter(({ text }) => text === 'staircase').length, 1, where)
+        const mine = slip(tag[0]),
+          radius = 0.5 * paper.view.scale[0],
+          [cx, cy] = paper.at(0, 0),
+          [px, py] = paper.at(
+            0.5 * Math.sin((angle * Math.PI) / 180),
+            0.5 * Math.cos((angle * Math.PI) / 180),
+          )
+        assert.ok(mine.left >= 0 && mine.right <= width && mine.top >= 0, where)
+        // It is outside the square round the circle, and does not touch the handle of the lens
+        assert.ok(
+          !touch(mine, { left: cx - radius, right: cx + radius, top: cy - radius, bottom: cy + radius }),
+          `${where}: on the square`,
+        )
+        assert.ok(!touch(mine, { left: px - 11, right: px + 11, top: py - 11, bottom: py + 11 }), where)
+        // The ring of an area guess lies outside the square and the circle, and the name stands clear of it
+        if (question === 'area') {
+          const ring = radius * 2 * Math.sqrt(guessed.area[i] / Math.PI),
+            reach = Math.hypot(
+              Math.max(mine.left - cx, 0, cx - mine.right),
+              Math.max(mine.top - cy, 0, cy - mine.bottom),
+            )
+          assert.ok(
+            reach > ring + 1,
+            `${where}: on the ring (${reach.toFixed(1)} from the middle, the ring is ${ring.toFixed(1)})`,
+          )
+        }
+        for (const other of picture.filter(({ text, alpha }) => alpha > 0.5 && text !== tag[0].text))
+          assert.ok(
+            !touch(
+              mine,
+              /as long$/.test(other.text)
+                ? slip(other)
+                : { ...slip(other), top: other.y - 8, bottom: other.y + 8 },
+            ),
+            `${where}: ${other.text}`,
+          )
+        check(where)
+        // When the next question comes, the ring and its name are gone
+        if (angle === 45) {
+          const next = placed.length
+          $('#show-me').onclick()
+          assert.ok(!placed.slice(next).some(({ text }) => /^Your guess/.test(text)), where)
+        }
+      }
+  // Only the rings of area guesses can be too high for the whole name, and only on the smallest paper
+  assert.ok(short.length > 0 && short.every((where) => /^330x423 .* for on /.test(where)), short.join('\n'))
+})
+
+// ── Movement: another answer, and a question that opens while a film runs ───
+// These tests let the page move. The film time is read picture by picture, 40 milliseconds apart.
+const moving = (work) => {
+    calm.matches = false
+    try {
+      work()
+    } finally {
+      calm.matches = true
+    }
+  },
+  trace = (ms) => Array.from({ length: ms / 40 }, () => (wait(40), s.t)),
+  next = () => $('#show-me').onclick(),
+  hands = /^Choose 21 and drag the orange point/
+
+test('a later answer after the check is checked in the picture too: the film runs back to the check and plays on', () => {
+  moving(() => {
+    const sum = '12 + 12 + 20 + 20 = 64',
+      gray = () => placed.some(({ text, alpha }) => text === sum && alpha > 0.9)
+    pieces()
+    pick(1)
+    wait(14000)
+    assert.ok(s.t > pieceStops[2], String(s.t))
+    // Counting squares leaves no sum, and nothing is gray now
+    placed.length = 0
+    wait(80)
+    assert.ok(!gray())
+    pick(3)
+    const ts = trace(3600),
+      low = ts.indexOf(Math.min(...ts))
+    // It runs back to where the check begins, and then plays on, and it never jumps from one picture to the next
+    near(ts[low], pieceStops[1], 1)
+    assert.ok(low > 15 && low < 30, String(low))
+    assert.ok(ts.slice(0, low + 1).every((t, i) => !i || t <= ts[i - 1]))
+    assert.ok(ts.slice(low).every((t, i) => !i || t >= ts[low + i - 1]))
+    assert.ok(
+      ts.every((t, i) => Math.abs(t - (ts[i - 1] ?? 14)) < 1.2),
+      'a jump',
+    )
+    assert.ok(gray(), 'the sum of the pieces is not on the paper')
+    check('the run back')
+    wait(20000)
+    assert.equal(s.t, pieceEnd)
+    assert.equal($('#play span').textContent, 'Play again')
+    assert.equal(frames.size, 0)
+    // The same after the end of the film, and for every other answer
+    for (const [first, later, text] of [
+      [3, 0, '12 = 12'],
+      [0, 1, '64 squares'],
+      [1, 3, sum],
+    ]) {
+      pieces()
+      pick(first)
+      film(1)
+      placed.length = 0
+      pick(later)
+      wait(5000)
+      assert.ok(
+        placed.some((one) => one.text === text && one.alpha > 0.9),
+        `${first} then ${later}: ${text}`,
+      )
+    }
+  })
+})
+
+test('the film runs back from its end even when the first picture comes after no time at all, as in Firefox', () => {
+  moving(() => {
+    pieces()
+    pick(1)
+    film(1)
+    pick(3)
+    const now = [...frames.values()]
+    frames.clear()
+    now.forEach((work) => work(performance.now()))
+    assert.ok(playing(), 'the film stopped at once')
+    wait(1000)
+    near(s.t, pieceStops[1], 0)
+    assert.ok(playing())
+  })
+})
+
+test('another answer plays the film from the beginning when somebody has taken it back there, or moved the pieces', () => {
+  moving(() => {
+    for (const how of [() => $('#rewind').onclick(), () => Object.assign(s, { t: 0, glide: 0.5 })]) {
+      pieces()
+      pick(1)
+      film(1)
+      how()
+      assert.equal(s.t, 0)
+      pick(3)
+      assert.equal(s.glide, 0)
+      near(trace(2000).at(-1), 2, 1)
+      wait(30000)
+      assert.equal(s.t, pieceEnd)
+    }
+  })
+})
+
+test('an answer that is chosen before the check, or has no mark, leaves the film alone', () => {
+  moving(() => {
+    pieces()
+    pick(1)
+    wait(3000)
+    const before = s.t
+    pick(3)
+    near(s.t, before, 3)
+    wait(40)
+    near(s.t, before + 0.04, 3)
+    // The question about the proof has no mark to check, so the film stays where it is
+    pieces({ glide: 1 })
+    pick(2)
+    wait(1000)
+    next()
+    assert.match(words('#ask'), /^Which fact/)
+    pick(0)
+    film(1)
+    pick(3)
+    wait(2000)
+    assert.equal(s.t, pieceEnd)
+    // The staircase does not run back either: its guess stays on the paper
+    stairs()
+    pick(0)
+    film(1)
+    pick(2)
+    wait(2000)
+    assert.equal(s.t, stairEnd)
+  })
+  // Without movement, a later answer changes the picture where the film stands
+  pieces()
+  pick(1)
+  film(0.9)
+  pick(3)
+  near(s.t, 0.9 * pieceEnd, 6)
+})
+
+test('Next, Show me and One step work while the film runs back', () => {
+  moving(() => {
+    const again = () => {
+      pieces()
+      pick(1)
+      wait(15000)
+      pick(3)
+      wait(300)
+      assert.ok(playing())
+      assert.ok(s.t < 15, 'it does not run back: ' + s.t)
+    }
+    // One step finishes what runs
+    again()
+    $('#one').onclick()
+    assert.equal(s.t, pieceEnd)
+    assert.ok(!playing())
+    // Next brings the next question, and the film goes on
+    again()
+    next()
+    assert.match(words('#ask'), /^Which fact/)
+    wait(20000)
+    assert.equal(s.t, pieceEnd)
+    // Show me answers the next question, and Next goes on to the one for the hands, which Show me solves
+    next()
+    assert.ok(solved())
+    next()
+    assert.match(words('#ask'), /^Choose 21/)
+    next()
+    assert.ok(solved())
+    // Pause stops it where it is, and Continue plays on
+    again()
+    $('#play').onclick()
+    const stopped = s.t
+    wait(1000)
+    assert.equal(s.t, stopped)
+    assert.equal($('#play span').textContent, 'Continue')
+    $('#play').onclick()
+    wait(40)
+    assert.ok(s.t !== stopped)
+    check('after pause')
+  })
+})
+
+// The question for the hands stands at its start: the square, all four pieces moved, the true edges, the orange point
+// at the corner, and no film that runs.
+const opensAtItsStart = (where) => {
+  assert.equal(s.t, 0, where)
+  assert.ok(!playing(), where)
+  // Nothing moves, also a moment later (the paper may still glide to its new size)
+  wait(2000)
+  assert.equal(s.t, 0, where)
+  assert.equal(frames.size, 0, where)
+  assert.deepEqual([s.side, s.glide, s.honest, s.spot], [8, 1, 1, 0.15], where)
+  assert.equal(handles[0].hidden, false, where)
+  assert.equal($('#play span').textContent, 'Move the pieces', where)
+  // A hand takes over what stands there, and not what a film had
+  choose('#sizes', 21)
+  assert.deepEqual([s.side, s.glide, s.honest, s.t], [21, 1, 1, 0], where)
+  check(where)
+}
+
+test('the question for the hands opens at its start from every moment of the film, also after very fast clicking', () => {
+  moving(() => {
+    // Next is pressed while the film of the first question and of the second one is at this moment
+    for (const second of [0.3, 5, 11, 15, 22]) {
+      pieces()
+      pick(0)
+      wait(second * 1000)
+      next()
+      assert.match(words('#ask'), /^Which fact/)
+      pick(2)
+      wait(second * 1000)
+      next()
+      assert.match(words('#ask'), hands)
+      opensAtItsStart(`pieces, Next at ${second} s`)
+    }
+    // The question for the hands of the staircase
+    for (const second of [0.3, 8, 16]) {
+      stairs()
+      pick(0)
+      wait(second * 1000)
+      next()
+      pick(1)
+      wait(second * 1000)
+      next()
+      pick(1)
+      wait(second * 1000)
+      next()
+      assert.match(words('#ask'), /^Press 128 steps/)
+      assert.equal(s.t, 0, `stairs, Next at ${second} s`)
+      assert.ok(!playing())
+      assert.equal(s.fold, 2)
+      choose('#steps', 128)
+      wait(4000)
+      assert.equal(s.fold, 7)
+      assert.ok(solved(), `stairs, Next at ${second} s`)
+    }
+    // Very fast clicks, in an order that nobody could plan: whenever the question for the hands comes, it is at its start
+    let seed = 11
+    const random = (n) => Math.floor(((seed = (seed * 48271) % 2147483647) / 2147483647) * n),
+      moves = [
+        () => pick(random(4)),
+        next,
+        next,
+        () => $('#play').onclick(),
+        () => $('#one').onclick(),
+        () => $('#rewind').onclick(),
+        () => film(random(1000) / 1000),
+        () => choose('#sizes', sizes[random(6)]),
+        () => press(handles[0], 'ArrowRight'),
+      ]
+    let opened = 0
+    for (let run = 0; run < 24; run++) {
+      pieces()
+      for (let k = 0; k < 16; k++) {
+        const before = words('#ask'),
+          i = random(moves.length)
+        moves[i]()
+        if (words('#ask') !== before && hands.test(words('#ask')) && (i === 1 || i === 2)) {
+          opened++
+          opensAtItsStart(`fast clicks, run ${run}, click ${k}`)
+          break
+        }
+        wait(random(6) * 40)
+        check(`fast clicks, run ${run}, click ${k}`)
+      }
+    }
+    assert.ok(opened > 5, `the question for the hands opened only ${opened} times`)
+  })
+})
+
 test('both pictures draw every moment of their films, at two sizes, without a strange number', () => {
   for (const [how, end] of [
     ['pieces', pieceEnd],
