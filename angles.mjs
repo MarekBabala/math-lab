@@ -329,13 +329,13 @@ export const guesses = [
     chips: [
       [
         'grows',
-        'P looks at the same arc AB (100°) from every place on it. So the angle is 50° each time.',
+        'On the whole long arc, P looks at the same arc AB, 100°. So the angle is 50° each time.',
         false,
         far(75),
       ],
       [
         'shrinks',
-        'Farther away looks smaller, but the arc AB is still 100°. So it is 50° on the whole arc.',
+        'Farther away looks smaller, but the arc AB is still 100°. So the angle is still 50°.',
         false,
         far(30),
       ],

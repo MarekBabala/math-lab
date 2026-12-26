@@ -14,9 +14,9 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`motion.js`](../motion.js), [`motiondraw.js`](../motiondraw.js), [`motionfilm.js`](../motionfilm.js), [`motion.mjs`](../motion.mjs), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | Complete the square in Algebra | JavaScript, drawn on a canvas | [`square.js`](../square.js), [`squaredraw.js`](../squaredraw.js), [`square.mjs`](../square.mjs) |
-| Proofs | JavaScript, drawn on a canvas | [`cheat.js`](../cheat.js), [`cheatdraw.js`](../cheatdraw.js), [`cheat.mjs`](../cheat.mjs), [`box.js`](../box.js), [`boxdraw.js`](../boxdraw.js), [`box.mjs`](../box.mjs) |
+| Proofs | JavaScript, drawn on a canvas | [`cheat.js`](../cheat.js), [`cheatdraw.js`](../cheatdraw.js), [`cheat.mjs`](../cheat.mjs), [`box.js`](../box.js), [`boxdraw.js`](../boxdraw.js), [`box.mjs`](../box.mjs), [`chain.js`](../chain.js), [`chaindraw.js`](../chaindraw.js), [`chain.mjs`](../chain.mjs) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
-| Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs), [`blocks.js`](../blocks.js), [`blocksdraw.js`](../blocksdraw.js), [`blocks.mjs`](../blocks.mjs) |
+| Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs), [`blocks.js`](../blocks.js), [`blocksdraw.js`](../blocksdraw.js), [`blocks.mjs`](../blocks.mjs), [`angles.js`](../angles.js), [`anglesdraw.js`](../anglesdraw.js), [`angles.mjs`](../angles.mjs) |
 | The unit circle in Trigonometry | JavaScript, drawn on a canvas | [`circle.js`](../circle.js), [`circledraw.js`](../circledraw.js), [`circlefilm.js`](../circlefilm.js), [`circlewords.js`](../circlewords.js), [`circlecode.js`](../circlecode.js), [`circle.mjs`](../circle.mjs) |
 | Slope of sine in Trigonometry | JavaScript, drawn on a canvas | [`sine.js`](../sine.js), [`sinedraw.js`](../sinedraw.js), [`sine.mjs`](../sine.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
@@ -228,6 +228,14 @@ When the big block is 100 times as heavy, α becomes about ten times smaller, an
 
 Most hits of a real run come in a fraction of a second. The film gives every hit the same time, so that they can be seen, and the text below the lesson says so.
 
+## An angle that stays the same
+
+In **Angles in a circle**, A and B stay where they are, and P rides along the circle. The angle at P is always half of the angle in the middle. [`angles.mjs`](../angles.mjs) describes every point by its degrees on the circle, so half of an arc is exact and nothing is measured on the drawing.
+
+The line from P through the center cuts the angle into two parts. Each part belongs to a triangle with two equal sides, so the angle outside at the center is twice as large. When the center is inside the angle, the two parts add. When it is outside, one part is taken away. The tests check the rule on 4,000 random places, with the coordinates of the points.
+
+A visitor can also pull P off the circle. Inside it the angle is larger, and outside it is smaller. That is the way back: on one side of AB, only the points of the circle see exactly half.
+
 ## Complete the square
 
 x² + bx is a square with the side x and two strips with the width b/2. One corner is missing, and it is a square with the side b/2. With that corner, the whole is (x + b/2)².
@@ -253,6 +261,12 @@ The film is a function of the time. Every picture can be calculated on its own, 
 [`box.mjs`](../box.mjs) finds the pieces in the same way for two or three sides: a piece for every choice of sides that grow. It multiplies the sides of each piece and never takes one large area away from another, so even a tiny corner has the right size. The bars beside the box show every piece divided by h. That is the point of the proof: the corner is not only small, it is small compared with h.
 
 A visitor can type any f and g. If one of them has no slope at that place, such as |x| at 0, the page says so and shows no rule.
+
+## A step through two rulers
+
+**Chain rule** has three rulers: x, u = g(x) and y = f(u). A step Δx on the first one becomes Δu on the second and Δy on the third. A magnifying glass enlarges all three by the same number, so the pieces can be compared. The two stretchings multiply: Δy ÷ Δx = (Δy ÷ Δu) · (Δu ÷ Δx).
+
+This breaks when Δu is 0, because nothing can be divided by 0. So the proof below the picture uses f′(u) as the second factor in that case, and the product is still right. One of the examples shows it. [`chain.mjs`](../chain.mjs) finds the pieces and the slopes for any g and f that a visitor types. Where one of them has no slope or no value, the page says which one, and claims no rule.
 
 ## A triangle that turns
 

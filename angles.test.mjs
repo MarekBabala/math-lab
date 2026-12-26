@@ -1458,3 +1458,12 @@ test('a sentence of the film does not say = where the numbers that it shows are 
   assert.match(said(), /twice the angle APD/)
   assert.doesNotMatch(said(), /= 90\.75°/)
 })
+test('the label "Drag P" is there for the first question only, never in a task that says itself what to drag', () => {
+  setup(0)
+  assert.ok(written().includes('Drag P'))
+  for (let n = guesses.length; n < guesses.length + 5; n++) {
+    setup(n)
+    assert.equal($('#chips').hidden, true)
+    assert.ok(!written().includes('Drag P'), ask())
+  }
+})

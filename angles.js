@@ -387,7 +387,8 @@ function caption(s, v, waiting, off) {
 // A question starts from a clean sheet: the picture of the question, with the points that it is about.
 const asks = (change) => (s) =>
     touch(s, { saw: 0, go: '', q: '', free: false, dist: 1, held: false, ...change }),
-  home = { A: 220, B: 320, P: 70 },
+  // a task says itself what to drag, so the picture does not have to
+  home = { A: 220, B: 320, P: 70, hinted: true },
   hands = (s) => !s.t,
   tasks = [
     ...guesses.map((g) => ({

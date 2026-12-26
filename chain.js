@@ -59,7 +59,7 @@ export function openChain(s) {
       `<div id="numbers" class="chain boxed"></div>
       <div class="params moves">${dial('x', 'x · Place', -5, 5, 0.1, 0)}${dial('dx', 'Δx · Step', -3, 0, 0.05, 1)}</div>`,
     bind,
-    film: (s) => ({ name: 'Pass the step down', end: planOf(s).end }),
+    film: (s) => ({ name: 'Pass it down', end: planOf(s).end }),
     update,
     adopt: (s) => adopt(s, planOf(s), visitsOf(s)),
     // A guess starts the film from the picture of the question, with its place and its step, also if a hand has moved them.
