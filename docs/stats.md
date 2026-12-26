@@ -16,7 +16,7 @@ Files that a tool writes are not in the table: the finished `index.html`, the co
 
 ## How far is Rust?
 
-Two of the thirteen lessons run on Rust: **Sphere** and **3D mathematics**. While you turn a picture there, Rust calculates every pixel. In 3D mathematics that is almost three times as fast as the same method in JavaScript ([times](technology.md#why-rust-helps-here)). Both lessons share one compiled file of 157 KB, and only visitors who open one of them download it.
+Two of the fourteen lessons run on Rust: **Sphere** and **3D mathematics**. While you turn a picture there, Rust calculates every pixel. In 3D mathematics that is almost three times as fast as the same method in JavaScript ([times](technology.md#why-rust-helps-here)). Both lessons share one compiled file of 157 KB, and only visitors who open one of them download it.
 
 JavaScript does all other math on the site. Python runs only when somebody presses **Run Python**.
 

@@ -1119,3 +1119,92 @@ export const square = {
     ['5', '2(x + 3)² is 18 more than 2x² + 12x. That 18 has to come out, so the end is 5 − 18.'],
   ],
 }
+
+// Spot the cheat. A cheat that has been found is a good place to learn what a proof must show, so every wrong answer
+// says what is true about its idea, with a number that can be checked. `where` is about the pieces of the square of 8
+// (12, 20, 12 and 20 small squares), `circle` and `area` and `step` about the staircase round a circle of diameter 1.
+export const cheat = {
+  where: [
+    [
+      'a piece grows',
+      'No piece changes: the triangles keep the legs 8 and 3, and the trapezoids keep 3, 5 and 5.',
+    ],
+    ['counted twice', 'No square lies twice: the pieces hold 12 + 12 + 20 + 20 = 64.'],
+    [
+      'a thin gap',
+      'Yes. A gap of exactly 1 square runs from corner to corner. It is about 0.117 squares wide.',
+      true,
+    ],
+    [
+      'sizes differ',
+      'The same four pieces: 12 + 12 + 20 + 20 = 64, in the square and in the rectangle. Only 65 is new.',
+    ],
+  ],
+  proof: [
+    [
+      'a good drawing',
+      'A drawing is only a picture. A thick line can hide a gap, as it does here, so it proves nothing.',
+    ],
+    [
+      '8 × 8 = 64',
+      'True, but the square is not the trouble. It says nothing about how the pieces lie in the rectangle.',
+    ],
+    [
+      '3 ÷ 8 ≠ 2 ÷ 5',
+      'Yes: 3 ÷ 8 = 0.375 and 2 ÷ 5 = 0.4. Two slopes bend the line, so the pieces cannot touch along it.',
+      true,
+    ],
+    [
+      '13 × 5 = 65',
+      'True, and that is the puzzle: 65 is not 64. But it is about the areas, not about the edges.',
+    ],
+  ],
+  circle: [
+    [
+      '3',
+      'A hexagon with its corners on the circle is exactly 3 long. The circle is longer than any convex shape inside.',
+    ],
+    [
+      'π',
+      'The circle is 1 wide, so it is π ≈ 3.1416 around. The staircase is longer: its steps go across and down.',
+      true,
+    ],
+    [
+      '3.5',
+      'The polygon with 8 sides round the circle is 3.3137 long, and the circle is shorter than any shape round it.',
+    ],
+    [
+      '4',
+      'That is the staircase. A polygon with 8 sides round the circle is only 3.3137 long, and it is outside as well.',
+    ],
+  ],
+  area: [
+    ['on 1', 'It is 0.9142 after one fold and 0.7884 after seven. It keeps coming down, so it is not 1.'],
+    [
+      'on π/4',
+      'Yes: 0.8087 after four folds, 0.7884 after seven, and π/4 ≈ 0.7854. Areas can be trusted, lengths not.',
+      true,
+    ],
+    [
+      'on 0.9',
+      'It is below 0.9 from the second fold on, and 0.7884 after seven. It settles on π/4 ≈ 0.7854.',
+    ],
+    ['nowhere', 'It never goes below the area of the circle, π/4 ≈ 0.7854, and it keeps coming down to it.'],
+  ],
+  step: [
+    ['the same', 'Across 1 and down 1 is 2, but the straight way is only √2 ≈ 1.4142. That is not the same.'],
+    [
+      '√2 times',
+      'Yes: 2 ÷ √2 = √2 ≈ 1.4142. Close in, a stair is about 41% longer than its curve: they do not lie along it.',
+      true,
+    ],
+    [
+      '2 times',
+      'The stairs are 2 long, but the straight way is √2 ≈ 1.4142, not 1. So it is 2 ÷ √2 = √2 ≈ 1.4142 times.',
+    ],
+    [
+      '4 ÷ π times',
+      'That is the whole staircase over the whole circle, 4 ÷ π ≈ 1.2732. At 45° it is √2 ≈ 1.4142, the most.',
+    ],
+  ],
+}

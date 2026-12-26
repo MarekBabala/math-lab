@@ -13,6 +13,8 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Limits | JavaScript, drawn on a canvas | [`near.js`](../near.js), [`laws.js`](../laws.js), [`far.js`](../far.js), [`farinfo.js`](../farinfo.js), [`asks.js`](../asks.js), [`farcode.js`](../farcode.js), [`lanes.js`](../lanes.js), [`swings.js`](../swings.js), [`board.js`](../board.js), [`formula.js`](../formula.js), [`limits.mjs`](../limits.mjs), [`terms.mjs`](../terms.mjs), [`reach.mjs`](../reach.mjs), [`steps.mjs`](../steps.mjs), [`exact.mjs`](../exact.mjs), [`guesses.mjs`](../guesses.mjs) |
 | Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`motion.js`](../motion.js), [`motiondraw.js`](../motiondraw.js), [`motionfilm.js`](../motionfilm.js), [`motion.mjs`](../motion.mjs), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
+| Complete the square in Algebra | JavaScript, drawn on a canvas | [`square.js`](../square.js), [`squaredraw.js`](../squaredraw.js), [`square.mjs`](../square.mjs) |
+| Proofs | JavaScript, drawn on a canvas | [`cheat.js`](../cheat.js), [`cheatdraw.js`](../cheatdraw.js), [`cheat.mjs`](../cheat.mjs) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs) |
 | The unit circle in Trigonometry | JavaScript, drawn on a canvas | [`circle.js`](../circle.js), [`circledraw.js`](../circledraw.js), [`circlefilm.js`](../circlefilm.js), [`circlewords.js`](../circlewords.js), [`circlecode.js`](../circlecode.js), [`circle.mjs`](../circle.mjs) |
@@ -211,6 +213,24 @@ This is what Archimedes did up to 96 slices. The lesson can go on to 2¹⁰⁰, 
 
 The other two tabs do not need this. In **Around**, everything is counted in radii, so the picture for a coin is the picture for the Earth. In **Inside**, every slice and every ring is a shape with a place and a turn for each moment ([`proof.mjs`](../proof.mjs)). A test adds up their areas at many moments, because a proof with moving pieces is only right if nothing gets lost on the way.
 
+## Complete the square
+
+x² + bx is a square with the side x and two strips with the width b/2. One corner is missing, and it is a square with the side b/2. With that corner, the whole is (x + b/2)².
+
+[`square.mjs`](../square.mjs) counts with fractions made of whole numbers (`BigInt`), so b = 5 gives a corner of 25/4 and not 6.25 with rounding behind it. A root that is not a fraction stays a root, such as −3 + √2, and the decimal number next to it says "≈".
+
+Three cases need more care. When b is negative, the strips are taken away, and the corner is taken away twice, so it comes back once. When a is not 1, the corner counts a times. When the lowest point of a parabola that opens upward is above the axis, there are no roots. With a = 0 there is no square at all, and the page explains that instead of drawing something wrong.
+
+The film is a function of the time. Every picture can be calculated on its own, so visitors can stop the film anywhere, change a number and go on.
+
+## Pictures that cheat
+
+**Proofs** starts with two pictures that look right. Its numbers are in [`cheat.mjs`](../cheat.mjs).
+
+**64 = 65.** Two triangles and two trapezoids make a square of 8 by 8 and then a rectangle of 13 by 5. The slanted edges have the slopes 3/8 and 2/5, which is almost the same. So they do not touch, and a thin gap of exactly 1 square stays open. The sides 3, 5, 8 and 13 are Fibonacci numbers. With the other sizes from 5 to 55, the rectangle is one square too large or one too small, in turn. When it is too small, the pieces lie on top of each other. The tests add up the areas of the pieces at many moments of the film: nothing grows on the way.
+
+**π = 4.** A staircase around a circle that is 1 wide stays 4 long, however many steps it has. Every point of it comes as close to the circle as you like, and the area inside it comes closer to π/4. Only its length does not follow, because the steps never turn into the direction of the circle.
+
 ## Pieces of paper
 
 [`pieces.mjs`](../pieces.mjs) calculates the five pieces of the puzzle for any right triangle. The canvas draws them. On top of each piece lies a button that you cannot see, cut to exactly the same shape. That makes a piece as easy to grab as it looks, and it also works with a finger and with the keyboard.
@@ -226,7 +246,7 @@ Two larger pieces stay outside and load only when someone needs them:
 
 ## Add a lesson
 
-A new lesson gets the look, the full screen button, the challenge strip and the Python card from the shared layout. You write only the math. Start with **Algebra**, the shortest lesson, and read the [design guide](../DESIGN.md).
+A new lesson gets the look, the full screen button, the challenge strip and the Python card from the shared layout. You write only the math. Start with the lesson **Geometry**, which is short and stands in `app.js`, and read the [design guide](../DESIGN.md).
 
 1. Add an icon to [`Icon.astro`](../Icon.astro), and the lesson to the list `labs` in [`Workshop.astro`](../Workshop.astro).
 2. Write three functions, in a file of their own if they get long:
@@ -235,7 +255,7 @@ A new lesson gets the look, the full screen button, the challenge strip and the 
    - One returns the Python program with the numbers of the current drawing.
 3. Add an entry to `modules` at the top of [`app.js`](../app.js): the title, a sentence about the lesson, the start values and the three functions as `open`, `draw` and `code`.
 
-For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Pythagorean theorem**, **Circle**, **Trigonometry**, **Limits**, **Calculus** and **Sphere** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
+For a lesson with tabs, write `parts` instead of the three functions. Each part has its own name, icon and three functions, and all parts share the start values. **Point**, **Equations**, **Algebra**, **Functions**, **Pythagorean theorem**, **Circle**, **Trigonometry**, **Limits**, **Calculus**, **Proofs** and **Sphere** work like this. The `id` of a part ends up in the address, as in `#pythagoras/puzzle`.
 
 ## Rust in the 3D lessons
 
