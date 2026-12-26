@@ -1357,7 +1357,7 @@ test('the answers stand two and two, so that the bar and the paper keep their he
   // In a window that is not wide, a question can need three lines
   assert.ok(
     rule(
-      '\\(min-width: 1001px\\) and \\(max-width: 1200px\\), [^{]*max-height: 799px\\)',
+      '\\(min-width: 1001px\\) and \\(max-width: 1200px\\),\\s[^{]*max-height: 799px\\)',
       '\\.mission',
       'min-height: 104px',
     ),
@@ -1611,10 +1611,13 @@ test('Next, Show me and One step work while the film runs back', () => {
       assert.ok(playing())
       assert.ok(s.t < 15, 'it does not run back: ' + s.t)
     }
-    // One step finishes what runs
+    // One step plays on to the next stop, and a second click is there at once
     again()
+    const next_ = pieceStops.find((stop) => stop > s.t)
     $('#one').onclick()
-    assert.equal(s.t, pieceEnd)
+    assert.ok(playing())
+    $('#one').onclick()
+    assert.equal(s.t, next_)
     assert.ok(!playing())
     // Next brings the next question, and the film goes on
     again()
