@@ -27,6 +27,8 @@ import { start as stageStart, use as usePainter } from './stage.js'
 import { start as volumeStart, openVolume, drawVolume, volumeCode } from './volume.js'
 import { start as skinStart, openSkin, drawSkin, skinCode } from './skin.js'
 import { start as spinStart, openSpin, drawSpin, spinCode } from './spin.js'
+import { start as squareStart, openSquare, drawSquare, squareCode } from './square.js'
+import { home, quarters } from './square.mjs'
 import { loadPainter, loadSolids } from './kernel.js'
 import {
   ink,
@@ -142,11 +144,27 @@ const modules = {
   },
   algebra: {
     heading: 'Quadratic explorer',
-    description: 'Explore how changing coefficients transforms a parabola and its roots.',
-    start: { a: 1, b: -2, c: -3, roots: true, vertex: true },
-    open: algebra,
-    draw: drawAlgebra,
-    code: algebraCode,
+    description:
+      'Explore how a, b and c shape a parabola. Then complete the square to find its lowest point and roots.',
+    start: { ...squareStart, ...home, roots: true, vertex: true },
+    parts: [
+      {
+        id: '',
+        name: 'Coefficients',
+        icon: 'quadratic',
+        open: algebra,
+        draw: drawAlgebra,
+        code: algebraCode,
+      },
+      {
+        id: 'square',
+        name: 'Complete the square',
+        icon: 'corner',
+        open: openSquare,
+        draw: drawSquare,
+        code: squareCode,
+      },
+    ],
   },
   monge: {
     heading: 'Monge’s three-circle theorem',
@@ -473,7 +491,15 @@ print("Real roots:", sp.solveset(f, x, sp.S.Reals))
 print("Derivative:", sp.diff(f, x))`
 }
 function algebra() {
-  const s = state.algebra
+  const real = state.algebra
+  // Until somebody sets something, each tab has its own example. After that both show the same quadratic. Here it is the
+  // nearest one that the sliders can hold, and only a hand here changes the numbers of the other tab.
+  if (!real.own) Object.assign(real, home)
+  const s = quarters(real),
+    keep = () => {
+      Object.assign(real, { a: s.a, b: s.b, c: s.c })
+      updateAlgebra()
+    }
   shell({
     tools:
       key('Function', purple) +
@@ -502,16 +528,16 @@ function algebra() {
       s.c = quarter(y + (s.b * s.b) / (4 * s.a), s.c, 8)
       setSlider('b', s.b)
       setSlider('c', s.c)
-      updateAlgebra()
+      keep()
     }),
   ]
-  ;['a', 'b', 'c'].forEach((k) => bindSlider(k, s, k, updateAlgebra))
-  bindCheck('roots', s, 'roots', updateAlgebra)
-  bindCheck('vertex', s, 'vertex', updateAlgebra)
+  ;['a', 'b', 'c'].forEach((k) => bindSlider(k, s, k, keep))
+  bindCheck('roots', real, 'roots', updateAlgebra)
+  bindCheck('vertex', real, 'vertex', updateAlgebra)
   updateAlgebra()
 }
 function updateAlgebra() {
-  const s = state.algebra,
+  const s = quarters(state.algebra),
     d = s.b * s.b - 4 * s.a * s.c,
     r = roots(s),
     vx = -s.b / (2 * s.a),
@@ -549,7 +575,7 @@ function updateAlgebra() {
   draw()
 }
 function drawAlgebra() {
-  const s = state.algebra,
+  const s = quarters(state.algebra),
     r = roots(s),
     v = s.a ? -s.b / (2 * s.a) : 0,
     f = (x) => s.a * x * x + s.b * x + s.c,

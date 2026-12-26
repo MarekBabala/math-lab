@@ -375,12 +375,16 @@ h1 {
 [type='range']::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--m) calc(11px + var(--fill, 0) * (100% - 22px)), var(--line) 0);
+  background:
+    var(--ticks, none),
+    linear-gradient(90deg, var(--m) calc(11px + var(--fill, 0) * (100% - 22px)), var(--line) 0);
 }
 [type='range']::-moz-range-track {
   height: 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--m) calc(11px + var(--fill, 0) * (100% - 22px)), var(--line) 0);
+  background:
+    var(--ticks, none),
+    linear-gradient(90deg, var(--m) calc(11px + var(--fill, 0) * (100% - 22px)), var(--line) 0);
 }
 [type='range']::-webkit-slider-thumb {
   appearance: none;

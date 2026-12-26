@@ -1061,3 +1061,61 @@ export const growth = {
     ],
   ],
 }
+
+// Complete the square. Every wrong answer is one of the slips that everybody makes. `corner` is about x² + 6x, a square x
+// by x and two strips 3 by x. `perfect`, `forgot`, `none` and `times` have their numbers in the question. The lowest point has its own
+// answers, made from the numbers on the page, in square.mjs.
+export const square = {
+  corner: [
+    ['3', 'That is b/2, a side of the corner, not its area. The corner is a square 3 by 3.'],
+    ['6', 'That is b, both strips together. The missing corner is only one square, 3 by 3.'],
+    ['9', '3 · 3 = 9. The corner is a square with the side b/2 = 3, so its area is (b/2)².', true],
+    ['18', 'That is two corners. The two strips leave one corner open, so only one is missing.'],
+  ],
+  perfect: [
+    ['x² + 6x + 3', 'The 3 is b/2, a side. The corner is 3 · 3 = 9, so x² + 6x + 3 is not a square.'],
+    ['x² + 6x + 6', 'The 6 is b. A square needs the corner (b/2)² = 9, so x² + 6x + 6 is not a square.'],
+    ['x² + 6x + 9', 'Yes. 9 = 3 · 3 is the corner, so x² + 6x + 9 is (x + 3)². Check x = 1: 16 = 4².', true],
+    ['x² + 3x + 9', 'With 3x, each strip is 3/2 wide. Its corner is (3/2)² = 9/4, not 9.'],
+  ],
+  forgot: [
+    ['Nothing', 'At x = 2, x² + 6x is 16, but (x + 3)² is 25. They are not the same.'],
+    [
+      'To take 9 out',
+      'The corner 9 was added to fill the square, so it has to be taken out: x² + 6x = (x + 3)² − 9.',
+      true,
+    ],
+    ['To take 3 out', 'That takes out b/2. (x + 3)² − 3 is x² + 6x + 6, which is 6 too much. It must be 9.'],
+    ['To add 9', 'The square already has its corner. Adding 9 again gives x² + 6x + 18, not x² + 6x.'],
+  ],
+  none: [
+    [
+      'It stays above 0',
+      '(x + 1)² + 4 is never below 4, because a square is never below 0. So y is never 0.',
+      true,
+    ],
+    ['It opens down', 'a = 1 is positive, so it opens upward. That is why the lowest point matters.'],
+    [
+      'It is left of 0',
+      'Left or right does not matter. The height of the lowest point does: it is 4, above the axis.',
+    ],
+    [
+      'Roots are far away',
+      'The lowest point is at height 4, so the parabola never comes down to the axis, however far you look.',
+    ],
+  ],
+  // 2x² + 12x + 5 = 2(x + 3)² − 13: the corner 9 counts 2 times
+  times: [
+    [
+      '−13',
+      'The corner 9 counts 2 times: 2(x + 3)² is 2x² + 12x + 18. So 18 comes out, and 5 − 18 = −13.',
+      true,
+    ],
+    [
+      '−4',
+      'That is the answer for x² + 6x + 5. With 2x² the corner 9 counts 2 times, so 18 comes out, not 9.',
+    ],
+    ['14', 'That adds the corner. It was added to fill the square, so it comes out: 2 · 9 = 18, not +9.'],
+    ['5', '2(x + 3)² is 18 more than 2x² + 12x. That 18 has to come out, so the end is 5 − 18.'],
+  ],
+}

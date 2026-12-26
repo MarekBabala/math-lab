@@ -360,10 +360,10 @@ export function begin(s, part) {
   if (part.stops)
     $('#one').onclick = () => {
       const { end } = tab.film(s),
-        stops = tab.stops(s)
-      // A second click finishes the step that is running.
-      if (goal !== null) return rest(s, goal)
-      if (s.t < end) play(s, stops.find((stop) => stop > s.t + 1e-6) ?? end)
+        next = tab.stops(s).find((stop) => stop > s.t + 1e-6) ?? end
+      // A second click finishes the step that is running. A film that plays stops at its next stop.
+      if (goal === next) return rest(s, goal)
+      if (s.t < end) play(s, next)
     }
   $('#rewind').onclick = () => rest(s, 0)
   $('#progress').oninput = (e) => rest(s, (e.target.value / 1000) * tab.film(s).end)
@@ -892,7 +892,17 @@ export function update(s) {
   const word = running ? 'Pause' : t && t === film.end ? 'Play again' : t ? 'Continue' : film.name
   if ($('#play span').textContent !== word) $('#play span').textContent = word
   $('#progress').value = film.end ? Math.round((t / film.end) * 1000) : 0
-  $('#progress').setAttribute('aria-valuetext', Math.round((t / film.end) * 100 || 0) + ' percent')
+  // A film with steps says which one it is in, and shows where they end.
+  const steps = (tab.stops?.(s) ?? []).filter((stop) => stop > 1e-6 && stop < film.end - 1e-6)
+  $('#progress').setAttribute(
+    'aria-valuetext',
+    tab.stops
+      ? t
+        ? `step ${steps.filter((stop) => stop < t - 1e-6).length + 1} of ${steps.length + 1}`
+        : 'start'
+      : Math.round((t / film.end) * 100 || 0) + ' percent',
+  )
+  stopMarks($('#progress'), steps, film.end)
   fillTrack($('#progress'))
 
   // A part without a function can name what it is about: a ball.
@@ -914,6 +924,24 @@ export function update(s) {
   writeQuestion(s)
   tell(running)
   repaint()
+}
+// Small quiet gaps in the track of the film where "One step" stops. Where they would touch each other, there are none.
+function stopMarks(input, steps, end) {
+  const at = [0, ...steps.map((stop) => stop / end), 1],
+    roomy = steps.length && at.every((x, i) => !i || x - at[i - 1] >= 0.04),
+    // A tick is 2 pixels wide, and the track starts and ends half a thumb inside the input.
+    layers = roomy
+      ? steps
+          .map((stop) => stop / end)
+          .map(
+            (f) =>
+              `linear-gradient(#fff, #fff) calc(${(f * 100).toFixed(2)}% + ${(10 - 20 * f).toFixed(2)}px) 0 / 2px 100% no-repeat`,
+          )
+          .join(',')
+      : 'none'
+  if (input.dataset.ticks === layers) return
+  input.dataset.ticks = layers
+  input.style.setProperty('--ticks', layers)
 }
 // People who listen to the page hear what a film says, and after every change the result. That
 // comes when everything has been quiet for a moment.
