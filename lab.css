@@ -3068,3 +3068,36 @@ dialog h3 {
 .stage:has(#numbers.sine) .kind.level {
   min-height: calc(14px + 2lh);
 }
+
+/* Proofs, Chain rule: a caption has room for two lines in a narrower window, so that the drawing keeps its size while a film runs.
+   On a phone the four answers stand two and two, so that no row is longer than another. */
+@media (max-width: 1240px) {
+  .stage:has(#numbers.chain) .kind.level {
+    min-height: calc(14px + 2lh);
+  }
+}
+@media (max-width: 760px) {
+  #content:has(#numbers.chain) .challenge-actions:has(.chips:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  #content:has(#numbers.chain) .chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1 1 60%;
+  }
+  #content:has(#numbers.chain) #show-me {
+    margin-left: auto;
+  }
+}
+/* Chain rule: the question bar keeps the height of its longest state, so that the drawing keeps its height when somebody answers. */
+@media (min-width: 761px) {
+  #content:has(#numbers.chain) .mission {
+    min-height: 96px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 800px) {
+  #content:has(#numbers.chain) .mission {
+    min-height: 132px;
+    margin-top: 12px;
+  }
+}

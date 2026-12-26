@@ -56,7 +56,7 @@ export const num = (n, most = 6) => small(rounded(n, most), 9)
 // a + b − c: a minus sign for what is negative, not a plus in front of it
 export const plus = (n, i, most = 5) => (i ? (n < 0 ? ' − ' : ' + ') + num(abs(n), most) : num(n, most))
 // What a text of num() says as a number. A very small or large one is written with a power of ten, and with fewer digits.
-const reads = (text) => {
+export const reads = (text) => {
   const plain = text.replace('−', '-'),
     [, head = 1, power] = /^-?(?:([\d.]+)·)?10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)$/.exec(plain) ?? []
   if (!power) return +plain
