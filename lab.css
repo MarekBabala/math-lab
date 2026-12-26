@@ -2930,3 +2930,8 @@ dialog h3 {
   box-sizing: content-box;
   min-height: 44px;
 }
+/* An exponent must not make the box higher. */
+#panel .formula sup {
+  font-size: 0.62em;
+  line-height: 0;
+}

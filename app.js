@@ -464,10 +464,10 @@ function formula(s) {
 function algebraCode(s) {
   return `import sympy as sp
 x = sp.symbols("x")
-a, b, c = ${s.a}, ${s.b}, ${s.c}
+a, b, c = sp.Rational("${s.a}"), sp.Rational("${s.b}"), sp.Rational("${s.c}")
 f = a*x**2 + b*x + c
 print("Equation:", f)
-print("Roots:", sp.solve(f, x))
+print("Real roots:", sp.solveset(f, x, sp.S.Reals))
 print("Derivative:", sp.diff(f, x))`
 }
 function algebra() {
@@ -843,7 +843,7 @@ function pythagoras() {
   $('#quiz').onsubmit = (e) => {
     e.preventDefault()
     const q = pythChallenges[s.challenge]
-    if (Math.abs(q.c - $('#answer').value) < 0.001) ask('', `Correct! √(${q.a}² + ${q.b}²) = ${q.c}.`)
+    if (Math.abs(q.c - $('#answer').value) < 0.001) ask('', `Correct. √(${q.a}² + ${q.b}²) = ${q.c}.`)
     else
       ask(`Not quite for ${q.a} and ${q.b}. First square the legs and add them; then take the square root.`)
   }
@@ -869,8 +869,8 @@ function updatePythagoras() {
     ) + `<div class="area-total">Hypotenuse c <strong>${show(c, 4)}</strong></div>`,
   )
   $('#state').textContent = Number.isInteger(c) ? 'Whole-number sides' : 'Right triangle'
-  $('#tip').textContent =
-    s.step <= 2 ? 'Drag A or B · 1 grid space = 1 unit' : 'Identical outer squares and identical triangles'
+  // Steps 1 and 2 write their tip when they draw, because only the drawing knows the size of a grid space.
+  if (s.step > 2) $('#tip').textContent = 'Identical outer squares and identical triangles'
   showCode(pythagorasCode(s))
   draw()
 }
@@ -885,6 +885,9 @@ function drawPythagoras() {
   const both = step === 2
   // Without the squares, the letter B needs a little room above the triangle.
   sheet(both ? [-b, a + b] : [0, a], both ? [-a, a + b] : [0, b * 1.12], { equal: true, axes: false, cell })
+  // Small squares get a grid of dots every 5 units.
+  const unit = cell(view.scale[0])
+  $('#tip').textContent = `Drag A or B · 1 grid space = ${unit} unit${unit > 1 ? 's' : ''}`
   const shape = (list, ...style) => path(corners(...list), ...style)
   const size = (n) => view.sx(n) - view.sx(0)
   if (both) {
@@ -1010,7 +1013,7 @@ function trig() {
     tip: 'Drag an orange point',
     picture: 'A point on a circle, and the sine and cosine waves it draws.',
     insight:
-      '<h2>Why sine waves repeat</h2><p>A rotating point on a circle has coordinates (cos θ, sin θ). Changing amplitude scales the wave, frequency controls how fast it repeats, and phase moves it left or right.</p>',
+      '<h2>Why sine waves repeat</h2><p>A point on a circle of radius A has the coordinates (A cos, A sin), and here its angle is the effective angle: frequency · θ + phase. Changing amplitude scales the wave, frequency controls how fast it repeats, and phase moves it left or right, by phase ÷ frequency.</p>',
   })
   const sample = (angle) => {
     s.angle = clamp(0, angle, 360)
@@ -1061,8 +1064,8 @@ function updateTrig() {
     '#numbers',
     formulaBox(wave, wave.length) +
       measures(
-        ['Sine at θ', show(s.amp * Math.sin(theta)), words[2]],
-        ['Cosine at θ', show(s.amp * Math.cos(theta)), words[1]],
+        ['Sine wave at θ', show(s.amp * Math.sin(theta)), words[2]],
+        ['Cosine wave at θ', show(s.amp * Math.cos(theta)), words[1]],
       ) +
       facts(['Period', fmt((2 * Math.PI) / s.freq) + ' rad']),
   )

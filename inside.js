@@ -1,7 +1,7 @@
-// Circle, third part: πr². Cut the circle and put it together again as something with straight sides. Nothing gets
-// lost on the way, so the area stays. There are two ways: slices, which make a rectangle the more there are, and
-// rings, which make a triangle and then exactly the same rectangle. The film is in insidefilm.js, the paper in
-// insidedraw.js, the pieces in proof.mjs.
+// Circle, third part: πr². Cut the circle and put it together again as something with straight sides. There are
+// two ways: slices, which lose nothing on the way and make a rectangle the more there are, and rings, which are
+// almost strips and make a triangle and then exactly the same rectangle. The film is in insidefilm.js, the paper
+// in insidedraw.js, the pieces in proof.mjs.
 import { marks, words } from './paper.js'
 import { formulaBox, measures, layer, put, $ } from './lesson.js'
 import { begin, touch, turn, small, equals, bindDial, dial } from './calculus.js'
@@ -45,7 +45,7 @@ function caption(v, s) {
   // With few slices, the shape is not the rectangle of the squares yet.
   if (v.squares > 0.3 && (rings || shown >= 48)) return '3 squares and about 0.14 more: A = πr²'
   if (rings) {
-    if (p >= 0.95) return 'Same pieces, same area: πr is half of 2πr, and r high'
+    if (p >= 0.95) return 'Same area: πr is half of 2πr, and r high'
     if (p > 0.62) return 'Turn one half over, so that it fits onto the other'
     if (p > 0.55) return 'Cut the triangle in the middle'
     if (told && p >= 0.52) return 'The outer ring is about 2πr long. All rings stack r high'
@@ -274,7 +274,7 @@ wide = r / rings
 total = 0
 for i in range(rings):
     middle = (i + 0.5) * wide      # the middle line of ring i
-    # A ring is as large as a strip that is as long as its middle line and as wide as the ring.
+    # A thin ring is almost a strip that is as long as its middle line and as wide as the ring.
     total += 2 * pi * middle * wide
 print("the strips together:", total)
 print("πr² =", pi * r**2)`
@@ -292,10 +292,10 @@ print("π =", pi, " and πr² =", pi * r**2)`
 }
 
 const insight = `<h2>Why the inside of a circle is πr²</h2>
-<p>The edge of a circle is round, so its area is hard to measure. The trick is to cut the circle into pieces and put them together as something with straight sides. Nothing is cut away and nothing is added, so the new shape has the same area as the circle.</p>
-<p><strong>With slices.</strong> Cut the circle into two halves, and each half into slices. Open both halves like fans, and let the teeth fit into each other. The top and the bottom are wavy, because every slice has a piece of the circle at its end. Cut every slice in two, and the waves get smaller. With 96 slices, nobody sees them any more. One half slice goes to the other end, and the shape is a rectangle. Half of the way around is at the top and half at the bottom, so it is πr wide. It is as high as a slice is long, which is r. So the area is πr · r = πr².</p>
+<p>The edge of a circle is round, so its area is hard to measure. The trick is to cut the circle into pieces and put them together as something with straight sides.</p>
+<p><strong>With slices.</strong> Cut the circle into two halves, and each half into slices. Open both halves like fans, and let the teeth fit into each other. The top and the bottom are wavy, because every slice has a piece of the circle at its end. Cut every slice in two, and the waves get smaller. With 96 slices, nobody sees them any more. One half slice goes to the other end, and the shape is a rectangle. Nothing is cut away and nothing is added, so it has the area of the circle. Half of the way around is at the top and half at the bottom, so it is πr wide. It is as high as a slice is long, which is r. So the area is πr · r = πr².</p>
 <p>Is it really a rectangle? Not quite, not even with a million slices: there are always tiny waves. But they get smaller and smaller, and the shape comes as close to a rectangle as you want. That is a limit, and the lesson Limits is about it. The pieces never change, so together they always have the area of the circle. Only the shape changes.</p>
 <p><strong>With rings.</strong> Cut a disc into thin rings, like an onion, and cut every ring at the top. They open together, and every ring lies down as a strip. The strips make a triangle that is r high, because all rings together are as wide as the radius. Its base is the outer ring, about 2πr long. A triangle is half of a rectangle, so its area is ½ · 2πr · r = πr². Archimedes used a triangle like this one, as high as r and as long as the way around. Cut it in the middle and turn one half over, and the two halves make the same rectangle, πr wide and r high.</p>
-<p>The strips fit exactly, for any number of rings, even for 3. A ring between the radii a and b has the area π(b² − a²) = 2π · (a + b) ÷ 2 · (b − a). That is a strip as long as the middle line of the ring and as wide as the ring. Only the triangle has steps. They stick out as much as they fall short, so its area is that of a true triangle, and they get smaller the more rings you take.</p>
+<p>Is a ring really a strip? Not quite: its outer edge is longer than its inner edge. But a thin ring is almost a strip as long as its middle line and as wide as the ring, and the thinner the rings, the closer each one comes to its strip. The strips themselves fit exactly, for any number of rings, even for 3. Only the triangle has steps. They stick out as much as they fall short, so its area is that of a true triangle, and they get smaller the more rings you take. (A check, once you know πr²: a ring between the radii a and b has the area π(b² − a²) = 2π · (a + b) ÷ 2 · (b − a), exactly as large as its strip.)</p>
 <p><strong>π squares.</strong> A square with the side r has the area r². The circle holds π of them: 3, and about 0.14 more. The square around the circle holds 4, and the shape with 12 sides inside it holds exactly 3.</p>
-<p>The rings tell one more thing. A thin ring has the area (way around) · (width) = 2πr · (width). So when the radius grows by a little, the area grows by the way around times that little. That is why the slope of A = πr² is 2πr: the derivative of the area is the way around.</p>`
+<p>The rings tell one more thing. A thin ring has about the area (way around) · (width) = 2πr · (width). So when the radius grows by a little, the area grows by about the way around times that little. That is why the slope of A = πr² is 2πr: the derivative of the area is the way around.</p>`

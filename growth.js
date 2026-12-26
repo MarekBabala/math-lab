@@ -223,7 +223,7 @@ function updateYear(s) {
   if (kept !== undefined) [s.own, kept] = [kept, undefined]
   put(
     '#numbers',
-    formulaBox(`y = ${formulaText(s, n)}`, formulaText(s, n).length + 4) +
+    formulaBox(`<div>y = ${raised(formulaText(s, n))}</div>`, formulaText(s, n).length + 4) +
       measures(
         ['Growth per year', `× ${small(f, digits)}`, words[1]],
         [`After ${yearsOf(t)}`, money(end, playing() ? 2 : undefined), words[0]],
@@ -247,6 +247,13 @@ function updateYear(s) {
     code: yearCode(s),
   }
 }
+// Set b^x with a real exponent. People who listen, or copy the text, still get the ^ and its brackets.
+const raised = (text) =>
+  text.replace(
+    /\^(\(?)([\w·]+(?:\.\w+)*)(\)?)/g,
+    (_, open, power, close) =>
+      `<sup><span class="unseen">^${open}</span>${power}${open && `<span class="unseen">${close}</span>`}</sup>${open ? '' : close}`,
+  )
 const formulaText = (s, n) => {
   const { money: P, rate: r } = s,
     head = P === 1 ? '' : small(P, 4) + ' · '
@@ -637,11 +644,11 @@ print("slope at x = 0:", slope if slope.is_finite else "does not exist")`
 }
 export const growthCode = (s) => (s.how === 'axis' ? axisCode(s) : yearCode(s))
 
-const insight = `<h2>Growing means multiplying</h2>
+const insight = raised(`<h2>Growing means multiplying</h2>
 <p>A quantity <strong>grows exponentially</strong> when every step of the same size multiplies it by the same number b. After x steps, <span class="math">y = a · b^x</span>. Doubling gives 1, 2, 4, 8, 16, and adding the same amount every step gives 1, 2, 3, 4, 5. The first kind of growth takes off, and the second one is a straight line.</p>
 <p><strong>Interest on interest.</strong> A bank that pays the rate r (6% is 0.06) once a year multiplies the balance by 1 + r. So $1,000 at 6% is worth 1000 · 1.06^10 ≈ $1,790.85 after 10 years, not $1,600. Simple interest would add the same $60 every year, and its balance is a line. With compound interest, every payment also earns interest. If the bank pays n times a year, the balance after t years is <span class="math">P(1 + r ÷ n)^(n·t)</span>. The curve in the picture is this formula. A real bank adds the interest at its payments only, which is the staircase of the film.</p>
 <p><strong>The number e.</strong> Cut the year into more and more pieces. For $1 at 100% a year (no real bank pays that much), the balance after a year is (1 + 1/n)ⁿ: about 2, 2.25, 2.44, 2.61 and 2.71 for 1, 2, 4, 12 and 365 payments. Every cut helps a bit less than the one before, and the numbers settle: they never pass <strong>e = 2.71828…</strong> Paying all the time gives <span class="math">P · e^(r·t)</span>, the most that any way of paying can reach. Why r·t? Cut the year into n = r·m pieces. Then (1 + r ÷ n)ⁿ = ((1 + 1 ÷ m)^m)^r, and the inside settles on e, so the whole settles on e^r.</p>
 <p><strong>How long to double?</strong> The balance doubles when b^T = 2, so <span class="math">T = ln 2 ÷ ln b</span>. That is the logarithm of 2 to the base b, <span class="math">log<sub>b</sub> 2</span>: how many steps of × b make × 2. At 6% that is ln 2 ÷ ln 1.06 ≈ 11.8957 years. The rule of 72 says 72 ÷ 6 = 12: a rule of thumb that works well for rates from about 4% to 10%, but it is not exact. A factor below 1 halves instead, and for b = 1 nothing grows, so there is no doubling time.</p>
 <p><strong>A straight line.</strong> The second picture is our own way to show how a log axis comes about. Draw a height y at <span class="math">1 + (y^p − 1) ÷ p</span>. With p = 1 nothing changes. When p comes down to 0, the tall heights are squeezed more and more, and what is left is <span class="math">1 + ln y</span>: on this axis, every doubling is the same distance. Then exponential growth is a straight line, and its slope is ln b. The numbers on the axis stay the true heights. A height of 0 or below has no place on such an axis, because the log of it does not exist.</p>
 <p><strong>What a logarithm is for.</strong> It answers “how many steps?”. Three doublings take 1 to 8, so log₂ 8 = 3, and about 1.585 doublings take 1 to 3, so log₂ 3 ≈ 1.585. Lengths on the squeezed axis add where heights multiply: ln 3 + ln 5 = ln 15. The slope of b^x at x = 0 is ln b. For b = e it is 1, and then the slope everywhere is the height: eˣ is its own slope. That is why e is the natural base.</p>
-<p>All the amounts on this page are examples, not advice about money.</p>`
+<p>All the amounts on this page are examples, not advice about money.</p>`)

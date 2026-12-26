@@ -1127,3 +1127,9 @@ test('Straighten it: the numbers of the axis are fully on the paper, and the poi
   assert.ok(seen('0').includes('+ 2.708'))
   size(800, 520)
 })
+
+test('the big formula has real exponents, and people who listen still hear them', () => {
+  open('growth')
+  assert.match($('#numbers').innerHTML, /y = 2<sup><span class="unseen">\^<\/span>x<\/sup>/)
+  assert.match(words('#numbers'), /y = 2\^x/)
+})

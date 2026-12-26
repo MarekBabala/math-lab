@@ -664,10 +664,13 @@ function weigh({ t, from, to }, spots, sum) {
 const errorOf = (s, rule = s.rule, n = count(s)) =>
     total(strips(known(s).f, s.from, s.to, n, rule)) - (areaOf(s).value ?? NaN),
   size = (s) => 1e-3 * (1 + abs(areaOf(s).value)),
+  // "Less than 0.1 off" means less. A Left sum that is exactly 0.1 off, such as 45 strips for the Jump, may come
+  // out a hair below it, and that does not count.
+  enough = (s, n = count(s)) => abs(errorOf(s, 'left', n)) < 0.1 - 1e-9,
   // The slider goes up to 100 strips.
   fewest = (s) => {
     let n = 1
-    while (n < 101 && !(abs(errorOf(s, 'left', n)) < 0.1)) n++
+    while (n < 101 && !enough(s, n)) n++
     return n
   },
   // The rule with the smallest error for four strips
@@ -676,14 +679,14 @@ const errorOf = (s, rule = s.rule, n = count(s)) =>
 const tasks = [
   rescue,
   {
-    when: (s) => abs(errorOf(s, 'left', 4)) > 0.1 && fewest(s) < 101,
+    when: (s) => !enough(s, 4) && fewest(s) < 101,
     says: () => 'How many strips does the Left sum need to be less than 0.1 off?',
     done: (s) => {
-      if (s.rule !== 'left' || !(abs(errorOf(s)) < 0.1 && abs(errorOf(s, 'left', 4)) > 0.1)) return false
+      if (s.rule !== 'left' || !enough(s) || enough(s, 4)) return false
       const { f } = known(s),
         { rises, falls } = nature(f, s.from, s.to),
         sure = Math.ceil(((s.to - s.from) * abs(f(s.to) - f(s.from))) / 0.1 - 1e-9)
-      return `${s.n} strips will do: ${small(abs(errorOf(s)))} off.${(rises || falls) && real(sure) ? ` You could know it before: with ${sure} strips, the whole column is only 0.1.` : ''}`
+      return `${s.n} strip${s.n === 1 ? '' : 's'} will do: ${small(abs(errorOf(s)))} off.${(rises || falls) && real(sure) ? ` You could know it before: with ${sure} strips, the whole column is only 0.1.` : ''}`
     },
     solve: (s) => ({ rule: 'left', n: fewest(s) }),
   },
@@ -693,7 +696,7 @@ const tasks = [
     done: (s) =>
       s.rule === 'left' &&
       errorOf(s) > size(s) &&
-      'Too high! Where the curve falls, the left end of a strip is its high end.',
+      'Too high. Where the curve falls, the left end of a strip is its high end.',
     solve: () => ({ text: 'x²', from: -2, to: 0, rule: 'left', n: 4, own: true }),
   },
   {
@@ -717,7 +720,7 @@ const tasks = [
     done: (s) =>
       errorOf(s, 'left', s.n) < -size(s) &&
       errorOf(s, 'right', s.n) < -size(s) &&
-      'Both too low! They trap the area only if the curve just climbs or just falls.',
+      'Both too low. Left and Right are sure to trap the area when the curve just climbs or just falls, and this curve does neither.',
     solve: () => ({ text: 'sin(x)', from: 0, to: Math.PI, rule: 'left', n: 4, own: true }),
   },
 ]

@@ -21,7 +21,7 @@ import {
 } from './paper.js'
 import { show, layer, formulaBox, facts, put } from './lesson.js'
 import { write } from './functions.mjs'
-import { gauss, turns } from './numeric.mjs'
+import { area as between, gauss, turns } from './numeric.mjs'
 import {
   known,
   now,
@@ -64,8 +64,13 @@ const { abs, max, min, PI } = Math,
   real = Number.isFinite
 let grips
 
+// Where x starts, for new ends: a bit to the right of the start
+const pick = ({ from, to }) => ({ x: +(from + 0.19 * (to - from)).toFixed(2) })
 // How far x may go to the left of the start
 const room = (s) => 0.22 * (s.to - s.from)
+// Between x and the start there can be a gap or a pole that f has on its left, such as 1/x at 0. Then g(x) does not
+// exist, whatever number the adding up makes of it. The reason, or nothing.
+const stuck = (s, x) => (x < s.from ? problem(s, between(now(s), x, s.from)) : '')
 // The area so far as a function. It is added up once in small pieces, to both sides of the start.
 let saved = {}
 function soFar(s) {
@@ -135,7 +140,7 @@ export function openSoFar(s) {
   s.x = clamp(s.from - room(s), s.x, s.to)
   begin(s, {
     example: { text: 'sin(x)', from: 0, to: 2 * PI },
-    pick: ({ from, to }) => ({ x: +(from + 0.19 * (to - from)).toFixed(2) }),
+    pick,
     look: () => ({
       tools: layer('family', 'Other starts: + C', marks[2], s.family),
       picture:
@@ -185,7 +190,8 @@ function update(s) {
     y = f(x),
     // On the axis, the film tells what comes next.
     next = abs(y) < 1e-9 ? f(x + 1e-3 * (s.to - s.from)) : y,
-    area = issue ? NaN : soFar(s)(x),
+    stop = issue ? '' : stuck(s, x),
+    area = issue || stop ? NaN : soFar(s)(x),
     F = !issue && settled() && formula(s),
     digits = playing() ? 2 : 4,
     name = `g(${nice(x, digits)})`,
@@ -196,13 +202,14 @@ function update(s) {
       facts(
         ['Height of f, slope of g', `<span style="color:${words[0]}">${show(y, 4)}</span>`],
         ['Antiderivative F', F ? write(F.tree) : issue || !settled() ? '—' : 'none found'],
-        ...(F
+        ...(F && !stop
           ? [[`F(${nice(x, digits)}) − F(${nice(s.from)})`, `${show(F.F(x), 4)} − ${inside(F.F(s.from), 4)}`]]
           : []),
       ),
   )
   const state =
     issue ||
+    stop ||
     (!s.t
       ? s.family
         ? 'Another start moves g up or down, but its slope stays'
@@ -216,7 +223,7 @@ function update(s) {
           : next > 0
             ? 'f is above the axis: the area grows, and g climbs'
             : 'f is below the axis: it takes area away, and g falls')
-  return { state, warn: !!issue, tip: issue ? '' : 'Drag x', code: soFarCode(s) }
+  return { state, warn: !!(issue || stop), tip: issue ? '' : 'Drag x', code: soFarCode(s) }
 }
 
 // How much every part of the area counts, where there is most room for it. The line at x and its
@@ -245,6 +252,7 @@ export function drawSoFar(s) {
   const f = now(s),
     issue = problem(s),
     { x, waits } = look(s),
+    stop = !issue && stuck(s, x),
     { top, bottom } = margins,
     middle = top + (H - top - bottom) * 0.5,
     across = [s.from - room(s) * 1.2, s.to + room(s) * 0.75],
@@ -266,6 +274,8 @@ export function drawSoFar(s) {
           graph((v) => g(v) + (c * (high - low)) / 5, '#c9bfff', 2, { to: s.to, bare: true, behind: true })
       }
       graph(g, '#c9bfff', 2.4, { from: max(x, s.from), to: s.to, dash: [3, 7], bare: true })
+      // Where the area does not exist, there is no number of it to draw.
+      if (stop) return
       graph(g, marks[2], 3.6, { from: min(x, s.from), to: max(x, s.from), bare: true })
       const place = at(x, g(x))
       below = place[1]
@@ -280,7 +290,7 @@ export function drawSoFar(s) {
     })
   lane('f', top, g ? H - middle + 16 : bottom, () => {
     sheet(across, range(f, s.from, s.to), { names: ['x', 'f'] })
-    if (g && drawn()) {
+    if (g && !stop && drawn()) {
       const [a, b] = x < s.from ? [x, s.from] : [s.from, x]
       fill(under(f, a, b), { edge: marks[2], flip: x < s.from })
     }
@@ -292,7 +302,7 @@ export function drawSoFar(s) {
       if (waits !== null) disc(at(x, y), 13, null, marks[2], 2.5)
       beside('height ' + show(y, 3), [view.sx(x), view.sy(y) + (y < 0 ? 18 : -18)], words[0])
     }
-    if (g && drawn()) writeParts(f, g, min(x, s.from), max(x, s.from), x)
+    if (g && !stop && drawn()) writeParts(f, g, min(x, s.from), max(x, s.from), x)
   })
   if (g && drawn()) {
     const [px, py] = at(x, 0)
@@ -316,7 +326,14 @@ const near = (s, x) => abs(s.x - x) < 0.03 * (s.to - s.from)
 // Where the start was when somebody asked about it
 let first = {}
 const tasks = [
-  rescue,
+  // New ends can leave x on the far side of the pole, so x moves with them.
+  {
+    ...rescue,
+    solve: (s) => {
+      const ends = rescue.solve(s)
+      return { ...ends, ...pick(ends) }
+    },
+  },
   {
     when: (s) => {
       if (problem(s)) return false
@@ -353,10 +370,11 @@ const tasks = [
     solve: (s) => ({ family: true, from: +(s.from + 0.2 * (s.to - s.from)).toFixed(1), own: true }),
   },
   {
-    when: (s) => !problem(s) && real(soFar(s)(s.from - room(s) * 0.9)),
+    when: (s) => !problem(s) && !stuck(s, s.from - room(s) * 0.9),
     says: () => 'What happens to the area when x is to the left of the start?',
     done: (s) =>
       s.x < s.from - 0.3 * room(s) &&
+      !stuck(s, s.x) &&
       'It counts with the opposite sign. If you swap the two ends of an integral, you swap its sign.',
     solve: (s) => ({ x: +(s.from - 0.8 * room(s)).toFixed(2) }),
   },
@@ -366,15 +384,15 @@ const tasks = [
     says: () => 'Play the film. This page finds no formula F. Is there an area anyway?',
     done: (s) =>
       s.t === plan(s).end &&
-      `Yes: ${small(areaOf(s).value)}. Adding up always works. A formula for F is a lucky case.`,
+      `Yes: ${small(areaOf(s).value)}. Adding up works wherever the area exists, even without a formula F. A formula for F is a lucky case.`,
     solve: (s) => ({ t: plan(s).end }),
   },
 ]
 
 export function soFarCode(s) {
   const issue = problem(s),
-    // To the left of the start, f may have no value.
-    at = issue || real(soFar(s)(s.x)) ? s.x : s.to,
+    // To the left of the start, there may be no area.
+    at = issue || (!stuck(s, s.x) && real(soFar(s)(s.x))) ? s.x : s.to,
     whole = 'print("F(end) - F(start) =", sp.N(F.subs(x, end) - F.subs(x, start)))'
   return `${pythonStart(s, !issue)}
 start, end = ${pythonNumber(s.from)}, ${pythonNumber(s.to)}

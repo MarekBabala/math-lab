@@ -555,6 +555,8 @@ test('the Python program finds the same numbers', () => {
     assert.ok(lines.includes('Certain digits: ' + known), `${sides}: ${run.stdout}`)
   }
   assert.ok(pi.startsWith(bounds(2 ** 62).known))
+  // Square roots do reach 5 and 17 slices, so the comment only says that this halving does not.
+  for (const sides of [5, 7, 17]) assert.ok(!/root is not enough/.test(unrollCode({ sides })), String(sides))
 })
 
 test('the cuts stop where the numbers of the page do', () => {
@@ -794,8 +796,12 @@ test('after the film, the question about the turn starts from the start of the l
 test('the lesson says where its numbers come from', () => {
   open('unroll')
   const text = words('#insight')
-  // The reason for the piece around is the area, and the numbers for other numbers of slices say that they use π.
-  assert.ok(text.includes('½ · bottom · r'), 'the area step is missing')
+  // The reason for the pieces around is the rule for lines that bend the same way, not the area of a slice, which
+  // only the third part proves. The numbers for other numbers of slices say that they use π.
+  assert.ok(text.includes('bends the same way'), 'the rule of Archimedes is missing')
+  assert.ok(!text.includes('½ · bottom · r'), 'the area of a slice is not known yet')
+  // Square roots do reach 5 slices and 17, so the page only says that this halving does not.
+  assert.ok(text.includes('there is no such halving') && !text.includes('square roots are not enough'))
   assert.ok(text.includes('only checks π'), 'the numbers for 7 slices use π themselves')
   // The tip after the last cut does not offer a cut that is not there.
   show({ sides: 3 * 2 ** 98, x: PI })

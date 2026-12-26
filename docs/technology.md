@@ -9,9 +9,9 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Triangles | JavaScript, drawn as SVG | [`triangles.js`](../triangles.js), [`geometry.mjs`](../geometry.mjs), [`Triangles.astro`](../Triangles.astro) |
 | Point | JavaScript, drawn on a canvas | [`point.js`](../point.js), [`things.js`](../things.js), [`exact.js`](../exact.js), [`digits.mjs`](../digits.mjs) |
 | Equations | JavaScript, drawn on a canvas | [`solver.js`](../solver.js), [`curves.js`](../curves.js), [`lines.js`](../lines.js), [`crossings.js`](../crossings.js), [`planes.js`](../planes.js), [`equations.mjs`](../equations.mjs), [`solve.mjs`](../solve.mjs), [`pairs.mjs`](../pairs.mjs) |
-| Functions | JavaScript, drawn on a canvas | [`move.js`](../move.js), [`movecode.js`](../movecode.js), [`functions.mjs`](../functions.mjs) |
+| Functions | JavaScript, drawn on a canvas | [`move.js`](../move.js), [`movecode.js`](../movecode.js), [`growth.js`](../growth.js), [`growthdraw.js`](../growthdraw.js), [`growthfilm.js`](../growthfilm.js), [`growth.mjs`](../growth.mjs), [`functions.mjs`](../functions.mjs) |
 | Limits | JavaScript, drawn on a canvas | [`near.js`](../near.js), [`laws.js`](../laws.js), [`far.js`](../far.js), [`farinfo.js`](../farinfo.js), [`asks.js`](../asks.js), [`farcode.js`](../farcode.js), [`lanes.js`](../lanes.js), [`swings.js`](../swings.js), [`board.js`](../board.js), [`formula.js`](../formula.js), [`limits.mjs`](../limits.mjs), [`terms.mjs`](../terms.mjs), [`reach.mjs`](../reach.mjs), [`steps.mjs`](../steps.mjs), [`exact.mjs`](../exact.mjs), [`guesses.mjs`](../guesses.mjs) |
-| Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
+| Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`motion.js`](../motion.js), [`motiondraw.js`](../motiondraw.js), [`motionfilm.js`](../motionfilm.js), [`motion.mjs`](../motion.mjs), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs) |
@@ -118,6 +118,12 @@ The two orange points turn this around. When a hand drops one of them, the page 
 
 The dotted curve of the game is drawn by a counter instead of real chance. So everybody gets new curves, and the tests can play the same game again.
 
+### Growth
+
+The tab **Growth** has two pictures. **Chop the year** pays $1 at 100% in more and more parts. [`growth.mjs`](../growth.mjs) lists the balance after every payment, (1 + 1/n)ⁿ at the end, and the drawing and the numbers use the same list.
+
+**Straighten it** squeezes the tall part of the y-axis. A height y is drawn at 1 + (yᵖ − 1) ÷ p, and p goes from 1 to 0. At p = 0 this is 1 + ln y, a log axis, and a·bˣ is a straight line with the slope ln b. This way to get there is our own, not a standard one from textbooks. The numbers on the axis stay the true heights.
+
 ### Add an example or a question
 
 The examples are in [`samples.mjs`](../samples.mjs). Each one has a name, a function, two ends and a point, and shows up in the menu of every tab.
@@ -131,9 +137,13 @@ Every tab has a list called `tasks`. One question has up to four parts:
 
 `npm test` tries every question with every example. It fails if one cannot be solved, or if it is solved before anybody has done something.
 
+### A car on a road
+
+The tab Motion needs the moments when the car turns around, because the distance traveled is added up from one turn to the next. [`motion.mjs`](../motion.mjs) looks at the velocity at 2,000 moments and finds each change of sign exactly. A second look at 11,111 moments checks that no turn was missed. If the two disagree, or if there are more than 500 turns, the page says that it cannot follow the car.
+
 ### What a calculator does
 
-The guidebook of the TI-84 Plus names the methods behind two of its keys. `nDeriv` takes a small step to both sides and divides. `fnInt` uses the method of Gauss and Kronrod, which looks at a few places that are chosen very well. The tab **Calculator** shows both at work.
+The guidebook of the TI-84 Plus names the methods behind two of its functions. `nDeriv` takes a small step to both sides and divides. `fnInt` uses the method of Gauss and Kronrod, which looks at a few places that are chosen very well. The tab **Calculator** shows both at work.
 
 We found no public description of the details. So the 15 places, the rule for cutting and the search for a zero are the choice of this page, and the lesson says so.
 
