@@ -588,6 +588,7 @@ function bindFunction(s) {
       }
     }
     input.onblur = () => {
+      if (!input.isConnected) return
       if (!faults[id]) s[key] = tidy(s[key])
       update(s)
     }
@@ -748,6 +749,8 @@ export function bindField(s, id, value, use, { most, read = (text) => numberOf(t
     update(s)
   }
   input.onblur = () => {
+    // Leaving the lesson with a field open takes the field away first, and then the blur arrives.
+    if (!input.isConnected) return
     // A number that does not work goes back to the last good one.
     delete faults[id]
     update(s)
@@ -786,24 +789,26 @@ export function bindEnds(s) {
       },
     )
 }
+// Where a hand puts an end of the area: at a tenth, and for waves at a part of π.
+export function snapped(s, x) {
+  const wave = (Math.round((x / PI) * 4) * PI) / 4
+  return /sin|cos|tan/.test(s.text) && abs(wave - x) < 0.06 ? wave : +x.toFixed(1)
+}
+// The nearest place for an end of the area next to the other end
+export const nextTo = (x, way) => +(x + way * 0.1).toFixed(4)
 // Handles for both ends of an area. For waves, they snap to parts of π.
 export function endGrips(s) {
-  const snap = (x) => {
-      const wave = (Math.round((x / PI) * 4) * PI) / 4
-      return /sin|cos|tan/.test(s.text) && abs(wave - x) < 0.06 ? wave : +x.toFixed(1)
-    },
-    beside = (x, way) => +(x + way * 0.1).toFixed(4)
   return [
     handle(
       'Start of the area',
       marks[0],
-      (x) => touch(s, { from: min(snap(x), beside(s.to, -1)), own: true }),
+      (x) => touch(s, { from: min(snapped(s, x), nextTo(s.to, -1)), own: true }),
       0.1,
     ),
     handle(
       'End of the area',
       marks[0],
-      (x) => touch(s, { to: max(snap(x), beside(s.from, 1)), own: true }),
+      (x) => touch(s, { to: max(snapped(s, x), nextTo(s.from, 1)), own: true }),
       0.1,
     ),
   ]

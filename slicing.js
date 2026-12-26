@@ -36,7 +36,8 @@ const { sqrt, max, min, floor, log10, PI } = Math,
 export const few = (s) => clamp(1, s.n, 8)
 // The Left rule reads the first coin at its left end, where the ball has no radius. That coin is not a coin, so the
 // second one is the first that the film explains.
-export const lead = (s) => (s.rule === 'left' && few(s) > 1 ? 1 : 0)
+// (The tab Spin knows better, because its first coin can have a radius: it says `lead` itself.)
+export const lead = (s) => s.lead ?? (s.rule === 'left' && few(s) > 1 ? 1 : 0)
 // The coins double until there are 64, or more than that would come: 8, 16, 32, 64.
 export function ladder(m) {
   const list = [m]
@@ -47,6 +48,7 @@ export function ladder(m) {
 // faster. A number needs 0.75 s to fly to the slip, as everywhere on the site.
 const slot = [1.3, 0.5, 0.36, 0.3, 0.28, 0.28, 0.28, 0.28],
   FLIGHT = 0.75
+export { FLIGHT }
 // All the moments of the film, in seconds. Only the number of coins with numbers and the first one to explain change them.
 export function plan(m, first = 0) {
   let at = 5.3
@@ -130,8 +132,9 @@ export function moment(s) {
       : 0,
   }
 }
-// How far along the axis the outer coins reach, when they are apart
-export const reaches = ({ r }, { m, pull }) => r + (((m - 1) / 2) * pull * 2 * r) / m
+// How far along the axis the outer coins reach, when they are apart. A ball is as long as it is high, and a solid
+// that is not has its own `half` length.
+export const reaches = ({ r, half = r }, { m, pull }) => half + (((m - 1) / 2) * pull * 2 * half) / m
 // The camera of the film: the visitor's view plus this. In front of the strips, closer, and with the middle of
 // the strips in the middle of the paper. Later, room at the top for the slip of paper, and the coins that are
 // apart stay on the paper.
@@ -140,8 +143,11 @@ export function look(s, mo) {
     film = {
       yaw: -20 * mo.front,
       pitch: -8 * mo.front,
-      scale: (1 + 0.2 * mo.front) * (1 - 0.12 * mo.room),
-      shift: [0, 0.5 * r * mo.front, 0],
+      scale:
+        (1 + (s.flat ?? 0.2) * mo.front) *
+        (1 - 0.12 * mo.room) *
+        (1 - (1 - (s.coin ?? 1)) * ease(s.t, 3.8, 4.5)),
+      shift: [0, (s.up ?? 0.5 * r) * mo.front, 0],
       down: 48 * mo.room + (narrow() ? 26 * mo.room : 0),
     }
   if (!mo.pull) return film
@@ -158,7 +164,7 @@ export function look(s, mo) {
 
 // ── The solids ──────────────────────────────────────────────────────────────
 // How high the coin that is counted rises, as a share of the radius
-const LIFT = 0.2,
+export const LIFT = 0.2,
   tint = (n, k) => (n > 16 ? S.VIOLET : [S.VIOLET, S.LIGHT_VIOLET][k % 2])
 // The coins of the ball: n slices around the x-axis, a quarter cut away if the layer says so. A doubling is a
 // share of the way from half as many coins: every coin starts with the radius and the color of its parent.
@@ -196,13 +202,13 @@ export function solids(s, mo) {
 // ── Lines and numbers over the picture ──────────────────────────────────────
 const place = (x, y, z = 0) => stage.spot([x, y, z])
 // Where the coin k is along the axis, from its left end to its right end, with the gap that the coins have
-function span(s, mo, coin) {
+export function span(s, mo, coin) {
   const shift = (coin.k - (mo.m - 1) / 2) * mo.pull * coin.thick
   return [coin.a + shift, coin.b + shift]
 }
 // A short colored calculation on a slip of paper, over the picture. A view that is turned can bring the coin
 // below the caption or into the corner of the round turn button, but the slip does not follow it there.
-function note(parts, [x, wanted]) {
+export function note(parts, [x, wanted]) {
   const y = min(wanted, H - margins.bottom - 20),
     sizes = parts.map(({ text: word }) => textWidth(word, { size: 15, weight: 700 })),
     wide = sizes.reduce((a, b) => a + b, 0),
@@ -215,7 +221,7 @@ function note(parts, [x, wanted]) {
   })
 }
 // A bracket below a stretch of the axis, with its number on a slip of paper
-function bracket([ax, ay], [bx, by], label, color = marks[1]) {
+export function bracket([ax, ay], [bx, by], label, color = marks[1]) {
   const under = max(ay, by) + 24
   path(
     [
@@ -461,7 +467,7 @@ export function draw(s, mo) {
 }
 // The volume of a coin, in units of π. Three digits are enough for a number on a slip: 0.469, 5.376, 78.1, 203. The
 // terms of the sum then add up to the sum, as far as the sum is written.
-const digits = (of) => (!of ? 0 : of < 1 ? 2 - floor(log10(of)) : of < 10 ? 3 : of < 100 ? 1 : 0),
+export const digits = (of) => (!of ? 0 : of < 1 ? 2 - floor(log10(of)) : of < 10 ? 3 : of < 100 ? 1 : 0),
   word = (of) => (of ? small(of, digits(of)) + 'π' : '0')
 
 // ── Words ───────────────────────────────────────────────────────────────────

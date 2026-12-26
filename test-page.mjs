@@ -15,6 +15,7 @@ class Element {
     this.id = id
   }
   hidden = false
+  isConnected = true
   value = ''
   textContent = ''
   innerHTML = ''

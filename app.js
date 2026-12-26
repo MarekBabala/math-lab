@@ -25,6 +25,7 @@ import { openCalculator, drawCalculator, calculatorCode } from './calculator.js'
 import { start as stageStart, use as usePainter } from './stage.js'
 import { start as volumeStart, openVolume, drawVolume, volumeCode } from './volume.js'
 import { start as skinStart, openSkin, drawSkin, skinCode } from './skin.js'
+import { start as spinStart, openSpin, drawSpin, spinCode } from './spin.js'
 import { loadPainter, loadSolids } from './kernel.js'
 import {
   ink,
@@ -279,12 +280,13 @@ const modules = {
     ],
   },
   sphere: {
-    heading: 'The sphere, inside and out',
-    description: 'Slice a ball into coins to find its volume. Peel off its skin to find its area.',
-    start: { ...stageStart, ...volumeStart, ...skinStart },
+    heading: 'The sphere and its solids',
+    description: 'Slice a ball into coins, peel off its skin, and spin any curve into a solid.',
+    start: { ...stageStart, ...volumeStart, ...skinStart, ...spinStart },
     parts: [
       { id: '', name: 'Volume', icon: 'coins', open: openVolume, draw: drawVolume, code: volumeCode },
       { id: 'skin', name: 'Skin', icon: 'peel', open: openSkin, draw: drawSkin, code: skinCode },
+      { id: 'spin', name: 'Spin a curve', icon: 'spin', open: openSpin, draw: drawSpin, code: spinCode },
     ],
   },
   spatial: {

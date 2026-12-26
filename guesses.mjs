@@ -895,3 +895,120 @@ export const motion = {
     ],
   },
 }
+
+// Spin a curve: a question for each solid of the examples, and one about the radius for every other curve. The film
+// shows the answer. `secret` marks the questions about the volume itself, so that the panel keeps its numbers back.
+export const spin = {
+  double: {
+    says: 'Every coin gets twice the radius and keeps its thickness. How does the volume change?',
+    chips: [
+      [
+        '2 times',
+        'A coin has the area πR². With 2R it is π(2R)² = 4πR²: the radius is squared, so it counts twice.',
+      ],
+      [
+        '4 times',
+        'Yes. π(2R)² = 4πR², so every coin is 4 times as big, and so is the sum, whatever the curve is.',
+        true,
+      ],
+      [
+        '8 times',
+        'That is when the length doubles as well, like a ball with twice the radius. Here only R changes.',
+      ],
+      ['it depends', 'Not on the curve. Every coin is π R² Δx, so every coin gets 4 times as much volume.'],
+    ],
+  },
+  cone: {
+    says: 'The line y = x spins from 0 to 2 into a cone. Which part of the can around it does the cone fill?',
+    chips: [
+      [
+        '1/2',
+        'That is the triangle in its rectangle. A cone is made of discs: π ∫ x² dx = 8π/3, and the can holds 8π.',
+      ],
+      [
+        '1/3',
+        'Yes. π ∫ x² dx = 8π/3 is one third of the can, π · 2² · 2 = 8π. The third comes from x³/3.',
+        true,
+      ],
+      [
+        '2/3',
+        'That is a ball in its can. The cone is slimmer: its coins at the left are tiny, so it fills 8π/3 of 8π.',
+      ],
+    ],
+  },
+  ball: {
+    says: 'The curve √(4 − x²) spins into a ball. How many times as much does it hold when its radius is 4 and not 2?',
+    chips: [
+      [
+        '2 times',
+        'The radius doubles, but so does the length of the stack, and every coin gets 4 times the area.',
+      ],
+      ['4 times', 'That is only the area of the coins. The stack is also twice as long, so 4 · 2 = 8 times.'],
+      ['8 times', 'Yes. V = 4/3 πr³, and 2³ = 8: 32π/3 ≈ 33.5 becomes 256π/3 ≈ 268.1.', true],
+      [
+        '16 times',
+        'That is 2⁴. A volume has the radius three times, r · r · r, so its number grows 2³ = 8 times.',
+      ],
+    ],
+  },
+  lemon: {
+    secret: true,
+    says: 'The lemon sin(x) is π long and 2 wide. Which part of the can around it, with the volume π², does it fill?',
+    chips: [
+      [
+        '1/3',
+        'That is a cone, which is slim all the way. The lemon is round in the middle: π ∫ sin²(x) dx = π²/2.',
+      ],
+      [
+        '1/2',
+        'Yes. sin²(x) is 1/2 on average, so π ∫ sin²(x) dx = π · π/2, half of the can π · 1² · π = π².',
+        true,
+      ],
+      [
+        '2/3',
+        'That is a ball in its can. The lemon ends in two points, so it is slimmer: π²/2 of π² is 1/2.',
+      ],
+      [
+        '3/4',
+        'The middle is almost as wide as the can, but the coins near the points are tiny: π²/2 is half of π².',
+      ],
+    ],
+  },
+  pipe: {
+    secret: true,
+    says: 'A pipe is 4 long, with the outer radius 3 and the inner radius 2. What is its volume?',
+    chips: [
+      ['4π', 'That is π (3 − 2)² · 4. Square first, then subtract: π (3² − 2²) · 4. A washer is R² − r².'],
+      [
+        '20π',
+        'Yes. Every washer is π (3² − 2²) = 5π thick by 1, and 4 of them make π (9 − 4) · 4 = 20π.',
+        true,
+      ],
+      ['36π', 'That is the outer cylinder, π · 3² · 4. The hole takes away π · 2² · 4 = 16π.'],
+      ['52π', 'The hole is taken away, not added: π (9 − 4) · 4 = 20π, and not π (9 + 4) · 4 = 52π.'],
+    ],
+  },
+  donut: {
+    secret: true,
+    says: 'A circle with the radius 1 spins around a line 2 below its middle. What is the volume of the donut?',
+    chips: [
+      [
+        '4π',
+        'That is the way of the middle, 2π · 2. Multiply it by the area of the circle, π: 4π · π = 4π².',
+      ],
+      [
+        '4π²',
+        'Yes. The washers are π (R² − r²) = 8π√(1 − x²), and they add up to 4π². Also: area π times way 4π.',
+        true,
+      ],
+      [
+        '16π/3',
+        'That is π ∫ (R − r)² dx = π ∫ 4(1 − x²) dx. Square first: R² − r² = 8√(1 − x²), not (R − r)².',
+      ],
+      [
+        '8π²',
+        'The middle of the circle goes around a circle of length 2π · 2 = 4π, not 8π, so π · 4π = 4π².',
+      ],
+    ],
+  },
+}

@@ -2885,3 +2885,11 @@ dialog h3 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Sphere, Spin a curve: the other curve is a thinner row than the function, because this panel has one row more than Sums. */
+.function.thin {
+  min-height: 36px;
+}
+.function.thin > input {
+  height: 34px;
+}

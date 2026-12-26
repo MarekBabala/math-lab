@@ -511,7 +511,8 @@ export function behind(point, center, radius) {
 // ── Numbers for people ──────────────────────────────────────────────────────
 // Two decimals, such as 33.51, and two digits for a number below 1, such as 0.26 and 0.0041. From 100,000 on, a
 // power of ten with two digits, such as 2.2·10⁶: more digits would only be noise.
-const decimals = (n) => (n && abs(n) < 1 ? 1 - floor(log10(abs(n))) : 2),
+// (A number below 10⁻²⁰ is a power of ten anyway, and `toFixed` has a limit.)
+const decimals = (n) => (n && abs(n) < 1 ? min(1 - floor(log10(abs(n))), 20) : 2),
   far = (n) => abs(n) >= 1e5 && Number.isFinite(n)
 export function tidy(n) {
   if (!far(n)) return small(n, decimals(n))

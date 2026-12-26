@@ -75,7 +75,7 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
 <h3>Drive a car</h3><p>In Calculus, open Motion. Guess first, then press Drive: a car drives on a straight road, and the graphs of its position, velocity and acceleration draw themselves. Drag the orange handle to any time. Type v(t) lets you type the velocity and the position at the start.</p>
 <h3>Unroll a circle</h3><p>In Circle, take the orange handle and roll the circle along the line. The three tabs find the number π, the way around a circle, and its area. In the last one, the slider Open takes the circle apart. More slices make the picture more exact.</p>
 <h3>Turn an angle</h3><p>In Trigonometry, the tab Unit circle has a field for the angle: type π/3, 60° or 1.5, or drag the orange point around the circle. Radians and Degrees change how angles are written. Special angles marks the angles whose sine and cosine people learn by heart.</p>
-<h3>Slice and peel</h3><p>In Sphere, drag the orange handle to change the radius of the ball, or type it. Drag the picture to turn it, or use the round arrow in its corner. Volume cuts the ball into coins, and Skin peels it. The list of examples has real balls, from a marble to the Moon.</p>
+<h3>Slice and peel</h3><p>In Sphere, drag the orange handle to change the radius of the ball, or type it. Drag the picture to turn it, or use the round arrow in its corner. Volume cuts the ball into coins, and Skin peels it. The list of examples has real balls, from a marble to the Moon. In Spin a curve, type any function, and a second one for a hole. Spin it around the x-axis or around another line, drag the ends and the line with the orange handles, and watch the coins add up to the volume.</p>
 <h3>Solve the puzzle</h3><p>Pythagorean theorem has a second tab with five pieces of paper. Drag them into the big square. With the keyboard, select a piece and press Enter.</p>
 <h3>Follow the proof</h3><p>In Point, Equations, Triangles, Functions, Circle, Trigonometry, Limits, Calculus and Sphere, play, pause or scrub through the animation. In Geometry and Pythagorean theorem, go through the numbered steps. The circular arrow takes any lesson back to its start.</p>
 <h3>Try Python</h3><p>Every lesson opens in Python with the numbers of your current drawing. Run it, change a number, then run it again. The first run downloads Python and its math packages.</p>
@@ -128,6 +128,6 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
   </div>
 </template>
 
-<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle','near','laws','far','steps','slope','motion','sums','accumulate','calculator','move','trig','radian','unroll','around','inside','coins','peel','turn','down'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
+<template id="icons">{['play','pause','next','reset','draw','check','shuffle','one','two','three','spatial','monge','zoom','target','pythagoras','puzzle','near','laws','far','steps','slope','motion','sums','accumulate','calculator','move','trig','radian','unroll','around','inside','coins','peel','spin','turn','down'].map((name)=><i data-icon={name}><Icon name={name} size={17}/></i>)}</template>
 <script>import './app.js'</script>
 </body></html>

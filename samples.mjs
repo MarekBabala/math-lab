@@ -28,6 +28,18 @@ export const smooth = [
     { name: 'Narrow spike', text: 'e^(−10000(x − 0.25)²)', from: 0, to: 1, x0: 0.25 },
   ]
 
+// The lesson Sphere, third tab: a curve that spins around a line. `g` is the other curve of the region (empty: the
+// x-axis) and `axis` the line, y = axis. The first one opens the tab.
+export const solids = [
+  { name: 'Vase: y = 2 + sin(x)', text: '2 + sin(x)', from: 0, to: 5, g: '', axis: 0 },
+  { name: 'Bowl: y = x²', text: 'x²', from: 0, to: 2, g: '', axis: 0 },
+  { name: 'Cone: y = x', text: 'x', from: 0, to: 2, g: '', axis: 0 },
+  { name: 'Ball: y = √(4 − x²)', text: '√(4 − x²)', from: -2, to: 2, g: '', axis: 0 },
+  { name: 'Lemon: y = sin(x)', text: 'sin(x)', from: 0, to: PI, g: '', axis: 0 },
+  { name: 'Pipe: 3, with a hole 2', text: '3', from: 0, to: 4, g: '2', axis: 0 },
+  { name: 'Donut: a circle, 2 above', text: '2 + √(1 − x²)', from: -1, to: 1, g: '2 − √(1 − x²)', axis: 0 },
+]
+
 // A table has only a few measurements, at times that are not equally far apart. `names` are the
 // letters of both axes, `unit` belongs to an area and `slope` to a slope, and `goal` to a question.
 export const tables = {

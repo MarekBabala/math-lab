@@ -58,6 +58,9 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
     'stage.js',
     'volume.js',
     'skin.js',
+    'spin.js',
+    'spindraw.js',
+    'spinfilm.js',
   ]))
     assert.ok(!fixed.includes(name), name + ' is on the page already')
   // Tabs and buttons that JavaScript makes take their icons from the page.
