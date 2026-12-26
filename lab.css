@@ -2457,7 +2457,7 @@ dialog h3 {
     gap: clamp(1px, 1px + var(--more) * 0.012, 4px);
   }
   .nav-button {
-    padding-block: clamp(6px, 6px + var(--more) * 0.024, 12px);
+    padding-block: clamp(4.5px, 4.5px + var(--more) * 0.024, 12px);
   }
   .separated {
     margin-top: clamp(16px, 16px + var(--more) * 0.032, 24px);
@@ -2941,4 +2941,24 @@ dialog h3 {
 #panel .formula sup {
   font-size: 0.62em;
   line-height: 0;
+}
+
+/* Proofs, Spot the cheat: a caption has room for two lines, so that the drawing keeps its size while a film runs. */
+@media (max-width: 1240px) {
+  .drawing:has([data-rule='pieces']) .kind {
+    min-height: 54px;
+  }
+}
+/* Proofs: a link in a text to another lesson */
+.reading p a {
+  color: var(--accent-text);
+  font-weight: 650;
+}
+/* Proofs: a layer that waits for a guess looks as if it waits */
+.layer:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.layer input:disabled {
+  cursor: not-allowed;
 }

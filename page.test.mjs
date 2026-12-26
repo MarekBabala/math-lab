@@ -56,6 +56,8 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
     'growth.js',
     'growthdraw.js',
     'growthfilm.js',
+    'cheat.js',
+    'cheatdraw.js',
     'sums.js',
     'sofar.js',
     'calculator.js',
