@@ -6,6 +6,7 @@ import { pageFingerprint } from './sources.mjs'
 import './lab.css'
 // Keep the summation sign centered independently of font baselines.
 // Both the sign and its rounded tile have the same center (20, 20).
+// favicon.ico and apple-touch-icon.png are pictures of it, for browsers and phones that want a file.
 const sigmaIcon = 'data:image/svg+xml,' + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">' +
   '<rect width="40" height="40" rx="11" fill="#6146ed"/>' +
@@ -22,7 +23,9 @@ const examples = [['triangles','Triangles · Area proof with SymPy'],['hello','G
 <meta name="sources" content={pageFingerprint()}/>
 <title>Math-Lab · The Magic of Triangles</title>
 <meta name="description" content="Draw a triangle, see why its angles add up to 180°, cut it into a rectangle and find its balance point. Explore math with live graphs and real Python."/>
+<link rel="icon" href="favicon.ico" sizes="32x32"/>
 <link rel="icon" type="image/svg+xml" href={sigmaIcon}/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
 </head>
 <body>
 <div class="app">

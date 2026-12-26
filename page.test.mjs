@@ -11,6 +11,11 @@ const found = (text, pattern) => [...text.matchAll(pattern)].map((match) => matc
 test('the page was built from the current files', () => {
   assert.ok(file('index.html').includes(pageFingerprint()), 'Run npm run build')
 })
+test('the icons that the page asks for are there', () => {
+  const links = found(file('index.html'), /<link rel="(?:icon|apple-touch-icon)" href="([^"]+)"/g)
+  assert.deepEqual(links, ['favicon.ico', 'apple-touch-icon.png'])
+  for (const name of links) assert.ok(readFileSync(name).length > 500, name)
+})
 test('every lesson is in the menu, and has an icon and a Python example', () => {
   const page = file('Workshop.astro'),
     [, modules] = file('app.js').match(/^const modules = \{\n(.*?)^\}$/ms),

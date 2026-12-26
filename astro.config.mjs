@@ -5,7 +5,13 @@ import { copyFileSync, cpSync, mkdirSync } from 'node:fs'
 // together and let Astro bundle Workshop.astro into a single HTML page.
 const assets = '.astro/public'
 mkdirSync(assets, { recursive: true })
-for (const file of ['python-worker.js', 'FONT-LICENSES.txt', '.nojekyll']) {
+for (const file of [
+  'python-worker.js',
+  'FONT-LICENSES.txt',
+  '.nojekyll',
+  'favicon.ico',
+  'apple-touch-icon.png',
+]) {
   copyFileSync(file, assets + '/' + file)
 }
 export default defineConfig({

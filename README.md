@@ -133,6 +133,6 @@ Rust paints the lessons **Sphere** and **3D mathematics**. [How the playground w
 
 ## Publish
 
-GitHub Pages serves the root of the main branch. Edit the Astro, CSS, JavaScript or Python sources and run `npm run build` before committing. After a change in Rust, run `npm run build:rust` first. The Astro configuration registers `Workshop.astro` as the home page and writes the fully built `index.html` to the repository root as well as `dist/`. Commit the updated HTML alongside the source changes. Keep `.nojekyll`, the Python worker and font licenses at the root. The page loads the compiled Rust from `crates/geom-kernel/pkg`, so commit that folder too.
+GitHub Pages serves the root of the main branch. Edit the Astro, CSS, JavaScript or Python sources and run `npm run build` before committing. After a change in Rust, run `npm run build:rust` first. The Astro configuration registers `Workshop.astro` as the home page and writes the fully built `index.html` to the repository root as well as `dist/`. Commit the updated HTML alongside the source changes. Keep `.nojekyll`, the Python worker, the font licenses and the two icon files (`favicon.ico`, `apple-touch-icon.png`) at the root. The page loads the compiled Rust from `crates/geom-kernel/pkg`, so commit that folder too.
 
 Everything runs in the visitor’s browser. Node, Astro and Rust are build tools. Visitors do not need an account, a local Python install or a Node server.
