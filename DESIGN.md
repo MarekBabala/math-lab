@@ -179,11 +179,13 @@ White paper on a cool, very light gray page, one purple for actions, and three b
 - **Orange** (#fa873b), **teal** (#08b5a1) and **violet** (#7757fa): the first, second and third thing in a drawing, always in this order. They are the corners A, B and C, the circles A, B and C, and the sides a, b and c.
 - Words and numbers use the darker partner of each color: #bd4b06, #007d6e and #6343dc. The bright shades are too pale to read as text.
 - In Calculus, each color belongs to a kind of number: orange to heights, the slope of the tangent and everything that a hand holds, teal to widths, steps and the slope between two points, violet to sums, areas and the centered slope. The function itself is purple. Gray parts are an error. An area below the x-axis has stripes, because it counts as negative.
-- In Functions, orange is what a and d do to the heights, and teal is what b and c do to the widths. The new graph g is purple. The graph of f before the move is a pale dashed purple line, and the curve to cover is dotted. While the film runs, a card shows how x and y change: beside the drawing on wide paper, above it on a phone.
+- In Motion, the position and the car are purple, velocity and acceleration are orange because they are slopes, the displacement is violet and the distance traveled is teal.
+- In Move a graph, orange is what a and d do to the heights, and teal is what b and c do to the widths. The new graph g is purple. The graph of f before the move is a pale dashed purple line, and the curve to cover is dotted. While the film runs, a card shows how x and y change: beside the drawing on wide paper, above it on a phone.
+- In Growth, the curve is purple, orange is the heights and everything that a hand holds, and teal is a width in time or the factor from one step to the next. Gray is for comparing, such as simple interest.
 - In Limits, orange is the place that x comes closer to and the height that everything is heading for. Teal is how far away x still is: the two points, their distance and the boxes around their heights. In Rules, f is purple, g is teal and the result is orange. A guess is a gray dashed line.
 - In Circle, teal is the way around, orange is the radius, the width and everything that a hand holds, and violet is the slices and the area. In The number π, orange is also the straight edge of a slice, which is a bit too short, and violet the piece around it, which is a bit too long. A caption changes only when its picture does.
 - In Unit circle, the angle and its arc are orange, the sine is purple and the cosine teal, as in the waves next to it. The tangent and the ruler are ink.
-- In Sphere, orange is a radius and everything that a hand holds, teal is a thickness, a length around the ball and the zone between two planes, and violet is a volume or an area. Coins and belts next to each other are violet and light violet, so that they can be counted. The glass table and the glass around the ball have no color of their own. Until a visitor has guessed, or the film has shown it, the result says "?".
+- In Sphere, orange is a radius and everything that a hand holds, teal is a thickness, a length around the ball and the zone between two planes, and violet is a volume or an area. Coins and belts next to each other are violet and light violet, so that they can be counted. The glass table and the glass around the ball have no color of their own. Until a visitor has guessed, or the film has shown it, the result says "?". In Spin a curve, the function is purple, the curve of the hole is teal, and the line that everything spins around is orange, because a hand can move it.
 
 ### Neutral
 
@@ -293,6 +295,10 @@ The first thing in the panel of Functions, Limits and Calculus: "f(x) =" and a t
 ### Film
 
 The slider for the time with a small button that goes back to the start, and the purple button below it. They are always the last things in the panel. The button says what the film does, such as "Squeeze" or "Zoom in".
+
+### Motion
+
+A road on top, and below it the graphs of position and velocity with one shared axis for the time. Acceleration is a third graph that is off at the start. A caption of the film is short enough for one line on a phone, so the drawing keeps its height. A number has a place beside the curve and the axis, never on them. A box says “?” while its number is the answer to the open question.
 
 ### Calculator
 

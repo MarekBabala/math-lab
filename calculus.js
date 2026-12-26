@@ -340,6 +340,9 @@ export function begin(s, part) {
   later = clearTimeout(later)
   quiet = clearTimeout(quiet)
   if (!s.own) Object.assign(s, part.example)
+  // What somebody has typed stays, but in the letter of this part: t for the time of a car, x for all the others.
+  const [other, letter] = part.letter ? ['x', part.letter] : ['t', 'x']
+  if (s.text) s.text = s.text.replace(new RegExp(`(?<![a-z])${other}(?![a-z])`, 'g'), letter)
   shell({
     ...part.look(s),
     panel:
@@ -766,8 +769,14 @@ export function bindField(s, id, value, use, { most, read = (text) => numberOf(t
   input.show = value
 }
 // A dial has a slider and a field. Its slider can have its own scale.
-export function bindDial(s, id, value, use, { scale = (n) => n, back = (n) => n, text = show, most } = {}) {
-  bindField(s, id + '-text', () => text(value()), use, { most })
+export function bindDial(
+  s,
+  id,
+  value,
+  use,
+  { scale = (n) => n, back = (n) => n, text = show, most, read } = {},
+) {
+  bindField(s, id + '-text', () => text(value()), use, { most, read })
   const input = $('#' + id)
   input.oninput = () => use(back(+input.value))
   input.place = () => scale(value())
@@ -1252,7 +1261,8 @@ export const pythonArea = (s) =>
     wide = float(b - a) / 10**6
     return float(np.sum(height(float(a) + wide * (np.arange(10**6) + 0.5))) * wide)`
     : `def area(a, b):
-    return sp.N(sp.Integral(f, (x, a, b)))`
+    # chop turns an area of 0 into 0. Without it, SymPy writes -0.e-107, which means zero within rounding.
+    return sp.N(sp.Integral(f, (x, a, b)), chop=True)`
 // A function whose slope is f. SymPy has a very long one for step(x).
 export const pythonF = (s) => {
   const F = formula(s)

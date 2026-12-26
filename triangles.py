@@ -7,7 +7,7 @@ b, h, x = symbols("b h x", positive=True)
 left = x * h / 2
 right = (b - x) * h / 2
 print("For every triangle:", simplify(left + right))
-print("Notice that x disappears!")
+print("Notice that x disappears.")
 
 # 2. Try the points from the drawing. The longest side is first.
 A, B, C = Point(2, 1), Point(12, 1), Point(6, 7)

@@ -2893,3 +2893,52 @@ dialog h3 {
 .function.thin > input {
   height: 34px;
 }
+/* Functions, Growth: the two pictures above the drawing, and the ways to pay in the panel. With three layers, the row
+   has to be tight to stay in one line at 1280 × 720. */
+.draw-tools:has(.pictures) {
+  gap: 5px;
+}
+.draw-tools:has(.pictures) .tool {
+  padding: 8px;
+  gap: 6px;
+}
+.draw-tools:has(.pictures) .sq {
+  width: 32px;
+  padding: 0;
+}
+.pictures {
+  display: flex;
+  gap: 4px;
+  margin-right: 2px;
+}
+.ways {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ways span {
+  flex: none;
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 610;
+}
+.ways .tool {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+}
+/* The formula keeps the height of its largest letters for every way to pay, so that the dials below it stay where they
+   are (the first tab does the same with the kind fixed). */
+#panel:has(.ways) .formula {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: content-box;
+  min-height: 44px;
+}
+/* An exponent must not make the box higher. */
+#panel .formula sup {
+  font-size: 0.62em;
+  line-height: 0;
+}

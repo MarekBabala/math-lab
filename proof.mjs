@@ -67,8 +67,9 @@ export const move = ([dx, dy], piece) =>
     : piece
 
 // ── Rings ───────────────────────────────────────────────────────────────────
-// Rings of a disc with the radius 1, `count` of them, all as wide as the next one. A ring is as large as a strip
-// that is as wide as the ring and as long as its middle line: 2π · middle radius · width. That is exactly so.
+// Rings of a disc with the radius 1, `count` of them, all as wide as the next one. A thin ring is almost a strip
+// that is as wide as the ring and as long as its middle line, and every piece here has the area of that strip:
+// 2π · middle radius · width.
 //   open  the rings are cut at the top and open together, until they lie flat. At 1, they are a triangle of steps.
 //   flip  the left half turns over like a page and slides to the right, until it fits onto the other half.
 // Every piece is a whole ring (0), or the outline of half a ring, left (−1) or right (1) of the middle, once the page

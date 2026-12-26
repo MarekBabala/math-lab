@@ -12,7 +12,7 @@ export default defineConfig({
   output: 'static',
   publicDir: assets,
   build: { inlineStylesheets: 'always' },
-  vite: { build: { assetsInlineLimit: 1000000 } },
+  vite: { build: { assetsInlineLimit: 4000000 } },
   devToolbar: { enabled: false },
   integrations: [
     {

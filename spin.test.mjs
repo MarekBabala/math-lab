@@ -982,3 +982,15 @@ test('the lesson Sphere has a heading and a description of one line, so that Vol
     `${heading.length} and ${description.length} letters`,
   )
 })
+
+test('a curve that grows without end can still have a volume, if it is thin enough', () => {
+  const V = (f, a, b) =>
+    N.volumeOf(
+      N.radii(f, () => 0, 0),
+      a,
+      b,
+    )
+  assert.ok(Math.abs(V(Math.log, 0, 1).value - 2) < 1e-9)
+  assert.ok(Math.abs(V((x) => x ** -0.25, 0, 1).value - 2) < 1e-9)
+  assert.deepEqual(V((x) => x ** -0.5, 0, 1).poles, [0])
+})

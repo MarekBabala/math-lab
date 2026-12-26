@@ -697,7 +697,7 @@ export const inside = {
     ],
     [
       'yes, exactly',
-      'A ring is as large as a strip as long as its middle line, for any number of rings. The pieces fit.',
+      'Strips of 3 rings fit like those of 100. More rings only bring each strip closer to its ring.',
       true,
     ],
     ['no, there is a gap', 'Look at the corners: 3 steps fit into 3 steps. Nothing is left over.'],
@@ -771,17 +771,14 @@ export const motion = {
   cubic: {
     says: 'When does the car turn around?',
     chips: [
+      ['t = 1', 'It turns again at t = 3: v = 3(t − 1)(t − 3) changes sign there, and s falls from 4 to 0.'],
       [
-        'only at t = 1',
-        'It turns again at t = 3: v = 3(t − 1)(t − 3) changes sign there, and s falls from 4 to 0.',
-      ],
-      [
-        't = 1 and t = 3',
+        't = 1 and 3',
         'v = 3(t − 1)(t − 3) changes sign at both. s climbs to 4, falls back to 0, and then climbs again.',
         true,
       ],
       [
-        't = 0 and t = 3',
+        't = 0 and 3',
         's = 0 at both, so the car is on the start line there. But v(0) = 9, so it does not turn.',
       ],
       ['never', 'From t = 1 to t = 3, s falls from 4 to 0: the car drives backwards for a while.'],
@@ -818,17 +815,14 @@ export const motion = {
   decay: {
     says: 'Does the car ever drive backwards?',
     chips: [
-      [
-        'never',
-        's stays above 0, but v = (1 − t)·e^(−t) is negative after t = 1: s falls from 0.37 to 0.01.',
-      ],
+      ['never', 's stays above 0, but v is negative after t = 1: s falls from 0.37 to 0.01.'],
       [
         'after t = 1',
         'v = (1 − t)·e^(−t) is positive until t = 1 and negative after it: s falls from 0.37 to 0.01.',
         true,
       ],
-      ['from the start', 'v(0) = 1 is positive, so the car first drives forwards. It turns around at t = 1.'],
-      ['it only slows', 'After t = 1, v is negative: v(2) = −0.14. That is backwards, not just slower.'],
+      ['at the start', 'v(0) = 1 is positive, so the car first drives forwards. It turns around at t = 1.'],
+      ['only slows', 'After t = 1, v is negative: v(2) = −0.14. That is backwards, not just slower.'],
     ],
   },
   throw: {
@@ -850,7 +844,11 @@ export const motion = {
       ['0 m/s', 'The car turns around, but v jumps from −1 to 1. On the way it never takes the value 0.'],
       ['1 m/s', 'That is v after t = 2. Before t = 2, v = −1: the two sides disagree.'],
       ['−1 m/s', 'That is v before t = 2. After t = 2, v = 1: the two sides disagree.'],
-      ['none', 's = |t − 2| has a corner at t = 2: the slope is −1 on the left and 1 on the right.', true],
+      [
+        'does not exist',
+        's = |t − 2| has a corner at t = 2: the slope is −1 on the left and 1 on the right.',
+        true,
+      ],
     ],
   },
   still: {
@@ -1011,4 +1009,55 @@ export const spin = {
       ],
     ],
   },
+}
+
+// Growth. Every wrong answer is a typical mistake, and what it says can be checked with a calculator. `second` is
+// about a bank that pays every second (31,536,000 times in a year), `squeeze` about the squeezed axis, and `halves` about
+// a medicine that halves every hour.
+export const growth = {
+  second: [
+    [
+      '$2',
+      'That is once a year. Every payment also earns interest on the payments before it, so $2 is too little.',
+    ],
+    [
+      '$2.72',
+      'Every month gives $2.61 and every day $2.71. Every second gives $2.71828, and it never passes e = 2.718…',
+      true,
+    ],
+    [
+      '$3',
+      'Every day gives $2.71, every second $2.71828. It settles near 2.718 and never passes it, so $3 is too much.',
+    ],
+    [
+      'no limit',
+      'Each of the 31,536,000 payments is only 0.0000032% of the balance. Together they stop at $2.718…',
+    ],
+  ],
+  squeeze: [
+    ['steeper', 'Squeezing pulls the tall part in: the dot at height 64 comes down to 5.16 when p = 0.'],
+    [
+      'a line',
+      'At p = 0 the dots sit at 1, 1.69, 2.39, 3.08 … Each step adds the same 0.69, which is ln 2.',
+      true,
+    ],
+    ['bends down', 'That needs steps that get smaller. Here every step adds the same 0.69 at p = 0.'],
+    ['upside down', 'Squeezing never turns a height around: 64 stays above 32, and the curve still climbs.'],
+  ],
+  halves: [
+    ['3', 'After 3 hours 1/8 = 12.5% is left. That is still more than 10%, so one more halving is needed.'],
+    [
+      '4',
+      '1/16 = 6.25% is less than 10%. It is exactly 10% after log₂ 10 ≈ 3.32 halvings, so 4 whole hours.',
+      true,
+    ],
+    [
+      '9',
+      'That takes 10% as the loss every hour. A halving takes half, so after 9 hours only 1/512 is left.',
+    ],
+    [
+      '10',
+      '10 is the percent, not the hours. After 10 hours only 1/1024 is left. Less than 10% needs only 4.',
+    ],
+  ],
 }

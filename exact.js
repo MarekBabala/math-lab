@@ -188,7 +188,7 @@ export function openExact(s) {
     tip: '',
     picture: 'A ruler, and lines and circles that meet it exactly at the point.',
     insight:
-      '<h2>Exact, without a single digit</h2><p>Lines and circles have no width, so two of them cross at one exact place. On paper a pencil line is a little wide, and the drawing is only close. It is the reason behind the drawing that makes the point exact.</p><p>Why does no fraction hit √2? Suppose √2 = a/b, and the fraction cannot be made simpler. Then a² = 2b², so a is even. Write it as 2c, and you get b² = 2c², so b is even too. Now the fraction could be made simpler after all, which is a contradiction.</p>',
+      '<h2>Exact, without a single digit</h2><p>Lines and circles have no width, so every place where two of them cross is exact. On paper a pencil line is a little wide, and the drawing is only close. It is the reason behind the drawing that makes the point exact.</p><p>Why does no fraction hit √2? Suppose √2 = a/b, and the fraction cannot be made simpler. Then a² = 2b², so a is even. Write it as 2c, and you get b² = 2c², so b is even too. Now the fraction could be made simpler after all, which is a contradiction.</p>',
     actions: `<button class="tool" data-module="pythagoras/puzzle" data-triple="1–1–√2">${icon('puzzle')}Why the diagonal is √2</button>`,
   })
   grip = handle(

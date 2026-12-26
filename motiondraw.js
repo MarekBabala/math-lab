@@ -30,11 +30,12 @@ import {
   disc,
   dot,
   text,
+  textWidth,
   tag,
   tagWidth,
 } from './paper.js'
 import { graph, drawn, fill, under, slip, fly, small, playing } from './calculus.js'
-import { model, plan, clock, look, prints, outro } from './motionfilm.js'
+import { model, plan, clock, look, prints, outro, wait } from './motionfilm.js'
 
 const { abs, max, min, sign } = Math,
   real = Number.isFinite
@@ -53,6 +54,11 @@ const tone = (a, b, p) =>
         .padStart(2, '0'),
     )
     .join('')
+
+// The names of the lanes wait until everything else is drawn, so that no number that flies by hides one. `taken` is
+// the box of the name of the lane that is drawn now, which a number must keep away from.
+let labels = [],
+  taken = []
 
 // ── The shape of the paper ──────────────────────────────────────────────────
 // The room that the lanes get, from top to bottom: the road with the car, and then the graphs. The top of the road
@@ -73,18 +79,17 @@ function lanesOf(s) {
   })
   return { ...result, names }
 }
-// Is a curve clear of a box, in pixels? A label never lies on a line.
-function clear(f, x0, x1, y0, y1, axis = true) {
-  // The axis is a line, too.
-  if (axis && abs(view.sy(0) - (y0 + y1) / 2) < 14) return false
+// How many places of a curve lie in a box, in pixels? A label never lies on a line, and the axis is a line, too.
+function crossings(f, x0, x1, y0, y1, axis = true, air = 8) {
+  let n = axis && abs(view.sy(0) - (y0 + y1) / 2) < 6 + air ? 1 : 0
   for (let x = x0; x <= x1; x += 5) {
     const y = view.sy(f(view.ix(x)))
-    if (real(y) && y > y0 - 8 && y < y1 + 8) return false
+    if (real(y) && y > y0 - air && y < y1 + air) n++
   }
-  return true
+  return n
 }
 // One lane of a graph: its frame, its name and its numbers. The name takes the first corner that the curve leaves free.
-function frame(s, f, range, name, color, last) {
+function frame(s, f, range, name, color, last, under = false) {
   const { top, bottom, side } = margins
   sheet(across(s), range, { axes: false })
   const spine = view.sx(s.from),
@@ -109,13 +114,23 @@ function frame(s, f, range, name, color, last) {
       [spine + 10, H - bottom - 8, 'left'],
       [W - side, top + 8, 'right'],
       [W - side, H - bottom - 8, 'right'],
-    ],
-    [x, py, align] =
-      spots.find(([x, py, align]) =>
-        clear(f, align === 'left' ? x : x - wide, align === 'left' ? x + wide : x, py - 8, py + 8),
-      ) ?? spots[0]
-  text(name, x, py, { size: 13, weight: 720, color, align })
+      // A graph that lies along the top or the bottom of its lane, with the axis there, leaves these two.
+      [spine + 10, top + 24, 'left'],
+      [spine + 10, H - bottom - 24, 'left'],
+    ]
+  // Numbers fall into a lane from the lane above it, so there the bottom is the calmer place for a name.
+  if (under) for (const i of [0, 2, 4]) [spots[i], spots[i + 1]] = [spots[i + 1], spots[i]]
+  // The spot that the curve comes into least often, the first if several are free.
+  const hits = spots.map(([x, py, align]) =>
+      crossings(f, align === 'left' ? x : x - wide, align === 'left' ? x + wide : x, py - 8, py + 8),
+    ),
+    [x, py, align] = spots[hits.indexOf(Math.min(...hits))]
+  labels.push([name, x, py, { size: 13, weight: 720, color, align }])
+  taken = [[align === 'left' ? x : x - wide, align === 'left' ? x + wide : x, py - 8, py + 8]]
 }
+// Is a box of a text clear of the name of the lane?
+const apart = (x0, x1, y0, y1) =>
+  taken.every(([a, b, c, d]) => x1 < a - 4 || x0 > b + 4 || y1 < c - 2 || y0 > d + 2)
 
 // ── The car and its road ────────────────────────────────────────────────────
 const wheel = (x, y, turn) => {
@@ -237,35 +252,56 @@ function drawRoad(s, m, v, top, hush) {
 // ── What flies from lane to lane ────────────────────────────────────────────
 // Every half second of the drive, the slope of the lane above becomes the height of a point in the lane below. The
 // number leaves the tangent, falls, and lands as a small stamp on the curve that it draws. With the acceleration, the
-// same happens one lane further, a quarter of a second later.
+// same happens one lane further, a quarter of a second later. Close to the start of the axis, a number would lie on the
+// axis and on its numbers, so the first one waits until the car has come a tenth of the way.
 const FLIGHT = 0.75
 function flights(s, p, v) {
   if (!v.running) return []
   const list = []
-  for (const [i, { t0, t1 }] of p.legs.entries())
-    for (let j = 0, t = t0 + 0.25; t < t1 - 0.2; j++, t += 0.5)
+  for (const { t0, t1 } of p.legs)
+    for (let t = t0 + 0.25; t < t1 - 0.2; t += 0.5)
       for (const [kind, late] of [['vel', 0], ...(s.accel ? [['acc', 0.25]] : [])]) {
         const begin = t + late,
-          prog = (v.t - begin) / FLIGHT
-        if (begin < t1 - 0.2 && prog > 0)
-          list.push({ kind, tau: clock(p, begin, s), prog, first: !i && !j && !late })
+          prog = (v.t - begin) / FLIGHT,
+          tau = clock(p, begin, s)
+        if (begin < t1 - 0.2 && prog > 0 && tau > s.from + 0.1 * (s.to - s.from))
+          list.push({ kind, tau, prog })
       }
   return list
 }
 
 // ── The legs of the drive, added up ─────────────────────────────────────────
-// The number of a leg stands in its piece of the area, where the piece is high enough.
-function legNumber(f, leg) {
-  let best = null
-  for (let i = 1; i < 10; i++) {
-    const t = leg.from + ((leg.to - leg.from) * i) / 10,
-      h = abs(f(t)) * view.scale[1]
-    if (real(h) && (!best || h > best.h)) best = { t, h }
-  }
-  return best && best.h > 30 ? [view.sx(best.t), view.sy(f(best.t) / 2)] : null
-}
 const rise = 10,
   signed = (d) => (d < 0 ? '−' : '+') + small(abs(d), 3)
+// The number of a leg stands in its piece of the area, where the piece is high enough. Otherwise it stands beside the
+// piece, above or below, where no line is: the curve and the axis are lines, too. The middle of the leg is the first
+// choice, and then the places closer to its ends. `n` tells how many lines are still in the way: on a phone with three
+// lanes, a thin piece has no place, and its number is only in the slip at the end.
+function legNumber(f, leg, spine) {
+  const wide = textWidth(signed(leg.d), { size: 15 }) / 2
+  let best = null
+  // First with a good distance from every line, and then with a small one.
+  for (const air of [8, 3])
+    for (const i of [5, 4, 6, 3, 7, 2, 8, 1, 9]) {
+      const time = leg.from + ((leg.to - leg.from) * i) / 10,
+        y = f(time),
+        // The first leg starts at the axis of values, which its number must not touch.
+        x = max(view.sx(time), spine + 6 + wide),
+        up = sign(y) || 1,
+        away = 10 + air
+      if (!real(y)) continue
+      // In the piece, beside its curve, and on the other side of the axis
+      for (const py of [view.sy(y / 2), view.sy(y) - away * up, view.sy(0) + away * up]) {
+        if (py < margins.top + 10 || py > H - margins.bottom - 10) continue
+        const n =
+          crossings(f, x - wide, x + wide, py - 8, py + 8, true, air) +
+          (apart(x - wide, x + wide, py - 8, py + 8) ? 0 : 5)
+        if (!best || n < best.n) best = { n, spot: [x, py] }
+        if (!n) return best
+      }
+    }
+  return best
+}
 
 // The slip with the legs: first with their signs, which gives the displacement, then without, which gives the
 // distance traveled. What changes goes out, and then its replacement comes in, so that two texts are never on top
@@ -292,19 +328,33 @@ function drawSlip(m, o, alpha) {
         { text: a, color: tint, grow: 1 - shrink, on: on * (1 - fadeOut) },
         { text: b, color: tint, grow, on: on * fadeIn },
       )
+    },
+    // Two signs are equally wide, so one takes the place of the other and the numbers beside them stay where they are.
+    // It does not wait for the words, so that the sum is never without its sign for long.
+    swap = (a, b, on) => {
+      const late = o >= m0 + 0.2
+      parts.push({
+        text: late ? b : a,
+        color: ink,
+        on: on * (late ? ease(o, m0 + 0.2, m0 + 0.4) : 1 - fadeOut),
+      })
     }
   change('displacement = ', 'distance traveled = ')
   legs.forEach(({ d }, i) => {
     if (!few) return
     // Only a leg that goes backwards has a minus sign in front, and only before the signs have gone.
     if (!i) change(d < 0 ? '−' : '', '', arrive(0))
-    else if (d < 0) change(' − ', ' + ', arrive(i))
+    else if (d < 0) swap(' − ', ' + ', arrive(i))
     else parts.push({ text: ' + ', color: ink, on: arrive(i) })
     where[i] = parts.length
     parts.push({ text: small(abs(d), 3), color, on: arrive(i) })
   })
-  parts.push({ text: ' = ', color: ink, on: done })
-  change(result(sum((d) => d)), result(sum(abs)), done, color)
+  // One leg is the whole result.
+  if (legs.length === 1 && few) parts.push({ text: ' m', color: ink, on: arrive(0) })
+  else {
+    parts.push({ text: ' = ', color: ink, on: done })
+    change(result(sum((d) => d)), result(sum(abs)), done, color)
+  }
   let spots = []
   // The slip rides a little higher than usual, so that the car under it has room.
   fade(alpha, () => {
@@ -318,6 +368,11 @@ function drawSlip(m, o, alpha) {
 
 // ── The picture ─────────────────────────────────────────────────────────────
 export function drawMotion(s) {
+  labels = []
+  paint(s)
+  for (const [name, x, y, look] of labels) text(name, x, y, look)
+}
+function paint(s) {
   const m = model(s),
     v = look(s),
     p = plan(s),
@@ -329,19 +384,16 @@ export function drawMotion(s) {
     hush = o < 0 ? 1 : 1 - ease(o, 0, outro.clear) + ease(o, outro.away + 0.1, outro.end),
     stamp = o < 0 ? 1 : 1 - ease(o, 0, outro.clear),
     rest = (name) => [where[name][0], H - where[name][1]],
-    ring = (point) => disc(point, 13, null, ink, 2.2),
+    // The flag and the ring of a stop come and go slowly, so that nothing is there in one picture and gone in the next.
+    stay = v.stop < 0 ? 0 : ease(v.wait, 0, 0.35) * (1 - ease(v.wait, wait - 0.25, wait)),
+    ring = (point) => fade(stay, () => disc(point, 13, null, ink, 2.2)),
     there = drawn() && !m.problem,
     numbers = []
   lane('road', ...rest('road'), () => {
     if (m.problem) return
     const { x, yw } = drawRoad(s, m, v, where.road[0], hush)
     if (v.stop >= 0)
-      flag(
-        x,
-        yw - (s.accel ? 68 : 50),
-        p.legs[v.stop].kind === 'corner' ? 'v jumps' : 'v = 0',
-        ease(v.wait, 0, 0.35) * hush,
-      )
+      flag(x, yw - (s.accel ? 68 : 50), p.legs[v.stop].kind === 'corner' ? 'v jumps' : 'v = 0', stay * hush)
   })
   // The position
   lane('pos', ...rest('pos'), () => {
@@ -380,7 +432,12 @@ export function drawMotion(s) {
         [-12, 'right'],
       ]) {
         const [a, b] = align === 'left' ? [px + dx, px + dx + wide] : [px + dx - wide, px + dx]
-        if (a > view.sx(s.from) && b < W - 6 && clear(m.pos, a, b, py - 14, py + 14, false))
+        if (
+          a > view.sx(s.from) &&
+          b < W - 6 &&
+          apart(a, b, py - 14, py + 14) &&
+          !crossings(m.pos, a, b, py - 14, py + 14, false)
+        )
           return tag(name, px + dx, py, words[2], align)
       }
     }
@@ -397,6 +454,7 @@ export function drawMotion(s) {
         velocity ? 'velocity v (m/s)' : 'acceleration a (m/s²)',
         words[0],
         name === where.names.at(-1),
+        true,
       )
       views[name] = view
       if (!drawn()) return
@@ -424,13 +482,17 @@ export function drawMotion(s) {
       if (!velocity) return
       // The number of every leg that is over, in its piece. It goes into the slip at the end of the film.
       m.legs.forEach((leg, i) => {
-        const spot = legNumber(f, leg) ?? [view.sx((leg.from + leg.to) / 2), view.sy(0)]
+        const { spot, n } = legNumber(f, leg, view.sx(s.from)) ?? {
+          n: 9,
+          spot: [view.sx((leg.from + leg.to) / 2), view.sy(0)],
+        }
         numbers[i] = spot
         if (!s.areas || v.tau < leg.to - 1e-9 || m.legs.length > 4) return
         const over = p.legs.find(({ b }) => b >= leg.to - 1e-9)?.t1 ?? 0,
           gone = o >= 0 ? 1 - ease(o, outro.fly + 0.15 * i, outro.fly + 0.15 * i + 0.1) : 1,
           came = v.running && o < 0 ? ease(v.t, over, over + 0.4) : 1
-        fade(gone * came, () => text(signed(leg.d), spot[0], spot[1], { size: 15, color: words[2] }))
+        if (n < 3)
+          fade(gone * came, () => text(signed(leg.d), spot[0], spot[1], { size: 15, color: words[2] }))
       })
     })
   }
@@ -441,18 +503,19 @@ export function drawMotion(s) {
     color: gray,
     align: 'right',
   })
-  if (!there) return
+  if (!there) return grips[0](null)
   const [top] = where.names,
     x = views.pos.sx(v.tau)
   line([x, where[top][0] + 2], [x, where[where.names.at(-1)][1] - 2], '#aeadc4', 1.4, { dash: [3, 6] })
-  // The numbers that fall from one lane into the next
-  for (const { kind, tau, prog, first } of list) {
+  // The numbers that fall from one lane into the next. Only a film that really runs has numbers in the air: a stopped
+  // picture has the stamps, and no number that stands still.
+  for (const { kind, tau, prog } of playing() ? list : []) {
     const [above, below] = kind === 'vel' ? ['pos', 'vel'] : ['vel', 'acc'],
       value = (kind === 'vel' ? m.vel : m.acc)(tau)
     if (!real(value) || prog >= 1) continue
     const from = [views[above].sx(tau), views[above].sy((above === 'pos' ? m.pos : m.vel)(tau))],
       to = [views[below].sx(tau), views[below].sy(value)]
-    fly((first ? 'slope ' : '') + small(value, 2), from, to, prog, words[0])
+    fly(small(value, 2), from, to, prog, words[0])
   }
   // The handle of the time rides on the dot of the position
   grips[0](playing() ? null : [x, views.pos.sy(m.pos(v.tau))], 48)

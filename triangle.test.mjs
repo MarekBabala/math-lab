@@ -6,6 +6,7 @@ import {
   swing,
   corners,
   degrees,
+  equalSides,
   centroid,
   medians,
   lerp,
@@ -90,4 +91,66 @@ test('reject collapsed triangles', () => {
     ]),
     false,
   )
+})
+test('whole degrees add up to 180, stay within one degree, and equal sides get equal angles', () => {
+  const check = (p) => {
+    const d = degrees(p),
+      raw = corners(p).map((c) => (c.angle * 180) / Math.PI)
+    assert.equal(d[0] + d[1] + d[2], 180)
+    d.forEach((v, i) => assert.ok(Math.abs(v - raw[i]) <= 1, `${v} for ${raw[i]}`))
+    const same = equalSides(p)
+    // Side i faces corner i + 2, and the next side faces corner i.
+    same.forEach(
+      (yes, i) => yes && assert.equal(d[(i + 2) % 3], d[i], `equal angles in ${JSON.stringify(p)}`),
+    )
+    return d
+  }
+  // The isosceles preset has two angles of 47.489° and one of 85.021°.
+  for (const p of [
+    [
+      [80, 295],
+      [520, 295],
+      [300, 55],
+    ],
+    [
+      [150, 307],
+      [450, 307],
+      [300, 307 - 150 * Math.sqrt(3)],
+    ],
+    [
+      [108, 300],
+      [492, 300],
+      [108, 50],
+    ],
+  ])
+    for (const q of [p, p.toReversed(), [p[1], p[2], p[0]]]) check(q)
+  assert.deepEqual(
+    check([
+      [80, 295],
+      [520, 295],
+      [300, 55],
+    ]),
+    [47, 47, 86],
+  )
+  assert.deepEqual(
+    check([
+      [300, 55],
+      [80, 295],
+      [520, 295],
+    ]),
+    [86, 47, 47],
+  )
+  let seed = 7
+  const random = (n) => Math.floor(((seed = (seed * 16807) % 2147483647) / 2147483647) * n)
+  let twins = 0
+  for (let i = 0; i < 20000; i++) {
+    const p = Array.from({ length: 3 }, () => [36 + random(529), 35 + random(291)])
+    if (!drawable(p)) continue
+    check(p)
+    // Only a few random triangles have two equal sides, so make some on purpose, too.
+    const q = [p[0], [p[1][0], p[0][1]], [(p[0][0] + p[1][0]) / 2, p[2][1]]]
+    if (drawable(q)) check(q)
+    twins += equalSides(p).includes(true) + equalSides(q).includes(true)
+  }
+  assert.ok(twins > 0)
 })
