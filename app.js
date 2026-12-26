@@ -24,6 +24,7 @@ import { openSums, drawSums, sumsCode } from './sums.js'
 import { openSoFar, drawSoFar, soFarCode } from './sofar.js'
 import { openCalculator, drawCalculator, calculatorCode } from './calculator.js'
 import { start as cheatStart, openCheat, drawCheat, cheatCode } from './cheat.js'
+import { start as boxStart, openBox, drawBox, boxCode } from './box.js'
 import { start as stageStart, use as usePainter } from './stage.js'
 import { start as volumeStart, openVolume, drawVolume, volumeCode } from './volume.js'
 import { start as skinStart, openSkin, drawSkin, skinCode } from './skin.js'
@@ -304,11 +305,11 @@ const modules = {
   },
   proofs: {
     heading: 'What a proof has to show',
-    description:
-      '64 is not 65, and π is not 4. Find the cheat in each picture, and see what a proof has to show.',
-    start: cheatStart,
+    description: 'Find the cheat in a picture, then watch a box grow and see why x² has the slope 2x.',
+    start: { ...cheatStart, ...boxStart },
     parts: [
       { id: '', name: 'Spot the cheat', icon: 'cheat', open: openCheat, draw: drawCheat, code: cheatCode },
+      { id: 'box', name: 'Growing box', icon: 'box', open: openBox, draw: drawBox, code: boxCode },
     ],
   },
   sphere: {
@@ -388,6 +389,7 @@ function selectModule(place, updateHash = true) {
   })
   $('#heading').textContent = m.heading
   $('#description').textContent = m.description
+  $('#content').dataset.lesson = id
   $('#open-python').hidden = id === 'python'
   $('#open-python').disabled = false
   $('#open-python span').textContent = id === 'triangles' ? 'Python proof' : 'Open in Python'
