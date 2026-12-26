@@ -328,7 +328,7 @@ Two equations with a curve stay at the top, each with its number. The lines belo
 
 A ruler and a pencil, one question, and sometimes an answer field or a button that shows the answer. It turns mint as soon as the drawing answers the question, and then says what the visitor found out.
 
-Some questions ask for a guess: "Guess first", with a few answers as small buttons. A click starts the film, which shows why. The strip turns mint and says "You got it!", or it says "Not quite", and one sentence explains the mistake. After a wrong guess, the right answer turns mint when the film is over. Nothing on the screen may give the answer away before the guess.
+Some questions ask for a guess: "Guess first", with a few answers as small buttons. A click starts the film, which shows why. The strip turns mint and says "You got it!", or it says "Not quite", and one sentence explains the mistake. After a wrong guess, the right answer turns mint when the film is over. The guess itself stays in the drawing as a gray mark with a name, such as “Your guess: 3.5”, and every answer has a mark of its own. The strip has the same height for every answer, so the drawing never moves when somebody chooses. Nothing on the screen may give the answer away before the guess.
 
 ### Code card
 

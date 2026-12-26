@@ -274,13 +274,13 @@ export function plan(s) {
   return { m, ids, len, start, stops, end: ids.length ? at : 0 }
 }
 // Where the picture rests when the hand has the film: after the swing, which is the question, or after the last scene
-// that the film has shown.
-const rests = (s, p) =>
-  s.seen
-    ? p.stops[min(s.seen, p.stops.length) - 1]
-    : p.start.swing
-      ? p.stops[p.ids.indexOf('swing')]
-      : opening
+// that the film has shown. `seen` counts all eight scenes. Without a b, the four about the strip and its corner are missing.
+const missing = (p) => Object.keys(scenes).length - p.ids.length
+const rests = (s, p) => {
+  const seen = s.seen - missing(p)
+  if (s.seen && seen > 0) return p.stops[min(seen, p.stops.length) - 1]
+  return p.start.swing ? p.stops[p.ids.indexOf('swing')] : opening
+}
 // The scene that this moment belongs to. A stop belongs to the scene that ends there.
 export const sceneAt = (p, t) => p.stops.filter((stop) => stop < t - 1e-9).length
 // Everything the picture needs at the film time t, each a number from 0 to 1 that says how far it has come
@@ -324,7 +324,7 @@ export function look(s) {
 // one that is over, or the one that is running.
 export const adopt = (s) => {
   const p = plan(s)
-  return { seen: p.end ? min(p.stops.length, sceneAt(p, s.t) + 1) : 0 }
+  return { seen: p.end ? missing(p) + min(p.stops.length, sceneAt(p, s.t) + 1) : 0 }
 }
 // The line on the slip at this time, and the next one with how far the change has come
 export function script(p) {

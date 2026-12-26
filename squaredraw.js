@@ -19,6 +19,7 @@ import {
   H,
   view,
   margins,
+  gap,
   narrow,
   holding,
   repaint,
@@ -35,7 +36,7 @@ import {
   fade,
 } from './paper.js'
 import { paper, playing, choice } from './calculus.js'
-import { look, script, side, say, coef, frac, decimal, guessOf } from './square.mjs'
+import { look, script, side, reach, say, coef, frac, decimal, guessOf } from './square.mjs'
 
 const { abs, min, max, sqrt, sin, cos, PI } = Math,
   plum = '#5841db',
@@ -188,8 +189,11 @@ function figure(s, v, m, x, u, ask) {
   label('x²', mid(0, 0, left, left), plum, h < 0 ? clamp(0, (left * u - 34) / 16, 1) : 1, 21)
   // With a other than 1 the picture counts a times
   if (!m.A.is(1)) {
-    const [px, py] = at(0, x)
-    both(`× ${say(m.A)}`, '× a', [px - 26, py + 6], plum, 1, 15)
+    // Where the strip is thin, its width stands right beside the upper end of the square, so this word goes further down.
+    const [px, py] = at(0, x),
+      off = (-hw * u) / 2,
+      dy = swing < 0.8 || off - 6 > 18 || 6 - off > 18 ? 6 : off + 18
+    if ((x * u) / 2 - dy > 17) both(`× ${say(m.A)}`, '× a', [px - 26, py + dy], plum, 1, 15)
   }
   if (cut < 0.02 && swing < 0.02) inside(coef(m.p.size), 'bx/a', [x, 0, x + 2 * hw, x], words[0], grow)
   else {
@@ -198,7 +202,11 @@ function figure(s, v, m, x, u, ask) {
   }
   const corner = mid(x, x, x + hw, x + hw)
   inside(say(m.q), '(b/2a)²', [x, x, x + hw, x + hw], words[1], fill * (1 - ease(leave, 0, 0.12)))
-  if (!ask.told && notch > 0.3 && fits('?', hw * u, hw * u)) label('?', corner, words[1], notch * (1 - fill))
+  // On a phone the hint of the strip stands in the lower part of the notch, so the question goes above it.
+  if (!ask.told && notch > 0.3 && fits('?', hw * u, hw * u)) {
+    const low = narrow() && h > 0 ? min(corner[1], at(0, x)[1] - 50) : corner[1]
+    label('?', [corner[0], low], words[1], notch * (1 - fill))
+  }
   // The sides. The live x stands under the square, where the hand that moves it is.
   const foot = at(x / 2, 0),
     near = 1 - v.pale,
@@ -402,9 +410,15 @@ function place(m, ask, box, inner, { gx, gy, sx, steep, yAxis }) {
     full = `Your guess: ${ask.label}`,
     saying = ask.at !== undefined && (look(tagWidth(full), 28, spare).i >= 0 ? full : ask.label),
     guess = saying && put(tagWidth(saying), 28, spare, true),
-    // The names of the axes come last, and are left out where the words have taken their room.
+    // The names of the axes come last, and are left out where the words have taken their room. The x stands at the tip of its
+    // axis, or as near to it as there is room, just above or below the axis where a root has taken the tip.
     names = [
-      ['x', [[inner[0] + inner[2] - 6, zero]]],
+      [
+        'x',
+        rows(0, -70, 14).flatMap((dx) =>
+          [0, 14, -14, 20, -20].map((dy) => [inner[0] + inner[2] - 6 + dx, zero + dy]),
+        ),
+      ],
       ...(yAxis
         ? [
             [
@@ -564,6 +578,45 @@ function slipLine(v, m) {
   }
 }
 
+// ── The hands of the strip and of the square ────────────────────────────────
+// A hand that is held is read from the finger alone: the place of the finger on the paper gives h (the strip) or x (the
+// square), and nothing that is drawn is asked, so nothing can run away and the same place always gives the same number. From
+// the place where it was taken, the hand goes far enough for its whole range, never faster than the picture itself: the strip
+// to the right edge of the paper and to its left third, the square as far to the right as leaves room for the strip beside
+// it. The paper follows the hand: it keeps its scale, or takes less where the picture would not fit.
+let rest = null,
+  hold = null
+function take(what) {
+  const { h, x, k, most, left, right } = rest,
+    strip = what === 'strip',
+    from = strip ? h : x,
+    p = rest[what],
+    [low, high] = strip ? [-most, most] : reach(h),
+    // how far the hand goes to the left and to the right, in pixels
+    ways = strip
+      ? [p - left - (right - left) / 3, right - p]
+      : [Infinity, left + ((right - left) * (high + 0.8)) / (high + 0.8 + max(h, 0)) - p],
+    // pixels of the paper for a unit, below and above the place where the hand was taken
+    gains = [from - low, high - from].map((range, i) => (range > 0 ? clamp(0.001, ways[i] / range, k) : k))
+  return { ...rest, strip, from, p, low, high, gains }
+}
+const handAt = (n) => hold.p + (n - hold.from) * hold.gains[+(n > hold.from)]
+// The half strip h, or the side x, for a finger at this place of the paper. The paper hands the place back with noise in its
+// last digits, and a finger exactly between two values must not flip with it.
+export function fingerAt(what, px) {
+  hold ??= take(what)
+  const { from, p, low, high, gains } = hold,
+    place = Math.round(px * 1e6) / 1e6
+  return clamp(low, from + (place - p) / gains[+(place > p)], high)
+}
+
+// How far the words on the left of the picture reach: the width of the strip, and the number that the picture counts
+const leftWords = (m) =>
+  max(
+    textWidth(say(m.h.size), { size: 16, weight: 760 }) + 9,
+    m.A.is(1) ? 0 : textWidth(`× ${say(m.A)}`, { size: 15, weight: 760 }) / 2 + 26,
+  )
+
 // ── Everything ──────────────────────────────────────────────────────────────
 export function drawSquare(s) {
   const v = look(s),
@@ -576,27 +629,57 @@ export function drawSquare(s) {
   ask.told = !!s.t || s.seen > 0 || ask.corner !== undefined
   // A hand can hold something when nothing moves: at rest, and when the film has come to its end.
   v.live = !playing() && (!v.film || s.t >= v.p.end)
+  if (!holding()) hold = null
   // At rest the paper holds the picture that is there, as large as it goes. In the film the strip lies beside the square before
   // one half swings round, so the paper opens for all of it and for the line above the figure, which needs 22 pixels below the
   // slip of paper so that its words never lie under it. The opening gives the camera its first moments to glide there.
   const [across, up] = [x + max(h, 0) * (2 - v.rest), x + max(h, 0)]
   where.end = wide ? W - 278 * v.room : W
-  sheet([-0.8, across + 0.9], [0, up], {
-    equal: true,
-    axes: false,
-    film: v.film,
-    cell: (u) => (u < 16 ? 2 : 1),
-    end: where.end,
-    room: {
+  const room = {
       ...margins,
       top: slipAt() + 40 - 14 * v.rest * (1 - v.fill),
       // The words under the figure end 6 pixels above the caption.
       bottom: margins.bottom + (wide ? 8 : 15 + (gh() + 8) * v.room),
     },
+    // Where a hand that is held has put the strip, and the room that the picture has around it
+    handed = !!hold && !v.film,
+    g = handed && hold.strip ? x + h * v.grow : x,
+    p = handed && handAt(hold.strip ? h : x),
+    // what of the picture lies to the right of the hand
+    beyond = handed && max(0, hold.strip ? -h : h),
+    k =
+      handed &&
+      min(
+        hold.k,
+        (p - hold.left) / (g + 0.8),
+        // the words on the left of the picture stay on the paper
+        (p - 4 - leftWords(m)) / g,
+        beyond ? (hold.right - p) / beyond : Infinity,
+        (H - room.top - room.bottom) / up,
+      )
+  sheet(handed ? [g - (p - hold.left) / k, g + (hold.right - p) / k] : [-0.8, across + 0.9], [0, up], {
+    equal: true,
+    axes: false,
+    film: v.film || handed,
+    // Dots on whole numbers, and not millions of them when a is tiny and the strip is thousands long
+    cell: (u) => (u < 12 ? gap(u) : u < 16 ? 2 : 1),
+    end: where.end,
+    room,
   })
   const u = view.scale[0]
   let spots
   fade(1 - 0.5 * v.pale, () => (spots = figure({ ...s, x }, v, m, x, u, ask)))
+  if (!hold)
+    rest = {
+      h,
+      x,
+      strip: spots.edge[0],
+      square: at(x, 0)[0],
+      k: u,
+      most: 6 / abs(Number(m.A)),
+      left: margins.side,
+      right: where.end - margins.side,
+    }
   graph(s, v, m, ask)
   slipLine(v, m)
   if (ask.corner !== undefined && v.swing > 0.7 && v.leave < 0.5)
@@ -615,7 +698,7 @@ function handles(s, v, m, x, spots, ask) {
   // The first thing to drag says so, at the handle, with its live number.
   if (shown && ask.corner === undefined) {
     // For a minus the strips lie inside the square, so the words stand outside its right edge. Where the paper ends there, they
-    // stand inside, left of the hand, and for a plus above the strip, in the notch.
+    // stand inside, left of the hand, and for a plus above the strip, in the notch, where no line is under them.
     const [px, py] = spots.edge,
       minus = Number(m.h) < 0,
       beyond = minus ? at(x, 0)[0] - px + 12 : 30,
@@ -625,7 +708,7 @@ function handles(s, v, m, x, spots, ask) {
         ? [px + beyond, py, 'left']
         : minus
           ? [px - 30, py, 'right']
-          : [px + 8, at(0, x)[1] - 22, 'right']
+          : [px - 8, at(0, x)[1] - 22, 'right']
     fade(on, () => tag(string, ...spot.slice(0, 2), words[0], spot[2], true))
   }
 }

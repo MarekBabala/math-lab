@@ -2,7 +2,7 @@
 // makes it the square (x + b/2)². From that one picture come the lowest point of a parabola, its roots, and the quadratic
 // formula. The numbers are in square.mjs, the paper in squaredraw.js. This file has the tab: the panel, the hands, the
 // questions, the words and the program.
-import { marks, words, clamp, view, margins, handle } from './paper.js'
+import { marks, words, clamp, view, handle, holding } from './paper.js'
 import { $, formulaBox, measures, facts, put } from './lesson.js'
 import { square as bank } from './guesses.mjs'
 import { begin, dial, bindDial, touch } from './calculus.js'
@@ -27,7 +27,7 @@ import {
   home,
   field,
 } from './square.mjs'
-import { drawSquare, useGrips, where } from './squaredraw.js'
+import { drawSquare, useGrips, where, fingerAt } from './squaredraw.js'
 
 export { drawSquare }
 const { abs, round, min, max } = Math
@@ -105,24 +105,31 @@ function bind(s) {
       },
       { most: limits[id], text: field },
     )
-  // What the paper shows now is the most that a hand can ask for. The picture at rest is x + h wide, and the film opens the paper
-  // wider by itself.
-  const seen = (extra) => view.ix(where.end - margins.side) - extra,
-    keep = (x) =>
-      clamp(...reach(Number(model(s).h)), min(round(x * 2) / 2, seen(max(Number(model(s).h), 0) + 0.3)))
   // The hand on the square: its side x. The hand on the strip: half of it, h, which sets b. The hand on the lowest point of
   // the parabola: the same one as in the first tab, which sets b and c and keeps a.
+  // A hand that is held is read from the finger on the paper, and a key moves it from the place where it stands: x by a half,
+  // and b by 1 whatever a is.
   const snap = (n) => round(n * 2) / 2,
     set = (change) => touch(s, { ...change, own: true, hinted: true })
   useGrips([
-    handle('Side x of the square', marks[0], (x) => set({ side: keep(x) }), 0.5),
+    handle(
+      'Side x of the square',
+      marks[0],
+      (x) =>
+        set({
+          side: clamp(...reach(Number(model(s).h)), snap(holding() ? fingerAt('square', view.sx(x)) : x)),
+        }),
+      0.5,
+    ),
     handle(
       'Strip b',
       marks[0],
       (u) => {
-        const m = model(s),
-          x = side(s, m.h)
-        set({ b: clamp(-12, round(2 * Number(m.A) * (min(u, seen(0.4)) - x)), 12) })
+        const { A, h } = model(s),
+          b = holding()
+            ? 2 * Number(A) * fingerAt('strip', view.sx(u))
+            : s.b + Math.sign(Number(A)) * round(2 * (u - side(s, h) - Number(h)))
+        set({ b: clamp(-12, round(b), 12) })
       },
       0.5,
     ),

@@ -1181,3 +1181,238 @@ test('the hint at the strip stays on the paper where the figure fills it, and do
     )
   }
 })
+
+// ── The hand of the strip, held with a finger ───────────────────────────────
+// The middle of a handle on the paper
+const middle = (button) =>
+  /calc\((-?[\d.]+)px - 50%\) calc\((-?[\d.]+)px - 50%\)/.exec(button.style.translate).slice(1).map(Number)
+// One drag of the strip hand (or of the hand of x, which is 0) from where it rests: to the right edge of the paper, to the left edge, and back. For every place of
+// the finger it says b, how far the hand is from the finger, and the box of the figure on the paper.
+function drag(width, height, changes = {}, which = 1) {
+  open('square', { own: true, hinted: true, ask: '', ...changes })
+  size(width, height)
+  film(0)
+  wait(80)
+  const hand = handles[which],
+    [x0, y] = middle(hand),
+    seen = [],
+    go = (x) => {
+      hand.onpointermove({ clientX: x, clientY: y })
+      wait(40)
+      const m = model(s),
+        across = side(s, m.h),
+        top = across + Math.max(0, Number(m.h)),
+        slip = placed.findLast(({ font }) => font.startsWith('720'))
+      seen.push({
+        x,
+        b: s.b,
+        side: across,
+        off: middle(hand)[0] - x,
+        left: paper.view.sx(0),
+        right: paper.view.sx(across + Math.max(0, Number(m.h))),
+        top: paper.view.sy(top),
+        bottom: paper.view.sy(0),
+        slip: slip.y + 18,
+      })
+    }
+  hand.setPointerCapture = () => {}
+  hand.onpointerdown({ button: 0, isPrimary: true, pointerId: 1, clientX: x0, clientY: y })
+  assert.ok(paper.holding())
+  const edge = paper.W - paper.margins.side
+  for (let x = x0; x <= edge; x += 4) go(x)
+  for (let x = edge; x >= 6; x -= 4) go(x)
+  for (let x = 6; x <= x0; x += 4) go(x)
+  hand.onlostpointercapture()
+  return seen
+}
+test('one drag of the strip hand reaches the whole range from b = 6, with the hand under the finger and the figure on the paper', () => {
+  calm.matches = true
+  for (const [width, height] of [
+    [360, 458],
+    [330, 423],
+    [400, 669],
+    [639, 498],
+  ]) {
+    const seen = drag(width, height, { a: 1, b: 6, c: 5 }),
+      where2 = `${width}x${height}`,
+      bs = seen.map(({ b }) => b)
+    assert.equal(Math.max(...bs), 12, `${where2}: the strip hand reaches b = 12`)
+    assert.equal(Math.min(...bs), -12, `${where2}: and −12 in the same drag`)
+    assert.equal(bs.at(-1), 6, `${where2}: and comes back to 6`)
+    for (const f of seen) {
+      // Between its ends the hand stands under the finger, to within the steps of b
+      if (Math.abs(f.b) < 12)
+        assert.ok(
+          Math.abs(f.off) < 0.1 * width,
+          `${where2}: at ${f.x} the hand is ${f.off} px from the finger`,
+        )
+      assert.ok(f.left >= 0 && f.right <= width, `${where2}: b = ${f.b}: the figure leaves the paper`)
+      assert.ok(f.top >= f.slip, `${where2}: b = ${f.b}: the figure goes under the slip of paper`)
+      assert.ok(
+        f.bottom <= height - paper.margins.bottom,
+        `${where2}: b = ${f.b}: the figure goes under the caption`,
+      )
+    }
+    // One place of the finger, one b: sorted by the place, b never turns round
+    const sorted = [...seen].sort((p, q) => p.x - q.x)
+    for (let i = 1; i < sorted.length; i++)
+      assert.ok(sorted[i].b >= sorted[i - 1].b, `${where2}: b turns round at ${sorted[i].x}`)
+  }
+})
+test('the hand of the strip stays under the finger for a other than 1, and for a minus', () => {
+  for (const [a, b] of [
+    [2, 12],
+    [0.25, 12],
+    [-1, 6],
+    [1, -4],
+    [1, 0],
+  ]) {
+    const seen = drag(360, 458, { a, b, c: 3 }),
+      bs = seen.map((f) => f.b)
+    assert.equal(Math.max(...bs), 12, `${a}, ${b}`)
+    assert.equal(Math.min(...bs), -12, `${a}, ${b}`)
+    for (const f of seen) {
+      if (Math.abs(f.b) < 12)
+        assert.ok(Math.abs(f.off) < 36, `${a}, ${b}: ${f.off} px from the finger at b = ${f.b}`)
+      assert.ok(f.left >= 0 && f.right <= 360 && f.top >= f.slip, `${a}, ${b}: the figure at b = ${f.b}`)
+    }
+  }
+})
+test('one drag of the hand of x reaches the whole range, and the figure stays below the slip of paper', () => {
+  calm.matches = true
+  for (const [width, height] of [
+    [360, 458],
+    [330, 423],
+    [400, 669],
+    [639, 498],
+  ])
+    for (const [a, b] of [
+      [1, 6],
+      [1, 12],
+      [1, -4],
+      [2, 12],
+    ]) {
+      const seen = drag(width, height, { a, b, c: 5 }, 0),
+        name = `${width}x${height}, ${a}, ${b}`,
+        xs = seen.map((f) => f.side),
+        [low, high] = reach(b / (2 * a))
+      assert.equal(Math.max(...xs), high, name)
+      assert.equal(Math.min(...xs), low, name)
+      assert.equal(xs.at(-1), xs[0], name)
+      for (const f of seen) {
+        if (f.side > low && f.side < high)
+          assert.ok(Math.abs(f.off) < 0.1 * width, `${name}: ${f.off} at ${f.side}`)
+        assert.ok(f.left >= 0 && f.right <= width, `${name}: x = ${f.side}: the figure leaves the paper`)
+        assert.ok(f.top >= f.slip, `${name}: x = ${f.side}: the figure goes under the slip of paper`)
+        assert.ok(f.bottom <= height - paper.margins.bottom, `${name}: x = ${f.side}: under the caption`)
+      }
+      const sorted = [...seen].sort((p, q) => p.x - q.x)
+      for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i].side >= sorted[i - 1].side, name)
+    }
+})
+test('a key moves b by 1 whatever a is, also through 0, and the hand of the strip stays on the paper', () => {
+  calm.matches = true
+  for (const a of [1, 2, 0.25, -1, -0.5]) {
+    open('square', { own: true, hinted: true, a, b: 3, c: 5 })
+    s.seen = 3
+    size(639, 498)
+    const more = a > 0 ? 'ArrowRight' : 'ArrowLeft',
+      less = a > 0 ? 'ArrowLeft' : 'ArrowRight',
+      key = (k) => handles[1].onkeydown({ key: k, preventDefault() {} })
+    for (let b = 2; b >= -3; b--) {
+      key(less)
+      assert.equal(s.b, b, `a = ${a}`)
+      assert.ok(!handles[1].hidden, `a = ${a}: no hand at b = ${b}`)
+      if (!b) assert.equal(look(s).p.ids[look(s).scene], 'out')
+    }
+    key(more)
+    assert.equal(s.b, -2, `a = ${a}`)
+  }
+})
+test('a tiny a does not cover the paper with millions of dots', () => {
+  const { ctx } = paper,
+    { arc } = ctx
+  let count = 0
+  ctx.arc = () => count++
+  try {
+    for (const a of [0.0001, 0.001, 0.05]) {
+      open('square', { own: true, hinted: true, a, b: 6, c: 1 })
+      size(639, 498)
+      count = 0
+      paper.repaint()
+      assert.ok(count < 5000, `${a}: ${count}`)
+    }
+  } finally {
+    ctx.arc = arc
+  }
+})
+test('the paper does not move while the strip hand is held still, and takes its room back when it lets go', () => {
+  calm.matches = false
+  open('square', { own: true, hinted: true, ask: '', a: 1, b: 6, c: 5 })
+  size(639, 498)
+  film(0)
+  wait(400)
+  const hand = handles[1],
+    [x0, y] = middle(hand),
+    before = paper.view.scale[0]
+  hand.setPointerCapture = () => {}
+  hand.onpointerdown({ button: 0, isPrimary: true, pointerId: 1, clientX: x0, clientY: y })
+  for (let x = x0; x <= x0 + 100; x += 10) hand.onpointermove({ clientX: x, clientY: y })
+  wait(100)
+  const held = [s.b, paper.view.scale[0], paper.view.sx(0)]
+  wait(600)
+  assert.deepEqual(
+    [s.b, paper.view.scale[0], paper.view.sx(0)],
+    held,
+    'a finger that does not move moves nothing',
+  )
+  assert.ok(held[1] < before, 'the paper has made room for the strip')
+  hand.onlostpointercapture()
+  let [last, most] = [paper.view.sx(0), 0]
+  for (let i = 0; i < 30; i++) {
+    wait(40)
+    most = Math.max(most, Math.abs(paper.view.sx(0) - last))
+    last = paper.view.sx(0)
+  }
+  assert.ok(Math.abs(last - held[2]) > 10, 'the paper glides back')
+  assert.ok(most < 30, `the paper jumps by ${most} px`)
+  calm.matches = true
+})
+test('the hint at the strip lies in the notch of the first screen of a phone, between its dashed lines', () => {
+  open('square', { ask: '' })
+  size(358, 560)
+  placed.length = 0
+  film(0)
+  wait(80)
+  const hint = once(placed).find(({ text }) => /b = 6/.test(text)),
+    left = hint.x - 9,
+    right = left + 8 * hint.text.length + 18,
+    x = side(s, model(s).h)
+  assert.ok(
+    left > paper.view.sx(x) + 2 && right < paper.view.sx(x + 3) - 2,
+    `the hint is at ${left}..${right}`,
+  )
+  // and below the top of the notch, above its dashed bottom
+  assert.ok(hint.y - 14 > paper.view.sy(x + 3) && hint.y + 14 < paper.view.sy(x) - 2)
+})
+test('the axis of the parabola has its letter x also when the roots take the tip of the axis', () => {
+  for (const [width, height] of [
+    [800, 520],
+    [358, 560],
+    [360, 458],
+    [330, 423],
+  ]) {
+    open('square', { a: 1, b: 10, c: -39, own: true, hinted: true, ask: '' })
+    size(width, height)
+    placed.length = 0
+    film(1)
+    wait(80)
+    const letters = once(placed).filter(({ text, font }) => text === 'x' && font.startsWith('700 14px'))
+    assert.equal(letters.length, 1, `${width}x${height}: the letter x of the axis`)
+    const [left, top, wide, high] = where.box
+    assert.ok(
+      letters[0].x > left && letters[0].x < left + wide && letters[0].y > top && letters[0].y < top + high,
+      `${width}x${height}: and it is in the card`,
+    )
+  }
+})
