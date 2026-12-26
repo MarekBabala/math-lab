@@ -49,6 +49,8 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
     'rolling.js',
     'blocks.js',
     'blocksdraw.js',
+    'angles.js',
+    'anglesdraw.js',
     'around.js',
     'inside.js',
     'insidefilm.js',

@@ -11,7 +11,7 @@
     "build": "astro build",
     "build:rust": "cd crates/geom-kernel && node build.mjs",
     "preview": "astro preview",
-    "test": "node --test triangle.test.mjs digits.test.mjs pieces.test.mjs equations.test.mjs solve.test.mjs meet.test.mjs shapes.test.mjs trace.test.mjs pairs.test.mjs film.test.mjs functions.test.mjs numeric.test.mjs limits.test.mjs near.test.mjs laws.test.mjs move.test.mjs circle.test.mjs sine.test.mjs slices.test.mjs unroll.test.mjs around.test.mjs inside.test.mjs far.test.mjs terms.test.mjs steps.test.mjs bases.test.mjs board.test.mjs calculus.test.mjs motion.test.mjs growth.test.mjs cheat.test.mjs box.test.mjs ball.test.mjs stage.test.mjs volume.test.mjs skin.test.mjs spin.test.mjs square.test.mjs blocks.test.mjs kernel.test.mjs solids.test.mjs exact.test.mjs solver.test.mjs page.test.mjs",
+    "test": "node --test triangle.test.mjs digits.test.mjs pieces.test.mjs equations.test.mjs solve.test.mjs meet.test.mjs shapes.test.mjs trace.test.mjs pairs.test.mjs film.test.mjs functions.test.mjs numeric.test.mjs limits.test.mjs near.test.mjs laws.test.mjs move.test.mjs circle.test.mjs sine.test.mjs slices.test.mjs unroll.test.mjs around.test.mjs inside.test.mjs far.test.mjs terms.test.mjs steps.test.mjs bases.test.mjs board.test.mjs calculus.test.mjs motion.test.mjs growth.test.mjs cheat.test.mjs box.test.mjs ball.test.mjs stage.test.mjs volume.test.mjs skin.test.mjs spin.test.mjs square.test.mjs blocks.test.mjs angles.test.mjs kernel.test.mjs solids.test.mjs exact.test.mjs solver.test.mjs page.test.mjs",
     "test:rust": "cd crates/geom-kernel && cargo test",
     "test:python": "python -m unittest discover -s . -v"
   },
