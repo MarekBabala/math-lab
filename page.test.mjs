@@ -71,6 +71,8 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
     'cheatdraw.js',
     'box.js',
     'boxdraw.js',
+    'chain.js',
+    'chaindraw.js',
     'sums.js',
     'sofar.js',
     'calculator.js',

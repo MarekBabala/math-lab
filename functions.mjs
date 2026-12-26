@@ -371,9 +371,9 @@ export function read(text) {
   if (!line.trim()) throw new Mistake('Type a function, such as x^2 or sin(x).')
   if (line.length > 80) throw new Mistake('That is too long. Up to 80 signs fit here.')
   if (line.includes('=')) throw new Mistake('Type only what stands behind f(x) =, for example x^2 − 3.')
-  // In physics, functions often have a t.
-  if (/(^|[^a-z])t($|[^a-z])/.test(line) && !/(^|[^a-z])x($|[^a-z])/.test(line))
-    line = line.replace(/(^|[^a-z])t(?![a-z])/g, '$1x')
+  // In physics, functions often have a t, and the second function of a chain has a u.
+  if (/(^|[^a-z])[tu]($|[^a-z])/.test(line) && !/(^|[^a-z])x($|[^a-z])/.test(line))
+    line = line.replace(/(^|[^a-z])[tu](?![a-z])/g, '$1x')
   const list = []
   for (const [part] of line.matchAll(/\d+(?:[.,]\d+)?|[.,]\d+|[a-z]+|\S/gu))
     if (/^[a-z]/.test(part)) list.push(...letters(part))
