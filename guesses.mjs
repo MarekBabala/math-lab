@@ -1208,3 +1208,56 @@ export const cheat = {
     ],
   ],
 }
+
+// Count π. Every wrong answer is a typical idea, and what it says can be checked with the film. `hits` is about 100 kg against 1 kg,
+// `equal` about two blocks of 1 kg, `heavy` about 10,000 kg, `same` is about what a hit leaves as it is, and `fast` about a big block
+// that comes in twice as fast (its answers are shares of the true number, in the order of their buttons: 2, 1, 1/2, 4).
+export const blocks = {
+  hits: [
+    [
+      '3',
+      'Equal blocks make 3 hits. A block that is 100 times heavier pushes the small one back again and again.',
+    ],
+    ['10', '10 is the square root of 100, the right size. The hits are about π times that: π × 10 ≈ 31.4.'],
+    ['31', 'Yes: π ÷ α ≈ 31.5, and the first point is not a hit. The angle α ≈ 0.0997 is almost 1/10.', true],
+    ['100', '100 is how much heavier it is. The hits grow only like the square root of the mass.'],
+  ],
+  equal: [
+    ['2', 'The small block still comes back from the wall and hits the big one. That is a third hit.'],
+    ['3', 'Yes: big hits small, small hits the wall, small hits big. Then the big block moves away.', true],
+    ['4', '4 is π ÷ α, the points on the circle. The first point is the start, not a hit: 3 hits.'],
+    ['5', '5 hits are for 3 kg against 1 kg. Equal blocks stop after the third hit.'],
+  ],
+  heavy: [
+    [
+      '31',
+      '31 was for 100 kg. 100 times the mass makes α about ten times smaller, so about ten times as many hops.',
+    ],
+    ['100', '100 is how much heavier it is. The hits grow like the square root of that: ten times as many.'],
+    [
+      '314',
+      'Yes: α is about ten times smaller, near 0.01, and π ÷ α ≈ 314.2. Round up, and take the start away.',
+      true,
+    ],
+    ['10,000', '10,000 is the mass. The hits are about π times its square root, which is 100: about 314.'],
+  ],
+  same: [
+    ['big block', 'The big block slows at the first hit. The wall does not change it.'],
+    ['small block', 'The small block rests at first, and the first hit gives it speed.'],
+    ['energy', 'Yes. No hit loses energy, and that is why the point stays on the circle.', true],
+    ['mass × speed', 'A hit with the wall pushes the small block back: the total changes.'],
+  ],
+  fast: [
+    ['twice', 'The circle gets twice as big, but the mirrors keep their angle α. The count does not change.'],
+    [
+      'the same',
+      'Yes: more speed only makes the circle bigger. The angle α, and so the count, stay the same.',
+      true,
+    ],
+    [
+      'half',
+      'Faster does not make fewer hits. The hits come faster, and the mirrors still give the same count.',
+    ],
+    ['four times', 'The energy is four times as large, but α depends only on the two masses. Same count.'],
+  ],
+}

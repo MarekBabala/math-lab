@@ -16,6 +16,7 @@ import { start as functionsStart, openMove, drawMove, moveCode } from './move.js
 import { start as growthStart, openGrowth, drawGrowth, growthCode } from './growth.js'
 import { start as circleStart } from './pie.js'
 import { start as unrollStart, openUnroll, drawUnroll, unrollCode } from './unroll.js'
+import { start as blocksStart, openBlocks, drawBlocks, blocksCode } from './blocks.js'
 import { start as aroundStart, openAround, drawAround, aroundCode } from './around.js'
 import { start as insideStart, openInside, drawInside, insideCode } from './inside.js'
 import { openSlope, drawSlope, slopeCode } from './slope.js'
@@ -209,7 +210,7 @@ const modules = {
     heading: 'The circle, unrolled',
     description:
       'Cut a circle into slices and unroll it. See where π comes from, and why the circle is 2πr around and πr² inside.',
-    start: { ...circleStart, ...unrollStart, ...aroundStart, ...insideStart },
+    start: { ...circleStart, ...unrollStart, ...aroundStart, ...insideStart, ...blocksStart },
     parts: [
       { id: '', name: 'The number π', icon: 'unroll', open: openUnroll, draw: drawUnroll, code: unrollCode },
       {
@@ -228,6 +229,7 @@ const modules = {
         draw: drawInside,
         code: insideCode,
       },
+      { id: 'blocks', name: 'Count π', icon: 'blocks', open: openBlocks, draw: drawBlocks, code: blocksCode },
     ],
   },
   trig: {

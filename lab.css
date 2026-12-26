@@ -2966,3 +2966,26 @@ dialog h3 {
 .layer input:disabled {
   cursor: not-allowed;
 }
+/* Circle, Count π: a caption has room for two lines at every width, so that the drawing keeps its size while the film runs. */
+.stage:has(#mass) .kind.steady {
+  min-height: calc(12px + 2lh);
+}
+/* Circle, Count π: answers to choose from stand in one row, and on a phone or a small tablet in two even columns. */
+@media (max-width: 1000px) {
+  #content:has(#mass) .chips.long {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #content:has(#mass) .chips.long .tool {
+    height: auto;
+    min-height: 40px;
+    padding-block: 5px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+}
+/* Circle, Count π: the mass buttons are as wide as their numbers need, so that 1,000,000 never touches its frame. */
+#mass .tool {
+  flex: auto;
+  padding-inline: 8px;
+}
