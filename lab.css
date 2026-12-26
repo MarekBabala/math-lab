@@ -3030,3 +3030,35 @@ dialog h3 {
     margin-left: auto;
   }
 }
+
+/* Proofs, Growing box: the numbers keep their height while they change from ? to long numbers, so that nothing below them
+   moves. The formula never grows above 22 pixels, and a number of the measures has a line of its own. */
+#numbers.boxed .formula {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: content-box;
+  height: 26px;
+  font-size: min(22px, (100cqi - 16px) / (0.536 * var(--n, 1)));
+}
+#numbers.boxed .measures b {
+  line-height: 30px;
+}
+/* Growing box: a caption has room for two lines, so that the drawing keeps its size while a film runs. */
+@media (max-width: 1240px) {
+  .drawing:has([data-rule='square']) .kind {
+    min-height: 54px;
+  }
+}
+/* Proofs has a bar of tabs, and some questions take three lines. In a laptop window that is 720 pixels high, the drawing gives
+   the strip below it the room that it needs, so that the question and its answers can be read without scrolling. */
+@media (max-height: 740px) and (min-width: 761px) {
+  #content[data-lesson='proofs'] > .stage {
+    min-height: 476px;
+  }
+  /* The panel gives back what the drawing gives. */
+  #content[data-lesson='proofs'] .inspector {
+    gap: 8px;
+    padding-block: 12px;
+  }
+}

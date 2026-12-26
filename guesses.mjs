@@ -1261,3 +1261,62 @@ export const blocks = {
     ['four times', 'The energy is four times as large, but α depends only on the two masses. Same count.'],
   ],
 }
+
+// Growing box. An answer is [label, why, right, what it stands for in the drawing]: a place on the bars of the card. `rule` is about
+// f = x² and g = x at x = 2, `cube` about x³ at x = 2, and `pattern` about x · x³ at x = 2, where the box shows the slope of x⁴ as
+// its two strips. The answers about the growth of a square follow its numbers, and are made in box.mjs.
+export const box = {
+  rule: [
+    [
+      '4',
+      'f′ · g′ = 4 · 1 = 4. But f · g = x³ has the slope 3x² = 12: the strips are f · g′ and g · f′.',
+      false,
+      4,
+    ],
+    ['12', 'f · g′ + g · f′ = 4 · 1 + 2 · 4 = 12, and f · g = x³ has the slope 3x² = 12 at x = 2.', true, 12],
+    [
+      '8',
+      'g · f′ = 2 · 4 = 8 is one strip. The other, f · g′ = 4 · 1 = 4, grows as well: 8 + 4 = 12.',
+      false,
+      8,
+    ],
+    ['5', 'f′ + g′ = 4 + 1 adds slopes. The strips are areas: f · g′ + g · f′ = 4 + 8 = 12.', false, 5],
+  ],
+  cube: [
+    [
+      '6',
+      'A slab is x · x · h = 4h, not x · h. Three slabs make 12h, so the slope is 12, not 3x = 6.',
+      false,
+      6,
+    ],
+    ['8', '8 is the volume x³ at x = 2. Its slope is 3 slabs of 4h each, divided by h: 12.', false, 8],
+    [
+      '12',
+      'Three slabs of x · x · h = 4h make 12h. Divided by h that is 12 = 3x². Bars and corner fade.',
+      true,
+      12,
+    ],
+    [
+      '24',
+      '3x³ = 24 counts a slab as x · x · x. A slab is x · x · h, which is 4h, so three make 12h.',
+      false,
+      24,
+    ],
+  ],
+  pattern: [
+    [
+      '4x³',
+      'x² gives 2x and x³ gives 3x²: x⁴ gives 4x³ = 32 at x = 2, and the strips here add up to it.',
+      true,
+      32,
+    ],
+    ['4x²', 'The power drops by one: x³ gives 3x², so x⁴ gives 4x³ = 32 at x = 2, not 4x² = 16.', false, 16],
+    [
+      '3x³',
+      'The number in front is the old power, 4: x⁴ gives 4x³ = 32. The strip f · g′ is 3x³ = 24 alone.',
+      false,
+      24,
+    ],
+    ['4x', 'That drops three powers. x³ gives 3x², one less, so x⁴ gives 4x³ = 32, not 8.', false, 8],
+  ],
+}
