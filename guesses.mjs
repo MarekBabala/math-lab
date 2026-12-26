@@ -697,7 +697,7 @@ export const inside = {
     ],
     [
       'yes, exactly',
-      'A ring is as large as a strip as long as its middle line, for any number of rings. The pieces fit.',
+      'Strips of 3 rings fit like those of 100. More rings only bring each strip closer to its ring.',
       true,
     ],
     ['no, there is a gap', 'Look at the corners: 3 steps fit into 3 steps. Nothing is left over.'],

@@ -1247,7 +1247,8 @@ export const pythonArea = (s) =>
     wide = float(b - a) / 10**6
     return float(np.sum(height(float(a) + wide * (np.arange(10**6) + 0.5))) * wide)`
     : `def area(a, b):
-    return sp.N(sp.Integral(f, (x, a, b)))`
+    # chop turns an area of 0 into 0. Without it, SymPy writes -0.e-107, which means zero within rounding.
+    return sp.N(sp.Integral(f, (x, a, b)), chop=True)`
 // A function whose slope is f. SymPy has a very long one for step(x).
 export const pythonF = (s) => {
   const F = formula(s)

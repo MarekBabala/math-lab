@@ -133,7 +133,7 @@ Every tab has a list called `tasks`. One question has up to four parts:
 
 ### What a calculator does
 
-The guidebook of the TI-84 Plus names the methods behind two of its keys. `nDeriv` takes a small step to both sides and divides. `fnInt` uses the method of Gauss and Kronrod, which looks at a few places that are chosen very well. The tab **Calculator** shows both at work.
+The guidebook of the TI-84 Plus names the methods behind two of its functions. `nDeriv` takes a small step to both sides and divides. `fnInt` uses the method of Gauss and Kronrod, which looks at a few places that are chosen very well. The tab **Calculator** shows both at work.
 
 We found no public description of the details. So the 15 places, the rule for cutting and the search for a zero are the choice of this page, and the lesson says so.
 

@@ -1,8 +1,9 @@
 // The page is up to date, and the lists that a new lesson has to be in fit together.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { pageFingerprint } from './sources.mjs'
+import { read, compile } from './functions.mjs'
 
 const file = (name) => readFileSync(name, 'utf8')
 const found = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[1])
@@ -60,4 +61,24 @@ test('every lesson is in the menu, and has an icon and a Python example', () => 
   // Tabs and buttons that JavaScript makes take their icons from the page.
   for (const name of found(modules, /icon: '(\w+)'/g)) assert.ok(copies.includes(`'${name}'`), 'icon ' + name)
   for (const name of found(copies, /'(\w+)'/g)) assert.ok(icons.includes(name), 'no shape for ' + name)
+})
+test('the guide says what step(x) is, and the functions agree with it', () => {
+  assert.ok(file('Workshop.astro').includes('step(x), which is 0 before 0 and 1 from 0 on'))
+  const step = compile(read('step(x)').tree)
+  assert.deepEqual([-2, -1e-9, 0, 1e-9, 3].map(step), [0, 0, 1, 1, 1])
+})
+test('the only exclamation mark in a sentence of the page is in "You got it!"', () => {
+  // The program that says hello has one, too.
+  const allowed = /You got it!|Hello, Math-Lab!/g,
+    found = []
+  for (const { name } of readdirSync('.', { withFileTypes: true }).filter(
+    (f) => f.isFile() && /\.(js|mjs|astro|py)$/.test(f.name) && !/test/.test(f.name),
+  ))
+    file(name)
+      .split('\n')
+      .forEach(
+        (line, i) =>
+          /[\p{L}\d)’°²]![ '"`<]/u.test(line.replace(allowed, '')) && found.push(`${name}:${i + 1}`),
+      )
+  assert.deepEqual(found, [])
 })

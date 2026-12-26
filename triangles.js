@@ -11,6 +11,7 @@ import {
   rotate,
   corners,
   degrees,
+  equalSides,
   base,
   medians,
   centroid,
@@ -194,18 +195,17 @@ function challenge(m, d) {
   $('#task').textContent = ok
     ? [
         'A right angle measures 90°.',
-        'All three angles round to 60°.',
-        'That’s a very wide obtuse angle!',
+        'All three angles are about 60°.',
+        'That’s a very wide obtuse angle.',
         'Your area rounds to 30.0 square units.',
-        'G is on the target!',
+        'G is on the target.',
       ][task]
     : tasks[task][0]
   $('#hint').textContent = tasks[task][1]
 }
 function type(c) {
   const largest = Math.max(...c.map((v) => (v.angle * 180) / PI))
-  const sides = vertices.map((p, i) => length(sub(p, vertices[(i + 1) % 3])))
-  const same = sides.map((a, i) => Math.abs(a - sides[(i + 1) % 3]) < 0.005)
+  const same = equalSides(vertices)
   const type = same.every(Boolean) ? 'Equilateral' : same.some(Boolean) ? 'Isosceles' : 'Scalene'
   return type + ' · ' + (Math.abs(largest - 90) < 0.00001 ? 'Right' : largest > 90 ? 'Obtuse' : 'Acute')
 }
@@ -457,7 +457,7 @@ function paint() {
   }
   $('#kind').textContent = type(c)
   $('#action-tip').textContent =
-    lesson === 0 ? 'Angles rounded to 1°' : lesson === 1 ? '1 grid space = ½ unit' : 'G = centroid'
+    lesson === 0 ? 'Rounded to add up to 180°' : lesson === 1 ? '1 grid space = ½ unit' : 'G = centroid'
   if ((t > 0 || !$('#show-grid').matches('[aria-pressed=true]')) && lesson === 1)
     $('#action-tip').textContent = 'b = base, h = height'
   let out = [() => angleScene(c, d), () => areaScene(m), balanceScene][lesson]()

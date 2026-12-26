@@ -327,7 +327,7 @@ function follow(set) {
     'Move or type until two of the planes never meet. What do their equations have in common?',
     result === 'none' &&
       lines &&
-      'The numbers in front of x, y and z match, so both planes lean the same way.',
+      'The numbers in front of x, y and z are multiples of each other, so both planes lean the same way.',
   )
 }
 const parallel = (p, q) => {

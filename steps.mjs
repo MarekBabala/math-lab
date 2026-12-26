@@ -1237,9 +1237,10 @@ const rateOf = (t) => {
   return t.op === '^' && t.a.name !== 'e' ? value(exact(fn('ln', t.a))) * Number(c[1]) : Number(c[1])
 }
 // The size of a product: the rate, the power of x and of ln(x), and its sign. Null if a part is of
-// another kind. `first` is the first part with an exponential, for the words.
+// another kind. `exps` are the parts with an exponential, and `first` is the first of them, for the words.
 function sizeOf(f, zero) {
   let [rate, p, l, sgn, first] = [0, frac(0), 0, f.sgn, '']
+  const exps = []
   for (const { base, pow } of f.fs) {
     const r = zero || !hasX(base) ? null : rateOf(base)
     if (!hasX(base)) {
@@ -1250,11 +1251,39 @@ function sizeOf(f, zero) {
     else if (base.op === '^' && base.a.op === 'x' && qOf(base.b)) p = p.plus(qOf(base.b).times(frac(pow)))
     else if (sqrtOf(base)?.op === 'x') p = p.plus(frac(pow, 2))
     else if (base.op === 'f' && base.name === 'ln' && base.a.op === 'x') l += pow
-    else if (r !== null) [rate, first] = [rate + pow * r, first || words(base)]
-    else return null
+    else if (r !== null) {
+      ;[rate, first] = [rate + pow * r, first || words(base)]
+      exps.push({ base, k: pow })
+    } else return null
   }
-  return { rate, p, l, sgn, first }
+  return { rate, p, l, sgn, first, exps }
 }
+// With several exponentials, no single one wins. Their product is a number times B^x, and B tells: below 1,
+// it shrinks, above 1, it grows, and either way it beats every power of x. Far out to the left, the same
+// number is (1/B)^(−x), and it is x that is the large one.
+function byBases({ exps, p, l }, far) {
+  const step = (i) =>
+      exact(
+        prod(
+          exps.map(({ base, k }) => {
+            const g = expOf(base) ?? base.b
+            return pow(pow(expOf(base) ? EE : base.a, asNum(coefs(g)[i])), num(k))
+          }),
+        ),
+      ),
+    [first, B] = [step(0), step(1)],
+    [at, x] = far > 0 ? [B, X] : [exact(div(ONE, B)), neg(X)],
+    side = (way) =>
+      prod(
+        exps
+          .filter(({ k }) => k * way > 0)
+          .map(({ base, k }) => (abs(k) === 1 ? base : pow(base, num(abs(k))))),
+      ),
+    both = exps.some(({ k }) => k < 0) ? div(side(1), side(-1)) : side(1),
+    times = isOne(first) ? '' : `${words(first)} · `
+  return `${words(both)} = ${times}${words(pow(at, x))}, and ${words(at)} ${value(at) > 1 ? '>' : '<'} 1${p.is(0) && !l ? '' : '. It beats every power of x'}`
+}
+
 // The heights of a product of such parts, far out or right of 0
 function growth(t, place, side) {
   const zero = !place.inf && place.q?.is(0) && side > 0,
@@ -1271,17 +1300,20 @@ function growth(t, place, side) {
   // e^(c·x) is big for c > 0 far out to the right, and tiny far out to the left.
   const grows = wins === 'exp' ? rate * far > 0 : wins === 'pow' ? sign(p) * (zero ? -1 : 1) > 0 : l > 0,
     // Only a product with ln(x) in it has to do with logarithms. Between powers, the higher one wins.
-    why = {
-      exp: `${z.first} beats every power of x`,
-      pow: l
-        ? zero
-          ? 'x runs to 0 faster than ln(x) runs off'
-          : 'Powers of x beat logarithms'
-        : zero
-          ? 'Near 0, the lower power of x wins'
-          : 'Far out, the higher power of x wins',
-      log: 'ln(x) grows without end, but very slowly',
-    }[wins]
+    why =
+      wins === 'exp' && z.exps.length > 1
+        ? byBases(z, far)
+        : {
+            exp: `${z.first} beats every power of x`,
+            pow: l
+              ? zero
+                ? 'x runs to 0 faster than ln(x) runs off'
+                : 'Powers of x beat logarithms'
+              : zero
+                ? 'Near 0, the lower power of x wins'
+                : 'Far out, the higher power of x wins',
+            log: 'ln(x) grows without end, but very slowly',
+          }[wins]
   return { ...(grows ? I(sgn) : F(Z, sgn, 'known')), why }
 }
 
@@ -1840,7 +1872,8 @@ export function solve(tree, { at = '0', side = 'both', values = {}, text } = {})
       if (t.op === '/') {
         // The sign of the whole depends on the top as well, so it is named, unless it is 1.
         const top = memo.get(t.a.id),
-          said = top?.t === 'F' && !isOne(t.a) ? `the top is ${hasX(t.a) ? 'near ' : ''}${words(top.v)} and ` : ''
+          said =
+            top?.t === 'F' && !isOne(t.a) ? `the top is ${hasX(t.a) ? 'near ' : ''}${words(top.v)} and ` : ''
         return `${far(s)}${said}${words(t.b)} is ${tiny(sign(t.b, 0))}, so ${words(t)} is ${huge(V.s)}.${end(t, V)}`
       }
       if (t.op === '^') return `${far(s)}${words(t.a)} is tiny, so ${words(t)} is ${huge(V.s)}.${end(t, V)}`

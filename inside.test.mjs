@@ -369,7 +369,7 @@ test('every step of the film has its sentence, and the numbers beside it are tru
         'The outer ring is about 2πr long. All rings stack r high',
         'Cut the triangle in the middle',
         'Turn one half over, so that it fits onto the other',
-        'Same pieces, same area: πr is half of 2πr, and r high',
+        'Same area: πr is half of 2πr, and r high',
         '3 squares and about 0.14 more: A = πr²',
       ],
     ],
@@ -422,7 +422,7 @@ test('the film says why: the sentences stop at the right places, and stay long e
       [
         'The outer ring is about 2πr long. All rings stack r high',
         'The outer ring is about 2πr long. All rings stack r high',
-        'Same pieces, same area: πr is half of 2πr, and r high',
+        'Same area: πr is half of 2πr, and r high',
         '3 squares and about 0.14 more: A = πr²',
       ],
     ],
@@ -444,7 +444,7 @@ test('the film says why: the sentences stop at the right places, and stay long e
     ['slices', 'Each row has half of the way around: πr', 1.4],
     ['slices', 'Same pieces, same area: πr wide, and r high like a slice', 1.5],
     ['rings', 'The outer ring is about 2πr long. All rings stack r high', 2],
-    ['rings', 'Same pieces, same area: πr is half of 2πr, and r high', 2],
+    ['rings', 'Same area: πr is half of 2πr, and r high', 2],
   ]) {
     show({ how })
     let time = 0
@@ -741,6 +741,20 @@ test('a hand takes the film over where it is, and the sliders work on that pictu
   // A radius from the lists and one that somebody types
   type('#r-text', '15')
   assert.equal(s.r, 15)
+})
+
+test('the proof with rings does not take the area of a ring from πr², which it is proving', () => {
+  show({ how: 'rings' })
+  const text = words('#insight'),
+    [slices, rings] = ['With slices.', 'With rings.'].map((part) => text.indexOf(part)),
+    cut = text.indexOf('Nothing is cut away')
+  // Nothing is cut away from slices. A ring is only almost a strip, and π(b² − a²) can only be a check afterwards.
+  assert.ok(slices < cut && cut < rings, 'nothing is cut away only holds for slices')
+  assert.ok(text.includes('thin ring is almost a strip') && text.includes('A check, once you know πr²'))
+  assert.ok(!text.includes('The strips fit exactly'))
+  const [, why] = bank.rings.find(([, , right]) => right)
+  assert.ok(why.includes('closer to its ring') && !/is as large as a strip/.test(why), why)
+  assert.ok(!/is as large as a strip/.test(insideCode({ r: 1, how: 'rings', k: 3 })))
 })
 
 // ── Python ──────────────────────────────────────────────────────────────────

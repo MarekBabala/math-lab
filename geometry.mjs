@@ -27,9 +27,25 @@ export function corners(p) {
     return { angle, start, point, bisector: start + angle / 2, limit: Math.min(length(a), length(b)) }
   })
 }
-// Use largest remainders so the rounded labels, too, add up to exactly 180.
+// Side i and the next side are equal, for each of the three sides. The kind of the triangle and the
+// numbers of its angles both ask, so that they always agree.
+export function equalSides(p) {
+  const sides = p.map((a, i) => length(sub(next(p, i), a)))
+  return sides.map((a, i) => Math.abs(a - sides[(i + 1) % 3]) < 0.005)
+}
+// Whole degrees that add up to 180. Equal sides face equal angles, and those get one number, so the third
+// takes what is left. Otherwise the largest remainders get the missing degrees.
 export function degrees(p) {
-  const raw = corners(p).map((c) => (c.angle * 180) / Math.PI)
+  const raw = corners(p).map((c) => (c.angle * 180) / Math.PI),
+    twin = equalSides(p).indexOf(true)
+  if (twin >= 0) {
+    // The two equal sides meet at corner k, and the equal angles are at their other ends.
+    const [i, k, j] = [twin, twin + 1, twin + 2].map((n) => n % 3),
+      d = []
+    d[i] = d[j] = Math.round(raw[i])
+    d[k] = 180 - 2 * d[i]
+    return d
+  }
   const d = raw.map(Math.floor)
   const order = [0, 1, 2].sort((i, j) => raw[j] - d[j] - (raw[i] - d[i]))
   const missing = 180 - d[0] - d[1] - d[2]

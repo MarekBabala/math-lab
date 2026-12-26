@@ -664,7 +664,7 @@ const tasks = [
     done: (s) =>
       over(s) &&
       abs(s.x0) < 1e-9 &&
-      `No! It says ${show(bothSides(known(s).f, 0, s.step))}. But the slope is ${show(slopeOf(s, 0).left)} on the left and ${show(slopeOf(s, 0).right)} on the right, so a corner has no slope.`,
+      `No. It says ${show(bothSides(known(s).f, 0, s.step))}. But the slope is ${show(slopeOf(s, 0).left)} on the left and ${show(slopeOf(s, 0).right)} on the right, so a corner has no slope.`,
     solve: () => ({ x0: 0, t: 1 }),
   },
   {
@@ -690,7 +690,7 @@ const tasks = [
       s.key === 'area' &&
       !problem(s) &&
       abs(areaSteps(s).value - areaOf(s).value) > 0.05 * abs(areaOf(s).value) &&
-      `No! The spike fits between the places, so both answers saw almost nothing and agreed. The area is ${small(areaOf(s).value)}.`,
+      `No. The spike fits between the places, so both answers saw almost nothing and agreed. The area is ${small(areaOf(s).value)}.`,
     solve: () => ({ text: 'e^(−10000(x − 0.25)²)', from: 0, to: 1, x0: 0.25, own: true, t: 1 }),
   },
   {

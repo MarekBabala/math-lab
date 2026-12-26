@@ -1,6 +1,7 @@
 // The Calculus lesson without a browser
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { smooth, sliders, trouble, tables } from './samples.mjs'
 import {
   $,
@@ -23,6 +24,7 @@ import {
 } from './test-page.mjs'
 
 const { start, tidy } = await import('./calculus.js'),
+  { strips, total } = await import('./numeric.mjs'),
   { read, compile } = await import('./functions.mjs'),
   slope = await import('./slope.js'),
   sums = await import('./sums.js'),
@@ -446,4 +448,116 @@ test('a long function gets smaller letters, so that people can read all of it', 
   assert.ok(size() > 0.7, 'but never too small to read')
   type('#fx', 'x^2')
   assert.equal(size(), 1)
+})
+test('"less than 0.1 off" is really less, also when a rounding error says otherwise', () => {
+  const ask = (example, own) => {
+    open('sums', own ?? {})
+    if (!own) choose(example)
+    for (let i = 0; i < 12 && !/How many strips/.test($('#ask').textContent); i++) $('#another').onclick()
+    assert.match($('#ask').textContent, /How many strips/, example)
+  }
+  // Exact fractions: Left is 1/10 off with 45 strips of the Jump (8.4 against 17/2), and 3/32 off with 48.
+  // A straight line is exactly 1/10 off with 20 strips, 2/n for the line x from 0 to 2.
+  for (const [example, own, fewest] of [
+    ['trouble 1', null, 48],
+    ['x', { text: 'x', from: 0, to: 2, own: true }, 21],
+  ]) {
+    ask(example, own)
+    for (const n of [fewest - 3, fewest - 1]) {
+      type('#n-text', String(n))
+      assert.ok(!solved(), `${example}: ${n} strips`)
+    }
+    type('#n-text', String(fewest))
+    assert.ok(solved(), `${example}: ${fewest} strips`)
+    // The page says the same without a hand.
+    type('#n-text', '4')
+    $('#show-me').onclick()
+    assert.equal(s.n, fewest, example)
+  }
+})
+test('beyond a pole or a gap on its left, the start has no area up to x: no number, no formula line', () => {
+  const picture = (state) => {
+    written.length = 0
+    open('area', { own: true, ...state })
+    return [words('#numbers'), words('#state'), written.join('|')]
+  }
+  for (const [text, from, x, reason] of [
+    // The pole at 0 lies between x and the start. Its area is not −0.693, and the sum of numbers is only noise.
+    ['1/x', 0.2, -0.1, /shoots up or down without end at x = 0\./],
+    // Left of 0, √x has no value. There is an area from 0 to the start, but x is not in it.
+    ['√x', 0.1, -0.1, /f has no value from −0\.1 to 0\./],
+  ]) {
+    const [numbers, state, drawn] = picture({ text, from, to: 2, x })
+    assert.match(numbers, /^g\(−0\.1\) [=≈] —/, text)
+    assert.ok(!/F\(−0\.1\)/.test(numbers), `${text}: a formula line: ${numbers}`)
+    assert.match(state, reason, text)
+    assert.ok($('#state').signs.has('alert'), text)
+    assert.ok(!/slope \d|slope −/.test(drawn), `${text}: a slope of g at x`)
+    check(text)
+    // Between the pole or the gap and the start, and to the right of the start, there is an area.
+    for (const at of [from - 0.05, from + 0.5]) {
+      const [here, said, pen] = picture({ text, from, to: 2, x: at })
+      assert.match(here, /^g\(/, text)
+      assert.ok(/F\(.*\) − F\(/.test(here) && !/—/.test(here.split('Height')[0]), `${text} at ${at}: ${here}`)
+      assert.match(said, /^The height of f/, text)
+      assert.match(pen, /slope/, text)
+    }
+  }
+  // After "Show me" for a function with a pole in it, x stands in the new area, not on the far side of the pole.
+  open('area', { text: '1/x', from: -1, to: 2, x: -0.1, own: true })
+  $('#show-me').onclick()
+  assert.ok(solved() && s.x >= s.from && s.x <= s.to, `x = ${s.x} between ${s.from} and ${s.to}`)
+  assert.doesNotMatch(words('#state'), /No area here/)
+  // The program asks for g only where there is something to ask for: the end, not x.
+  open('area', { text: '1/x', from: 0.2, to: 2, x: -0.1, own: true })
+  assert.match(soFar.soFarCode(s), /^at = 2$/m)
+  // A question about the left of the start is only asked where the area is.
+  for (let i = 0; i < 8; i++) {
+    assert.doesNotMatch($('#ask').textContent, /to the left of the start/)
+    $('#another').onclick()
+  }
+  open('area', { text: 'x²', from: 0.2, to: 2, own: true })
+  for (let i = 0; i < 8 && !/to the left of the start/.test($('#ask').textContent); i++)
+    $('#another').onclick()
+  assert.match($('#ask').textContent, /to the left of the start/)
+})
+test('adding up works where the area exists, even without a formula', () => {
+  open('area', { text: 'e^(−x²)', from: -2, to: 2, own: true })
+  for (let i = 0; i < 8 && !/no formula F/.test($('#ask').textContent); i++) $('#another').onclick()
+  $('#show-me').onclick()
+  assert.ok(solved())
+  assert.match($('#ask').textContent, /^Yes: 1\.7642\. Adding up works wherever the area exists/)
+  assert.doesNotMatch($('#ask').textContent, /always/)
+})
+test('the program of a whole period of sin(x) says 0, not -0.e-107', () => {
+  for (const [part, name] of [
+    ['area', 'Added up'],
+    ['sums', 'Exact'],
+  ]) {
+    open(part, { text: 'sin(x)', from: 0, to: 2 * Math.PI, own: true })
+    const code = (part === 'area' ? soFar.soFarCode : sums.sumsCode)(s),
+      run = spawnSync('python3', ['-I', '-c', code], { encoding: 'utf8', timeout: 60000 })
+    assert.equal(run.status, 0, run.stderr)
+    assert.match(run.stdout, new RegExp(`^${name}:\\s+0$`, 'm'), run.stdout)
+  }
+})
+test('the answers of Sums say what is true: Left and Right trap the area for sure on a curve that only climbs or falls', () => {
+  // x² on [−1, 2] falls and then climbs, and yet 3 strips trap the area 3: Left is 2 and Right is 5.
+  const f = (x) => x * x,
+    [left, right] = ['left', 'right'].map((rule) => total(strips(f, -1, 2, 3, rule)))
+  assert.ok(Math.abs(left - 2) < 1e-12 && Math.abs(right - 5) < 1e-12)
+  open('sums', { text: 'x²', from: 0, to: 2, own: true })
+  for (let i = 0; i < 12 && !/both too low/.test($('#ask').textContent); i++) $('#another').onclick()
+  $('#show-me').onclick()
+  assert.ok(solved())
+  assert.match(
+    $('#ask').textContent,
+    /^Both too low\. Left and Right are sure to trap the area when the curve just climbs or just falls/,
+  )
+  assert.doesNotMatch($('#ask').textContent, /only if/)
+})
+test('the guide of Calculus says that nDeriv is a function of the calculator, not a key', () => {
+  open('slope')
+  assert.match(words('#insight'), /its function nDeriv takes a centered slope/)
+  assert.doesNotMatch(words('#insight'), /key nDeriv/)
 })

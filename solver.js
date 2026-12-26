@@ -405,7 +405,7 @@ export function solverCode(s) {
 x = sp.symbols("x")
 equation = ${equal(sums[0])}
 print("Equation:", equation)
-print("x =", sp.solve(equation, x))`
+print("x =", ${result === 'many' || result === 'none' ? 'sp.solveset(equation, x, sp.S.Reals)' : 'sp.solve(equation, x)'})`
   if (letters.length < 2)
     return `import sympy as sp
 x = sp.symbols("x", real=True)
