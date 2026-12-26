@@ -14,9 +14,9 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | Calculus | JavaScript, drawn on a canvas | [`calculus.js`](../calculus.js), [`slope.js`](../slope.js), [`motion.js`](../motion.js), [`motiondraw.js`](../motiondraw.js), [`motionfilm.js`](../motionfilm.js), [`motion.mjs`](../motion.mjs), [`sums.js`](../sums.js), [`table.js`](../table.js), [`sofar.js`](../sofar.js), [`calculator.js`](../calculator.js), [`functions.mjs`](../functions.mjs), [`numeric.mjs`](../numeric.mjs), [`samples.mjs`](../samples.mjs) |
 | Algebra, Geometry, Pythagorean theorem, Trigonometry | JavaScript, drawn on a canvas | [`app.js`](../app.js) |
 | Complete the square in Algebra | JavaScript, drawn on a canvas | [`square.js`](../square.js), [`squaredraw.js`](../squaredraw.js), [`square.mjs`](../square.mjs) |
-| Proofs | JavaScript, drawn on a canvas | [`cheat.js`](../cheat.js), [`cheatdraw.js`](../cheatdraw.js), [`cheat.mjs`](../cheat.mjs) |
+| Proofs | JavaScript, drawn on a canvas | [`cheat.js`](../cheat.js), [`cheatdraw.js`](../cheatdraw.js), [`cheat.mjs`](../cheat.mjs), [`box.js`](../box.js), [`boxdraw.js`](../boxdraw.js), [`box.mjs`](../box.mjs) |
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
-| Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs) |
+| Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs), [`blocks.js`](../blocks.js), [`blocksdraw.js`](../blocksdraw.js), [`blocks.mjs`](../blocks.mjs) |
 | The unit circle in Trigonometry | JavaScript, drawn on a canvas | [`circle.js`](../circle.js), [`circledraw.js`](../circledraw.js), [`circlefilm.js`](../circlefilm.js), [`circlewords.js`](../circlewords.js), [`circlecode.js`](../circlecode.js), [`circle.mjs`](../circle.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
 | Sphere | **Rust** paints the solids. JavaScript draws the labels, lines and handles on top | [`stage.js`](../stage.js), [`volume.js`](../volume.js), [`slicing.js`](../slicing.js), [`skin.js`](../skin.js), [`peel.js`](../peel.js), [`flat.js`](../flat.js), [`spin.js`](../spin.js), [`spindraw.js`](../spindraw.js), [`spinfilm.js`](../spinfilm.js), [`spin.mjs`](../spin.mjs), [`ball.mjs`](../ball.mjs), [`solids.mjs`](../solids.mjs) |
@@ -211,7 +211,21 @@ With 6 slices these are exactly 3 and 2√3 ≈ 3.4642, so π is in between. Whe
 
 This is what Archimedes did up to 96 slices. The lesson can go on to 2¹⁰⁰, with whole numbers of 70 digits (`BigInt`), as in **Point**. The number below is always rounded down and the number above always up, so 3.1410 < π < 3.1428 is true and not only nearly true. The digits that both numbers share are certain.
 
-The other two tabs do not need this. In **Around**, everything is counted in radii, so the picture for a coin is the picture for the Earth. In **Inside**, every slice and every ring is a shape with a place and a turn for each moment ([`proof.mjs`](../proof.mjs)). A test adds up their areas at many moments, because a proof with moving pieces is only right if nothing gets lost on the way.
+The other tabs do not need this. In **Around**, everything is counted in radii, so the picture for a coin is the picture for the Earth. In **Inside**, every slice and every ring is a shape with a place and a turn for each moment ([`proof.mjs`](../proof.mjs)). A test adds up their areas at many moments, because a proof with moving pieces is only right if nothing gets lost on the way.
+
+## Two blocks that count π
+
+In **Count π**, a small block stands between a wall and a heavy block that slides in. There is no friction, and no hit loses energy. With a block that is 100 times as heavy there are 31 hits, with 10,000 times 314, and with 1,000,000 times 3141.
+
+[`blocks.mjs`](../blocks.mjs) counts the hits with whole numbers only (`BigInt`), so no speed is ever rounded. The proof finds the same number in another way:
+
+1. Multiply each speed by the square root of its mass, and draw the two numbers as one point. The energy never changes, so the point stays on a circle.
+2. Every hit is a mirror. The mirror of the wall and the mirror of the blocks meet at a small angle α.
+3. Two mirrors make a turn of 2α, so the points stand 2α apart around the circle. When there is no room for one more, the hits are over. That gives π ÷ α, rounded up, minus 1.
+
+When the big block is 100 times as heavy, α becomes about ten times smaller, and that is one more digit of π. The rule was checked for up to 400 digits after the 3. Nobody has proved that it works for ever.
+
+Most hits of a real run come in a fraction of a second. The film gives every hit the same time, so that they can be seen, and the text below the lesson says so.
 
 ## Complete the square
 
@@ -230,6 +244,14 @@ The film is a function of the time. Every picture can be calculated on its own, 
 **64 = 65.** Two triangles and two trapezoids make a square of 8 by 8 and then a rectangle of 13 by 5. The slanted edges have the slopes 3/8 and 2/5, which is almost the same. So they do not touch, and a thin gap of exactly 1 square stays open. The sides 3, 5, 8 and 13 are Fibonacci numbers. With the other sizes from 5 to 55, the rectangle is one square too large or one too small, in turn. When it is too small, the pieces lie on top of each other. The tests add up the areas of the pieces at many moments of the film: nothing grows on the way.
 
 **π = 4.** A staircase around a circle that is 1 wide stays 4 long, however many steps it has. Every point of it comes as close to the circle as you like, and the area inside it comes closer to π/4. Only its length does not follow, because the steps never turn into the direction of the circle.
+
+## A box that grows
+
+**Growing box** makes a square, a cube or a rectangle with the sides f(x) and g(x) a little larger. A square with the side x gains two strips, x · h each, and a corner, h · h. Divided by h, that is 2x + h. When h goes to 0, 2x is left.
+
+[`box.mjs`](../box.mjs) finds the pieces in the same way for two or three sides: a piece for every choice of sides that grow. It multiplies the sides of each piece and never takes one large area away from another, so even a tiny corner has the right size. The bars beside the box show every piece divided by h. That is the point of the proof: the corner is not only small, it is small compared with h.
+
+A visitor can type any f and g. If one of them has no slope at that place, such as |x| at 0, the page says so and shows no rule.
 
 ## Pieces of paper
 

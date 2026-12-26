@@ -1344,7 +1344,9 @@ test('the answers stand two and two, so that the bar and the paper keep their he
   // The tests here have no layout. The page was measured in a browser: with these rules, no answer of any question of
   // either picture moves the paper at 1280 × 720, at 1920 × 1080 and on an upright tablet.
   const css = readFileSync(new URL('./lab.css', import.meta.url), 'utf8'),
-    block = css.slice(css.indexOf('/* Proofs: the four answers stand two and two')),
+    from = css.indexOf('/* Proofs: the four answers stand two and two'),
+    next = css.indexOf('/* Proofs, Growing box', from),
+    block = css.slice(from, next < 0 ? undefined : next),
     tablet = '\\(min-width: 761px\\) and \\(max-width: 1000px\\) and \\(min-height: 800px\\)',
     laptop = '\\(min-width: 1001px\\), \\(min-width: 761px\\) and \\(max-height: 799px\\)',
     // Is there a rule with this selector and this declaration in this media query?

@@ -1,16 +1,16 @@
 # How much of Math-Lab is written in which language
 
-Counted on December 26, 2026, with the new tabs Complete the square and Spot the cheat. Comments and empty lines count as well.
+Counted on December 26, 2026, with the new tabs Count π and Growing box. Comments and empty lines count as well.
 
 | Language | Files | Lines | Share | What it does |
 | :--- | ---: | ---: | ---: | :--- |
-| JavaScript | 146 | 64,700 | 86 % | The math, drawings and films of every lesson. 22,000 of the lines are tests. |
-| CSS | 1 | 3,000 | 4 % | Colors, sizes and places of everything on the page |
-| **Rust** | 13 | **6,700** | **9 %** | Paints the pictures in Sphere and in 3D mathematics. 1,200 of the lines are tests. |
+| JavaScript | 154 | 69,900 | 87 % | The math, drawings and films of every lesson. 24,500 of the lines are tests. |
+| CSS | 1 | 3,100 | 4 % | Colors, sizes and places of everything on the page |
+| **Rust** | 13 | **6,700** | **8 %** | Paints the pictures in Sphere and in 3D mathematics. 1,200 of the lines are tests. |
 | Python | 9 | 300 | 0.4 % | Proofs and examples in the Python workspace. 80 of the lines are tests. |
-| HTML | 4 | 260 | 0.4 % | The frame of the page, written as `.astro` files |
+| HTML | 4 | 270 | 0.3 % | The frame of the page, written as `.astro` files |
 | JSON | 1 | 23 | less than 0.1 % | `package.json`, the list of tools |
-| **Total** | 174 | **75,000** | | |
+| **Total** | 182 | **80,200** | | |
 
 Files that a tool writes are not in the table: the finished `index.html`, the compiled Rust and `package-lock.json` (3,900 lines of JSON).
 
