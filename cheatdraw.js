@@ -28,6 +28,7 @@ import {
   cover,
 } from './paper.js'
 import { guessing, choice, label, small, playing } from './calculus.js'
+import { cheat as bank } from './guesses.mjs'
 import {
   cut,
   split,
@@ -68,7 +69,11 @@ export const locked = (s) => guessing(s) && !s.shown && s.t < reveal(s)
 export const pieceFilm = (s) => pieceLook(s, !locked(s))
 export const stairFilm = (s) => stairLook(s, !locked(s))
 // The question that stands, if it is one of the tab's own: what has been guessed, or −1
-export const guess = (s, key) => (s.ask === key ? choice(s) : -1)
+const guess = (s, key) => (s.ask === key ? choice(s) : -1)
+// The answers about a size (a gap, an overlap, it fits, a gap of 2) are checked with the marks of the answers for the
+// square of 8 (weights, count, line, sum), so that every size has four different pictures: a gap with the line, an
+// overlap with the count, "it fits" with the sum, and a gap of 2 with the weights.
+export const marked = (s) => (s.ask === 'size' ? ([2, 1, 3, 0][guess(s, 'size')] ?? -1) : guess(s, 'where'))
 // The number of the question about a stair at 45° stays a secret until somebody has chosen, even at the end of a film.
 export const secret = (s) => s.ask === 'step' && guess(s, 'step') < 0
 // How wide the sliver is at the share f of the line, as people read it
@@ -145,7 +150,7 @@ export function drawPieces(s) {
     u = progress(v.g),
     [A, B, C, D] = sliver(n),
     kind = excess(n) > 0 ? 'gap' : 'overlap',
-    picked = guess(s, 'where')
+    picked = marked(s)
   sheet([-1.2 * k, n + p + 1.2 * k], [-1.9 * k, n + 1.2 * k], { equal: true, axes: false })
   // What the paper has to say about the pieces on their way: one is lifted, and the others are pale.
   const lifts = u.map((x, i) => (i ? sin(PI * x) : 0)),
@@ -257,13 +262,22 @@ function checking(v, parts, where, picked, n, p) {
   const ghost = at(n / 2, (n + p) / 2),
     show = (string, place) => note(string, place, gray, v.check, 15)
   if (picked === 1) {
+    // Small squares can be counted when they are big enough, and the word goes when the strip beside the square is too
+    // narrow for it, so that the numbers are what can be read.
     if (view.scale[0] > 9)
       for (let i = 0; i < n + p; i++)
         for (let j = 0; j < p; j++) fade(v.check, () => disc(at(i + 0.5, j + 0.5), 2.2, gray + 'aa'))
-    show(`${n * n} squares`, ghost)
-    show(`${(n + p) * p} squares`, at((2 * n + p) / 2, (n + p) / 2))
-  } else if (picked === 0) parts.forEach((q, i) => show(`${area(q.from)} = ${area(q.from)}`, where[i].centre))
-  else if (picked !== 2) show(`${parts.map((q) => area(q.from)).join(' + ')} = ${n * n}`, ghost)
+    const word = textWidth(`${(n + p) * p} squares`, { size: 15 }) < p * view.scale[0] - 8 ? ' squares' : ''
+    show(`${n * n}${word}`, ghost)
+    show(`${(n + p) * p}${word}`, at((2 * n + p) / 2, (n + p) / 2))
+  } else if (picked === 0) {
+    // Every piece keeps its weight: "12 = 12". Where that is too wide for the narrowest piece, the weight alone is shown.
+    const breadth = ({ points }) => max(...points.map(([x]) => x)) - min(...points.map(([x]) => x)),
+      weights = parts.map((q) => area(q.from)),
+      both =
+        max(...weights.map((a) => textWidth(`${a} = ${a}`, { size: 15 }))) < min(...where.map(breadth)) - 20
+    weights.forEach((a, i) => show(both ? `${a} = ${a}` : `${a}`, where[i].centre))
+  } else if (picked !== 2) show(`${parts.map((q) => area(q.from)).join(' + ')} = ${n * n}`, ghost)
 }
 // The lens on the line from corner to corner
 function lensOf(s, v, n, [pa, pc], kind, picked) {
@@ -544,6 +558,12 @@ function ring(alpha, picked, [cx, cy], rr) {
         { dash: [6, 5] },
       )
     }
+    // Its name stands above the square round the circle, where no line is, on the side that the lens does not use.
+    const name = cy - rr - 22
+    label(`Your guess: ${bank.circle[picked][0]}`, gray, [
+      [cx - rr, name, 'left'],
+      [8, name, 'left'],
+    ])
   })
 }
 // The area that the staircase has too much, between it and the circle

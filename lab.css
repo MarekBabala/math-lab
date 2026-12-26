@@ -2962,3 +2962,29 @@ dialog h3 {
 .layer input:disabled {
   cursor: not-allowed;
 }
+/* Proofs: the four answers stand two and two, so that the question has the room of its text and the bar keeps its height
+   whatever the answer says. On a laptop they stand to the right of the text, on a phone below it, and on an upright
+   tablet the text has room for the two lines of a question. */
+@media (min-width: 1001px) {
+  #content:has([data-rule='pieces']) .chips {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 800px) {
+  #content:has([data-rule='pieces']) .mission:has(.chips:not([hidden])) > div:nth-child(2) {
+    min-height: 64px;
+  }
+}
+@media (max-width: 760px) {
+  #content:has([data-rule='pieces'][aria-pressed='true']) .challenge-actions:has(.chips:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  #content:has([data-rule='pieces'][aria-pressed='true']) .chips {
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  #content:has([data-rule='pieces'][aria-pressed='true']) #show-me {
+    margin-left: auto;
+  }
+}

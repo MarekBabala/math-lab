@@ -31,7 +31,7 @@ import {
   gapWidth,
   pieceFilm,
   stairFilm,
-  guess,
+  marked,
 } from './cheatdraw.js'
 import { dial, bindDial, begin, touch, small, update, playing } from './calculus.js'
 
@@ -240,7 +240,7 @@ function pieceCaption(s, v) {
       ? `True edges: ${an(kind, what)} of exactly 1 square on the line.`
       : `The same pieces seem to make ${n + p} × ${p} = ${rect} small squares.`
   }
-  const picked = guess(s, 'where'),
+  const picked = marked(s),
     checked = [
       `Weigh the pieces again: ${sum(n).join(', ')}. Nothing grew.`,
       `Count the squares: ${n} × ${n} = ${n * n}, but ${n + p} × ${p} = ${rect}.`,

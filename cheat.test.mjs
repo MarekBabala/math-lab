@@ -2,6 +2,7 @@
 // panels and the questions
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   $,
   s,
@@ -750,6 +751,79 @@ test('the sizes: every size has its own question, with the numbers of its rectan
   check('55')
 })
 
+// What the paper writes in gray, when the film has come to the answer that somebody chose
+const grays = (n) => {
+  const [, p] = split(n)
+  return placed
+    .slice(placed.findLastIndex(({ text }) => text === `${n + p} × ${p} = ${(n + p) * p}`))
+    .filter(({ color, alpha }) => color === '#68697f' && alpha > 0.5)
+    .map(({ text }) => text)
+}
+
+test('every answer to the first question is checked in the picture with a mark of its own, for every size', () => {
+  for (const n of sizes) {
+    const [, p] = split(n),
+      rect = (n + p) * p,
+      parts = cut(n).map((q) => area(q.from)),
+      marks = {
+        weights: [parts.map((a) => `${a} = ${a}`), /^Weigh the pieces again: /],
+        count: [[`${n * n} squares`, `${rect} squares`], /^Count the squares: /],
+        line: [[], /^The line looks straight\. /],
+        sum: [[`${parts.join(' + ')} = ${n * n}`], /^The pieces still add up to /],
+      },
+      // The question about 8 has other answers than the one about a size, which has a gap, an overlap, "it fits" and a gap of 2
+      order = n === 8 ? ['weights', 'count', 'line', 'sum'] : ['line', 'count', 'sum', 'weights'],
+      all = order.map((kind, i) => {
+        pieces({ side: n, glide: 1 })
+        pick(i)
+        film(0.45)
+        const [texts, caption] = marks[kind]
+        assert.match(said(), caption, `${n}: ${kind}`)
+        assert.deepEqual(grays(n).sort(), [...texts].sort(), `${n}: ${kind}`)
+        check(`answer ${i} of ${n}`)
+        return said() + grays(n).join('|')
+      })
+    // Two different answers never leave the same picture
+    assert.equal(new Set(all).size, 4, String(n))
+  }
+})
+
+test('the count of squares keeps its words only where they fit beside the square, and drops them on a phone', () => {
+  const squares = (width, side) => {
+    open('cheat', { side, glide: 1 })
+    $('#graph').querySelector = (what) => ({ offsetHeight: what === '.draw-tools' ? 88 : 74 })
+    size(width, 458)
+    pick(1)
+    film(0.45)
+    return grays(side)
+  }
+  for (const side of [8, 55])
+    assert.deepEqual(
+      squares(800, side).map((t) => /squares$/.test(t)),
+      [true, true],
+    )
+  assert.deepEqual(
+    squares(360, 8).map((t) => /squares$/.test(t)),
+    [true, true],
+  )
+  assert.deepEqual(squares(360, 55), ['3025', '3026'])
+})
+
+test('the weights of the pieces keep their "= " only where the narrowest piece has room for it', () => {
+  const weights = (width, side) => {
+    open('cheat', { side, glide: 1 })
+    $('#graph').querySelector = (what) => ({ offsetHeight: what === '.draw-tools' ? 88 : 74 })
+    size(width, 700)
+    pick(side === 8 ? 0 : 3)
+    film(0.45)
+    return grays(side).sort()
+  }
+  assert.deepEqual(weights(800, 21), ['136.5 = 136.5', '136.5 = 136.5', '84 = 84', '84 = 84'])
+  assert.deepEqual(weights(800, 8), ['12 = 12', '12 = 12', '20 = 20', '20 = 20'])
+  assert.deepEqual(weights(360, 21), ['136.5', '136.5', '84', '84'])
+  assert.deepEqual(weights(360, 8), ['12 = 12', '12 = 12', '20 = 20', '20 = 20'])
+})
+
 test('the questions after the first: the proof, and the width of the gap at 21', () => {
   pieces({ glide: 1 })
   pick(2)
@@ -1182,6 +1256,90 @@ test('the lens on the circle: its tag stands beside the point, and where the pap
 })
 
 // ── Everything together ─────────────────────────────────────────────────────
+test('the answers stand two and two, so that the bar and the paper keep their height whatever somebody answers', () => {
+  // The tests here have no layout. The page was measured in a browser: with these rules, no answer of any question of
+  // either picture moves the paper at 1280 × 720, at 1920 × 1080 and on an upright tablet.
+  const css = readFileSync(new URL('./lab.css', import.meta.url), 'utf8'),
+    block = css.slice(css.indexOf('/* Proofs: the four answers stand two and two')),
+    tablet = '\\(min-width: 761px\\) and \\(max-width: 1000px\\) and \\(min-height: 800px\\)',
+    // Is there a rule with this selector and this declaration in this media query?
+    rule = (query, selector, declaration) =>
+      new RegExp(`@media ${query} \\{[^@]*?${selector}[^{}]*\\{[^}]*${declaration}`).test(block)
+  assert.ok(block.length > 100)
+  // Laptops: the chips make a grid of two columns, which leaves the text room for two lines
+  assert.ok(rule('\\(min-width: 1001px\\)', '\\.chips', 'display: grid'))
+  assert.ok(rule('\\(min-width: 1001px\\)', '\\.chips', 'grid-template-columns: 1fr 1fr'))
+  // An upright tablet: the text has the room of the two lines of a question
+  assert.ok(rule(tablet, 'nth-child\\(2\\)', 'min-height: 64px'))
+  // Phones: two and two for the pieces, and the button after them
+  assert.ok(rule('\\(max-width: 760px\\)', '\\.chips', 'grid-template-columns: auto auto'))
+  assert.ok(rule('\\(max-width: 760px\\)', '#show-me', 'margin-left: auto'))
+  // Every rule belongs to this lesson alone
+  for (const [, selector] of block.matchAll(/^\s+(#content[^{]*)\{/gm))
+    assert.match(selector, /^#content:has\(\[data-rule='pieces'\]/)
+})
+
+test('the gray ring of a guess has its name, which touches nothing, and which goes when the question is over', () => {
+  for (const [width, height, above, below] of [
+    [639, 504, 54, 46],
+    [400, 728, 98, 71],
+    [382, 484, 88, 74],
+    [330, 423, 88, 74],
+  ])
+    for (const angle of [3, 45, 87])
+      for (const [i, name] of ['3', 'π', '3.5', '4'].entries()) {
+        open('cheat', { how: 'stairs', fold: 4, angle })
+        $('#graph').querySelector = (what) => ({ offsetHeight: what === '.draw-tools' ? above : below })
+        size(width, height)
+        pick(i)
+        const from = placed.length
+        film(1)
+        const picture = placed.slice(from),
+          where = `${width}x${height} at ${angle}° for ${name}`,
+          // The slip of paper behind a text: 9 pixels wider on both sides, and 28 high
+          slip = ({ x, y, text }) => ({
+            left: x - 9,
+            right: x + 8 * text.length + 9,
+            top: y - 15,
+            bottom: y + 13,
+          }),
+          tag = picture.filter(({ text }) => text === `Your guess: ${name}`)
+        assert.equal(tag.length, 1, where)
+        assert.equal(picture.filter(({ text }) => text === 'staircase').length, 1, where)
+        const mine = slip(tag[0]),
+          radius = 0.5 * paper.view.scale[0],
+          [cx, cy] = paper.at(0, 0),
+          [px, py] = paper.at(
+            0.5 * Math.sin((angle * Math.PI) / 180),
+            0.5 * Math.cos((angle * Math.PI) / 180),
+          )
+        assert.ok(mine.left >= 0 && mine.right <= width && mine.top >= 0, where)
+        // It is outside the square round the circle, and does not touch the handle of the lens
+        assert.ok(
+          !touch(mine, { left: cx - radius, right: cx + radius, top: cy - radius, bottom: cy + radius }),
+          `${where}: on the square`,
+        )
+        assert.ok(!touch(mine, { left: px - 11, right: px + 11, top: py - 11, bottom: py + 11 }), where)
+        for (const other of picture.filter(({ text, alpha }) => alpha > 0.5 && text !== tag[0].text))
+          assert.ok(
+            !touch(
+              mine,
+              /as long$/.test(other.text)
+                ? slip(other)
+                : { ...slip(other), top: other.y - 8, bottom: other.y + 8 },
+            ),
+            `${where}: ${other.text}`,
+          )
+        check(where)
+        // When the next question comes, the ring and its name are gone
+        if (angle === 45) {
+          const next = placed.length
+          $('#show-me').onclick()
+          assert.ok(!placed.slice(next).some(({ text }) => /^Your guess/.test(text)), where)
+        }
+      }
+})
+
 test('both pictures draw every moment of their films, at two sizes, without a strange number', () => {
   for (const [how, end] of [
     ['pieces', pieceEnd],
