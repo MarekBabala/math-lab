@@ -18,6 +18,7 @@ Math-Lab is one web page. All the math happens in the visitor's browser, so ther
 | The puzzle in Pythagorean theorem | JavaScript, drawn on a canvas | [`puzzle.js`](../puzzle.js), [`pieces.mjs`](../pieces.mjs) |
 | Circle | JavaScript, drawn on a canvas | [`pie.js`](../pie.js), [`unroll.js`](../unroll.js), [`rolling.js`](../rolling.js), [`around.js`](../around.js), [`rope.js`](../rope.js), [`inside.js`](../inside.js), [`insidefilm.js`](../insidefilm.js), [`insidedraw.js`](../insidedraw.js), [`slices.mjs`](../slices.mjs), [`around.mjs`](../around.mjs), [`rope.mjs`](../rope.mjs), [`proof.mjs`](../proof.mjs), [`rounds.mjs`](../rounds.mjs), [`blocks.js`](../blocks.js), [`blocksdraw.js`](../blocksdraw.js), [`blocks.mjs`](../blocks.mjs) |
 | The unit circle in Trigonometry | JavaScript, drawn on a canvas | [`circle.js`](../circle.js), [`circledraw.js`](../circledraw.js), [`circlefilm.js`](../circlefilm.js), [`circlewords.js`](../circlewords.js), [`circlecode.js`](../circlecode.js), [`circle.mjs`](../circle.mjs) |
+| Slope of sine in Trigonometry | JavaScript, drawn on a canvas | [`sine.js`](../sine.js), [`sinedraw.js`](../sinedraw.js), [`sine.mjs`](../sine.mjs) |
 | What these lessons share | JavaScript | [`lesson.js`](../lesson.js), [`paper.js`](../paper.js) |
 | Sphere | **Rust** paints the solids. JavaScript draws the labels, lines and handles on top | [`stage.js`](../stage.js), [`volume.js`](../volume.js), [`slicing.js`](../slicing.js), [`skin.js`](../skin.js), [`peel.js`](../peel.js), [`flat.js`](../flat.js), [`spin.js`](../spin.js), [`spindraw.js`](../spindraw.js), [`spinfilm.js`](../spinfilm.js), [`spin.mjs`](../spin.mjs), [`ball.mjs`](../ball.mjs), [`solids.mjs`](../solids.mjs) |
 | 3D mathematics | **Rust**, drawn on a canvas | [`crates/geom-kernel`](../crates/geom-kernel), [`kernel.js`](../kernel.js), `drawSpatial` in [`app.js`](../app.js) |
@@ -252,6 +253,16 @@ The film is a function of the time. Every picture can be calculated on its own, 
 [`box.mjs`](../box.mjs) finds the pieces in the same way for two or three sides: a piece for every choice of sides that grow. It multiplies the sides of each piece and never takes one large area away from another, so even a tiny corner has the right size. The bars beside the box show every piece divided by h. That is the point of the proof: the corner is not only small, it is small compared with h.
 
 A visitor can type any f and g. If one of them has no slope at that place, such as |x| at 0, the page says so and shows no rule.
+
+## A triangle that turns
+
+**Slope of sine** shows why the slope of the sine is the cosine. A point P on the unit circle is pushed by a small angle h, to Q. The straight step from P to Q has the length 2 · sin(h/2), and it stands at a right angle to the radius at θ + h/2. So the triangle of that radius, turned by a quarter turn and made smaller, is exactly the small triangle of the step.
+
+That gives a formula without any rounding: rise ÷ h = cos(θ + h/2) · sin(h/2) ÷ (h/2). When h goes to 0, the first factor goes to cos θ and the second one to 1. The unit circle has the proof for the second one.
+
+[`sine.mjs`](../sine.mjs) computes the slope with this formula and never as a difference of two heights. For a tiny h, the two heights are almost the same number, and taking one from the other would leave mostly rounding errors.
+
+With degrees, a push of h moves the point only π/180 · h along the circle, so the slope is π/180 · cos θ.
 
 ## Pieces of paper
 

@@ -8,6 +8,7 @@ import { openLines, drawLines } from './lines.js'
 import { openPlanes, drawPlanes } from './planes.js'
 import { start as limitsStart, openNear, drawNear, nearCode } from './near.js'
 import { start as unitStart, openCircle, drawCircle, circleCode } from './circle.js'
+import { start as sineStart, openSine, drawSine, sineCode } from './sine.js'
 import { openLaws, drawLaws, lawsCode } from './laws.js'
 import { openFar, drawFar, farCode } from './far.js'
 import { openBoard, drawBoard, boardCode } from './board.js'
@@ -237,7 +238,7 @@ const modules = {
     heading: 'Trigonometry explorer',
     description:
       'Connect circular motion to sine waves, and see why a radian is the angle whose arc is as long as the radius.',
-    start: { part: 0, amp: 1, freq: 1, phase: 0, angle: 45, play: false, ...unitStart },
+    start: { part: 0, amp: 1, freq: 1, phase: 0, angle: 45, play: false, ...unitStart, ...sineStart },
     parts: [
       { id: '', name: 'Waves', icon: 'trig', open: trig, draw: drawTrig, code: trigCode },
       {
@@ -248,6 +249,7 @@ const modules = {
         draw: drawCircle,
         code: circleCode,
       },
+      { id: 'slope', name: 'Slope of sine', icon: 'sine', open: openSine, draw: drawSine, code: sineCode },
     ],
   },
   functions: {

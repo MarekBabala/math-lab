@@ -3062,3 +3062,9 @@ dialog h3 {
     padding-block: 12px;
   }
 }
+
+/* Trigonometry, Slope of sine: a caption has room for two lines at every width, so that the drawing keeps its size while the film
+   runs. */
+.stage:has(#numbers.sine) .kind.level {
+  min-height: calc(14px + 2lh);
+}
